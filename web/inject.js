@@ -2939,6 +2939,16 @@
     // 每次切台重新允许在遮罩下起播: 同一 <video> 元素被官方复用时要重置标记,
     // 否则第二次切台不会补 play → readyState 停在 0, 动画挂到看门狗。
     if (oldV) oldV.__lptvSwPlay = false;
+    // 降载(智慧屏软解+软编 8 核)：换台瞬间先暂停旧流, 立即释放旧流的解码 +
+    // xpra 编码负载, 让新流更快拿到第一帧 (rs>=2) —— 否则换台瞬间新旧两路同时
+    // 解码+编码, CPU 峰值拖垮主线程 → readyState 长期停在 0/1 → 切换动画"永远
+    // 停住"根因。暂停后由 swState 的 urlOk&&paused 分支自动补播新流, 不误伤。
+    if (oldV && !oldV.paused) {
+      try { oldV.pause(); } catch (e) {}
+      if (lptv.video === oldV) lptv._autoplayPending = true; // 新流起来后补播
+      console.log('[LPTV-switch] pause old stream for load relief (rs=' +
+        (oldV.readyState || 0) + ')');
+    }
     _sw = { pid: pid, t0: Date.now(), startedAt: Date.now(), oldVideo: oldV, done: false,
             oldSrc: oldV ? String(oldV.currentSrc || oldV.src || "") : "",
             sawLoading: false, sawStreamEvent: false,
@@ -3035,8 +3045,17 @@
     var seamless = !!(_sw && _sw.urlOkAt) && urlOk &&
       (Date.now() - _sw.urlOkAt >= SW_SEAMLESS_GRACE_MS) &&
       rs >= 2 && v.videoWidth > 0 && !v.paused;
+    // 软解(容器无硬件视频解码, Xdummy 强制 swiftshader)下换流后 rs 可能长期停在
+    // 0/1 —— 新流已确认换到目标台(urlOk)且见过加载/流事件(loadedNew), 画面即将
+    // 出来, 但死等 rs>=2 会让切换动画"永远停住"(用户反馈)。故放宽: loadedNew+urlOk
+    // 且已过宽限即认定就绪(宁可动画多转 1.2s 也不露黑屏 —— loadedNew 已证换流,
+    // 后续帧一到画面即出, 不会黑屏)。rs>=2 快路径仍优先, 不影响正常快速换台。
+    var reliefReady = !!(urlOk && loadedNew) &&
+      !!(_sw && _sw.urlOkAt) &&
+      (Date.now() - _sw.urlOkAt >= SW_SEAMLESS_GRACE_MS);
     var ready = !!(_sw && _sw.forceReady) ||
-      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless));
+      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless)) ||
+      reliefReady;
     if (ready) score = 100;
     return { score: score, ready: ready };
   }
