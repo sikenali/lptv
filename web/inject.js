@@ -3045,17 +3045,13 @@
     var seamless = !!(_sw && _sw.urlOkAt) && urlOk &&
       (Date.now() - _sw.urlOkAt >= SW_SEAMLESS_GRACE_MS) &&
       rs >= 2 && v.videoWidth > 0 && !v.paused;
-    // 软解(容器无硬件视频解码, Xdummy 强制 swiftshader)下换流后 rs 可能长期停在
-    // 0/1 —— 新流已确认换到目标台(urlOk)且见过加载/流事件(loadedNew), 画面即将
-    // 出来, 但死等 rs>=2 会让切换动画"永远停住"(用户反馈)。故放宽: loadedNew+urlOk
-    // 且已过宽限即认定就绪(宁可动画多转 1.2s 也不露黑屏 —— loadedNew 已证换流,
-    // 后续帧一到画面即出, 不会黑屏)。rs>=2 快路径仍优先, 不影响正常快速换台。
-    var reliefReady = !!(urlOk && loadedNew) &&
-      !!(_sw && _sw.urlOkAt) &&
-      (Date.now() - _sw.urlOkAt >= SW_SEAMLESS_GRACE_MS);
+    // 就绪必须等新流真的出帧 (rs>=2 且有内在分辨率) 才收切换页, 卡片一直保留到
+    // 下一频道画面出来才消失 (原设计意图)。此前 reliefReady 在 urlOk+loadedNew 且
+    // 过宽限即强行淡出、不要求有帧, 导致卡片消失后露出一段黑屏(用户反馈)。去掉该
+    // 提前淡出, 黑屏消失; "永远不出帧"的极端情况由看门狗 forceReady 兜底
+    // (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS)。
     var ready = !!(_sw && _sw.forceReady) ||
-      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless)) ||
-      reliefReady;
+      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless));
     if (ready) score = 100;
     return { score: score, ready: ready };
   }
