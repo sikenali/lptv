@@ -434,22 +434,40 @@
       if(wins.length) hideWait(); else showWait();
     }catch(e){}
   }, 800);
-  // 首次打开时 CDE/xpra 可能还在启动, xpra 客户端第一次连接会失败并停在
-  // 自己的连接表单上(错误: invalid address)。此时没有远端窗口, ready() 永远 false,
-  // 15s 兜底一露出就是 xpra 界面 —— 这就是"智慧屏首次打开显示 xpra"的原因。
-  // 处理: 没出远端窗口时按 8/16/24/32s 重新加载客户端重试; 40s 后才兜底露出,
-  // 期间一直显示等待动画 (连接表单已隐藏, 不会闪 xpra UI)。
+  // 首次打开时容器 CDE/xpra 可能还在启动: 反向代理 /catlink/→cde:7890 在 xpra
+  // HTTP 服务未监听前会返回 502 (Bad Gateway)。此时客户端页面要么整个 502, 要么
+  // 部分子资源(menu-skin.css 等)502 导致客户端停在连接表单, ready() 永远 false,
+  // 15s 兜底一露出就是 xpra 界面 —— "智慧屏首次打开显示 xpra"的根源。
+  // 处理分两层:
+  //  1) 客户端已加载(xpra 页面有 #screen / 连接表单有 #main_action_button) =
+  //     JS 在跑、正在自己连 WebSocket → 绝不重载。盲目 f.src=f.src 会 abort 掉
+  //     正在建立的连接(菜单 CSS ERR_ABORTED), 让"马上就连上"的会话从头再来,
+  //     这就是"启动慢"的直接原因。此时交给 autoConnect()/ready() 轮询即可。
+  //  2) 客户端确实没加载出来(首载 502 / 错误页) = 才重载重试。用退避
+  //     2/4/8/14/22/32s: 冷启动 xpra 就绪后 2s 内就连上, 不必干等 8s。
+  // 40s 后才兜底露出, 期间一直显示等待动画 (连接表单已隐藏, 不会闪 xpra UI)。
+  function clientAlive(){
+    try{
+      var d=f.contentDocument;
+      if(!d || !d.getElementById) return false;
+      // index.html 有 #screen; connect.html 有 #main_action_button(patch 自动点它)。
+      return !!(d.getElementById('screen') || d.getElementById('main_action_button'));
+    }catch(e){ return false; }
+  }
   var retryN = 0;
   function retryConnect(){
     if(revealed) return;
+    if(clientAlive()) return;   // 客户端活着, 别打断它
     retryN++;
-    if(retryN>4) return;
+    if(retryN>6) return;
     try{ console.log("[LPTV-wrap] retry " + retryN + " t=" + (Date.now()-t0) + "ms"); }catch(e){}
     try{ f.src = f.src; }catch(e){}
   }
+  setTimeout(retryConnect, 2000);
+  setTimeout(retryConnect, 4000);
   setTimeout(retryConnect, 8000);
-  setTimeout(retryConnect, 16000);
-  setTimeout(retryConnect, 24000);
+  setTimeout(retryConnect, 14000);
+  setTimeout(retryConnect, 22000);
   setTimeout(retryConnect, 32000);
   setTimeout(function(){ if(!revealed) reveal(); }, 40000);
 })();

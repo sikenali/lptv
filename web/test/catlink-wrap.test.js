@@ -94,3 +94,74 @@ test('移动端 Android UA 不自动全屏（移动端走自己的视口）', ()
   );
   assert.deepEqual(calls, []);
 });
+
+// ---- 冷启动重试回归 ----
+// 首次打开时容器 cde/xpra 未就绪 → /catlink/ 反向代理 502；客户端已加载时不得
+// 盲目 f.src=f.src（会 abort 正在建立的连接, 拖慢启动）。这里驱动 setTimeout
+// 回调里的 retryConnect, 校验:
+//   - 客户端页面已加载(#screen 或 #main_action_button 存在) → 不重载;
+//   - 客户端没加载出来(502/错误页, 无这两个元素) → 重载。
+function runRetryHarness(contentDoc) {
+  const timers = [];
+  const f = {
+    addEventListener() {},
+    contentDocument: contentDoc,
+    contentWindow: null,
+    src: '/catlink/?floating_menu=false&keyboard=false',
+    _srcSet: 0,
+  };
+  Object.defineProperty(f, 'src', {
+    get() { return this._src; },
+    set(v) { this._src = v; this._srcSet++; },
+  });
+  const w = { classList: { add() {}, remove() {} }, style: {}, parentNode: null };
+  const doc = {
+    getElementById(id) {
+      if (id === 'lptv-xpra') return f;
+      if (id === 'lptv-wait') return w;
+      return null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    documentElement: {
+      requestFullscreen() { return Promise.resolve(); },
+      webkitRequestFullscreen() { return Promise.resolve(); },
+    },
+    fullscreenElement: null,
+  };
+  const ctx = {
+    document: doc,
+    navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/132.0.0.0 Safari/537.36' },
+    setInterval() { return 1; },
+    clearInterval() {},
+    setTimeout(fn) { timers.push(fn); return timers.length; },
+    clearTimeout() {},
+    console: { log() {} },
+    Date,
+    Promise,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx, { filename: 'catlink-wrap.html' });
+  // 执行所有非兜底 setTimeout 回调(即各 retryConnect); 最后一个是 40s 兜底 reveal。
+  timers.slice(0, -1).forEach((fn) => fn());
+  return { srcSet: f._srcSet, initial: f._src };
+}
+
+test('客户端已加载(#screen) → 冷启动重试不重载客户端', () => {
+  // index.html: 有 #screen, 无 #main_action_button
+  const alive = { getElementById: (id) => (id === 'screen' ? {} : null) };
+  const r = runRetryHarness(alive);
+  assert.equal(r.srcSet, 0, '客户端活着时不得 f.src=f.src 打断连接');
+});
+
+test('客户端停在连接表单(#main_action_button) → 不重载', () => {
+  const form = { getElementById: (id) => (id === 'main_action_button' ? {} : null) };
+  const r = runRetryHarness(form);
+  assert.equal(r.srcSet, 0, '连接表单由 autoConnect 处理, 重载只会中断重连');
+});
+
+test('客户端没加载(502/错误页, 无 #screen 无按钮) → 重载重试', () => {
+  const dead = { getElementById: () => null };
+  const r = runRetryHarness(dead);
+  assert.equal(r.srcSet, 6, '6 个退避重试都应在 502 时重载');
+});
