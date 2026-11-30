@@ -2114,9 +2114,6 @@
     flex-direction:column;align-items:center;padding:4px 0 12px}
   #lptv-settings .lv-set-sec{width:100%;max-width:480px;margin-bottom:32px;display:flex;
     flex-direction:column;align-items:center}
-  #lptv-settings .lv-set-title{margin:0 0 16px;font-size:20px;font-weight:700;
-    color:var(--tx);text-align:center;display:flex;align-items:center;
-    justify-content:center;gap:10px}
   /* 播放设置: iOS 风格开关卡片行 (整行可点, 右侧拨动开关) */
   #lptv-settings .lv-set-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
     padding:16px 18px;border-radius:16px;background:var(--glass-2-fill-weak);
@@ -2163,7 +2160,6 @@
     box-shadow:-24px 0 70px rgba(24,40,70,.24),inset 0 1px 0 rgba(255,255,255,.85),
       inset 1px 0 0 rgba(20,35,60,.04);
     backdrop-filter:blur(44px) saturate(180%);-webkit-backdrop-filter:blur(44px) saturate(180%)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-title{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.60));
     border:1px solid rgba(255,255,255,.74);
@@ -3407,18 +3403,15 @@
       '<div class="lv-set-card-wrap">' +
         '<div class="lv-set-body">' +
           '<section class="lv-set-sec" id="lptv-sec-play">' +
-            '<h3 class="lv-set-title">播放设置</h3>' +
             '<label class="lv-set-row"><span>运行程序自动播放</span>' +
               '<input type="checkbox" id="lptv-s-autoplay"></label>' +
             '<label class="lv-set-row"><span>点击频道默认全屏播放</span>' +
               '<input type="checkbox" id="lptv-s-clickfs"></label>' +
           '</section>' +
           '<section class="lv-set-sec" id="lptv-sec-keys">' +
-            '<h3 class="lv-set-title">快捷键</h3>' +
             '<div class="lv-kmap" id="lptv-s-kmap"></div>' +
           '</section>' +
           '<section class="lv-set-sec" id="lptv-sec-about">' +
-            '<h3 class="lv-set-title">关于</h3>' +
             '<img class="lv-about-logo" id="lptv-about-logo-img" alt="LPTV">' +
             '<div class="lv-about-ver" id="lptv-about-ver">版本 --</div>' +
             '<div class="lv-about-desc">懒猫微视是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
