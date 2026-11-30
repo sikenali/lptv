@@ -116,17 +116,18 @@
       return finish(false, 'boot');
     }
 
-    // 2) 设置弹窗 + 标签点击
+    // 2) 设置弹窗: 无标签切换, 三个 section 同时可见
     click(q('#lv-settings-btn'));
     await waitFor(function () { var s = q('#lptv-settings'); return s && s.classList.contains('open'); }, 2000);
     trace.settingsOpen = !!(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
-    trace.panePlay = !!(q('#lptv-pane-play') && q('#lptv-pane-play').classList.contains('on'));
-    click(q('.lv-set-tab[data-tab="keys"]'));
-    await waitFor(function () { return q('#lptv-pane-keys') && q('#lptv-pane-keys').classList.contains('on'); }, 2000);
-    trace.paneKeys = !!(q('#lptv-pane-keys') && q('#lptv-pane-keys').classList.contains('on'));
-    click(q('.lv-set-tab[data-tab="about"]'));
-    await waitFor(function () { return q('#lptv-pane-about') && q('#lptv-pane-about').classList.contains('on'); }, 2000);
-    trace.paneAbout = !!(q('#lptv-pane-about') && q('#lptv-pane-about').classList.contains('on'));
+    // 三个 section 全部渲染且可见 (无标签切换, 同时展示)
+    var _secs = ['lptv-sec-play', 'lptv-sec-keys', 'lptv-sec-about'].map(function (id) {
+      var el = q('#' + id);
+      return !!(el && el.offsetParent !== null);
+    });
+    trace.panePlay = _secs[0];
+    trace.paneKeys = _secs[1];
+    trace.paneAbout = _secs[2];
     // Esc 关闭
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);

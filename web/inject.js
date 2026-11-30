@@ -2108,28 +2108,21 @@
     box-shadow:-24px 0 60px rgba(0,0,0,.5),inset 0 1px 0 var(--glass-1-hi-soft);
     transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,.2,1)}
   #lptv-settings.open .lv-set-card-wrap{transform:translateX(0)}
-  #lptv-settings .lv-set-tabs{display:flex;gap:12px;margin:2px 0 24px}
-  /* 设置标签按节目单日期标签样式: 同款玻璃胶囊/圆角/两行(小图标+大文字),
-     选中态为白底深字, 不再用蓝色选中。 */
-  #lptv-settings .lv-set-tab{flex:1;height:68px;padding:0 12px;border-radius:20px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);
-    color:var(--tx2);cursor:pointer;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:2px;
-    font-size:17px;font-weight:600;transition:background .14s,color .14s,border-color .14s}
-  #lptv-settings .lv-set-tab svg{width:26px;height:26px;opacity:.9;stroke-width:1.8}
-  #lptv-settings .lv-set-tab:hover{background:var(--glass-2-fill)}
-  #lptv-settings .lv-set-tab.on{background:#fff;color:#0b1020;border-color:transparent;
-    box-shadow:0 10px 26px rgba(0,0,0,.35)}
-  #lptv-settings .lv-set-tab.on svg{opacity:.95}
-  #lptv-settings .lv-set-body{flex:1;min-height:0;overflow-y:auto}
-  #lptv-settings .lv-set-pane{display:none}
-  #lptv-settings .lv-set-pane.on{display:block}
-  #lptv-settings .lv-set-sec{margin-bottom:20px}
+  /* 设置弹窗: 右侧栏纵向直接排列 3 个 section (播放设置/快捷键/关于), 无标签切换;
+     每节标题居中, 下方内容整体居中, 三节同时可见。 */
+  #lptv-settings .lv-set-body{flex:1;min-height:0;overflow-y:auto;display:flex;
+    flex-direction:column;align-items:center;padding:4px 0 12px}
+  #lptv-settings .lv-set-sec{width:100%;max-width:480px;margin-bottom:32px;display:flex;
+    flex-direction:column;align-items:center}
+  #lptv-settings .lv-set-title{margin:0 0 16px;font-size:20px;font-weight:700;
+    color:var(--tx);text-align:center;display:flex;align-items:center;
+    justify-content:center;gap:10px}
   /* 播放设置: iOS 风格开关卡片行 (整行可点, 右侧拨动开关) */
-  #lptv-settings .lv-set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+  #lptv-settings .lv-set-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
     padding:16px 18px;border-radius:16px;background:var(--glass-2-fill-weak);
     border:1px solid var(--glass-2-stroke-weak);font-size:17px;cursor:pointer;
     transition:background .16s,border-color .16s}
+  #lptv-settings .lv-kmap{width:100%}
   #lptv-settings .lv-set-row:hover{background:var(--glass-2-fill)}
   #lptv-settings .lv-set-row + .lv-set-row{margin-top:12px}
   #lptv-settings .lv-set-row span{flex:1;min-width:0;color:var(--tx)}
@@ -2170,17 +2163,7 @@
     box-shadow:-24px 0 70px rgba(24,40,70,.24),inset 0 1px 0 rgba(255,255,255,.85),
       inset 1px 0 0 rgba(20,35,60,.04);
     backdrop-filter:blur(44px) saturate(180%);-webkit-backdrop-filter:blur(44px) saturate(180%)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-tab{
-    background:linear-gradient(180deg,rgba(20,35,60,.08),rgba(20,35,60,.04));
-    border:1px solid rgba(20,35,60,.10);color:#3a4763;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
-    backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-tab:hover{
-    background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.74))}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-tab.on{
-    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
-    border-color:rgba(77,124,254,.42);color:#1a2233;
-    box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(77,124,254,.14),0 8px 22px rgba(30,45,80,.12)}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-title{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.60));
     border:1px solid rgba(255,255,255,.74);
@@ -2274,12 +2257,11 @@
   #lptv-root.mobile #lptv-view-playing .lv-testcard .lv-testcard-msg{bottom:30%;
     font-size:13px;padding:6px 14px;border-radius:14px}
 
-  /* ---------- 标签选中指示条 (频道分组/节目单日期/设置项 共用) ----------
+  /* ---------- 标签选中指示条 (频道分组/节目单日期 共用) ----------
      指示条是容器内的绝对定位层, 只动 transform; 标签文字/图标抬到指示条之上,
      因此指示条滑过相邻标签时不会盖住文字。 */
   #lptv-root .lv-left-tabs,
-  #lptv-root .lv-right-tabs,
-  #lptv-root .lv-set-tabs{position:relative}
+  #lptv-root .lv-right-tabs{position:relative}
   #lptv-root .lv-tab-ind{position:absolute;left:0;top:0;z-index:1;pointer-events:none;
     box-sizing:border-box;
     background:var(--tab-ind-fill);border:1px solid transparent;
@@ -2287,9 +2269,7 @@
     transform:translateX(0);transition:transform .26s cubic-bezier(.22,.9,.3,1)}
   #lptv-root .lv-left-tab .lt,
   #lptv-root .lv-right-tab .dt,
-  #lptv-root .lv-right-tab .dw,
-  #lptv-root .lv-set-tab span,
-  #lptv-root .lv-set-tab svg{position:relative;z-index:2}
+  #lptv-root .lv-right-tab .dw{position:relative;z-index:2}
   /* 遥控焦点环: 与首页卡片焦点同色, 静态阴影 (不做动画) */
   #lptv-root .lv-left-item.focus,
   #lptv-root .lv-set-row.focus,
@@ -2424,7 +2404,7 @@
   #lptv-root.perf[data-theme=light] .lv-group-hint,#lptv-root.perf[data-theme=light] .lv-home-toggle,#lptv-root.perf[data-theme=light] .lv-home-last,
   #lptv-root.perf[data-theme=light] .lv-time-hint,#lptv-root.perf[data-theme=light] .lv-vol-hint,#lptv-root.perf[data-theme=light] .lv-glass-bar,
   #lptv-root.perf[data-theme=light] .lv-quality-badge,#lptv-root.perf[data-theme=light] .lv-sw-card,
-  #lptv-root.perf[data-theme=light] .lv-set-tab,#lptv-root.perf[data-theme=light] .lv-set-row,#lptv-root.perf[data-theme=light] .lv-set-card-wrap{
+  #lptv-root.perf[data-theme=light] .lv-set-row,#lptv-root.perf[data-theme=light] .lv-set-card-wrap{
     backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
 
   /* ---------- 统一控件材质 (首页/侧栏 与播放控制栏同款) ----------
@@ -2440,13 +2420,12 @@
     box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
   #lptv-view-left .lv-left-tab,#lptv-view-left .lv-left-item,
   #lptv-view-right .lv-right-tab,#lptv-view-right .lv-right-item,
-  #lptv-settings .lv-set-tab,#lptv-settings .lv-set-row{
+  #lptv-settings .lv-set-row{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.20)}
   #lptv-view-left .lv-left-item:not(.cur):hover,
   #lptv-view-right .lv-right-item:not(.now):hover,
   #lptv-view-left .lv-left-tab:not(.on):hover,
   #lptv-view-right .lv-right-tab:not(.on):hover,
-  #lptv-settings .lv-set-tab:not(.on):hover,
   #lptv-settings .lv-set-row:hover{background:var(--glass-2-active-fill)}
   /* 文字与播放控件统一: 卡片/列表主名 18-20px 600, 说明文字 14px */
   #lptv-view-home .lv-card-name{font-size:20px;font-weight:600}
@@ -2800,11 +2779,8 @@
     var s = lptv.ui && lptv.ui.settings;
     if (!s) return null;
     if (_nav && _nav.key === "settings") return _nav;
-    return navEnter({
-      key: "settings", scope: s, itemSel: ".lv-set-pane.on .lv-set-row",
-      tabs: s.querySelector(".lv-set-tabs"), tabSel: ".lv-set-tab", tabAttr: "data-tab",
-      tabsSw: s._tabSw
-    });
+    // 设置弹窗无标签切换: 三节同时可见, 只做行内焦点导航 (不切标签)。
+    return navEnter({ key: "settings", scope: s, itemSel: ".lv-set-row" });
   }
   function navEnsurePanel() {
     var key = uiState;
@@ -2834,7 +2810,7 @@
     var fails = [];
     var root = lptv.ui && lptv.ui.root;
     if (!root) return { ok: false, fails: ["root missing"] };
-    Array.prototype.forEach.call(root.querySelectorAll(".lv-left-tabs,.lv-right-tabs,.lv-set-tabs"), function (c) {
+    Array.prototype.forEach.call(root.querySelectorAll(".lv-left-tabs,.lv-right-tabs"), function (c) {
       var n = c.querySelectorAll(".lv-tab-ind").length;
       if (n > 1) fails.push("tab indicators: " + n + " in " + c.className);
       var i = c.querySelector(".lv-tab-ind");
@@ -2846,27 +2822,13 @@
     return { ok: !fails.length, fails: fails };
   };
 
-  /* 设置弹窗: 打开/关闭/标签切换 (首页右上角齿轮) */
+  /* 设置弹窗: 打开/关闭 (首页右上角齿轮); 无标签切换, 三节同时可见 */
   function openSettings() {
     var s = lptv.ui && lptv.ui.settings;
     if (!s) return;
     s.classList.add("show");   // 先渲染 (display:flex), 卡片停在 translateX(100%) 透明
     void s.offsetHeight;       // 强制回流, 让过渡从该状态开始
     s.classList.add("open");   // → 淡入 + 卡片滑入
-    _showPane("play", true);
-    // 直接给每个设置标签绑定点击 (与频道侧栏同款可靠路径): 不依赖 tabSwitch 的
-    // 容器事件委托, 避免某些环境/缩放命中下事件未到达容器 → 点击无反应。
-    var tabsEl = s.querySelector(".lv-set-tabs");
-    if (tabsEl && !s._tabsBound) {
-      s._tabsBound = true;
-      tabsEl.querySelectorAll(".lv-set-tab").forEach(function (t) {
-        t.addEventListener("click", function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          _showPane(t.getAttribute("data-tab"));
-        });
-      });
-    }
     var a = s.querySelector("#lptv-s-autoplay");
     if (a) a.checked = !!cfg.autoPlayOnLaunch;
     var c = s.querySelector("#lptv-s-clickfs");
@@ -2881,29 +2843,6 @@
     setTimeout(function () {
       if (s && !s.classList.contains("open")) s.classList.remove("show");
     }, 380);
-  }
-  function _showPane(tab, instant) {
-    var s = lptv.ui && lptv.ui.settings;
-    if (!s) return;
-    var tabsEl = s.querySelector(".lv-set-tabs");
-    var body = s.querySelector(".lv-set-body");
-    if (tabsEl && !s._tabSw) {
-      s._tabSw = tabSwitch(tabsEl, {
-        tabSel: ".lv-set-tab", attr: "data-tab", content: body, scrollEl: body,
-        quick: true,   // 设置标签点击立即切换面板 (不做 110ms 淡出等待), 点击即响应
-        onChange: function (name) {
-          s.querySelectorAll(".lv-set-pane").forEach(function (p) {
-            p.classList.toggle("on", p.id === "lptv-pane-" + name);
-          });
-          // 切到新面板后重置导航焦点索引: 否则沿用旧面板的 _nav.idx, 上下键/OK 落在
-          // 不存在的行上, 表现为"焦点不在面板内/点了没反应"。
-          _navMem["settings"] = -1;
-          if (_nav && _nav.key === "settings") _nav.idx = -1;
-        }
-      });
-    }
-    if (s._tabSw) s._tabSw.select(tab, instant || !s._paneInit);
-    s._paneInit = true;
   }
   /* 快捷键面板: 只读列出当前 keydown 实际绑定的键位 (无 录制/截图/浮窗) */
   function _renderKeysPane() {
@@ -3367,12 +3306,15 @@
     // 覆盖根光标导致界面内显示鼠标指针。CDE/桌面不加, 保持系统鼠标指针。
     if (isTv()) {
       try { document.documentElement.classList.add("lptv-tv-cursor"); } catch (e) {}
+      try { console.log('[LPTV-inject] isTv()=true → 注入白色圆圈光标 (lptv-tv-cursor)'); } catch (e) {}
       // 网页播放器: 官方页在 iframe 内, 顶层规则到不了 iframe → 同源时注入 iframe。
       var _tfi = document.getElementById("lptv-iframe");
       if (_tfi) {
         _tfi.addEventListener("load", function () { tvCursorApplyToFrame(_tfi); });
         tvCursorApplyToFrame(_tfi);
       }
+    } else {
+      try { console.log('[LPTV-inject] isTv()=false → 保持系统鼠标指针 (CDE/桌面)'); } catch (e) {}
     }
     var style = el("style", { id: "lptv-style" });
     style.textContent = CSS;
@@ -3459,36 +3401,30 @@
           '<div class="lv-sw-track"><div class="lv-sw-fill" id="lv-sw-fill" style="width:8%"></div></div>' +
           '</div></div></div>' });
     root.appendChild(switchView);
-    // 设置弹窗 (首页右上角齿轮): 居中模态, 顶部横排 3 标签 (上图标下文字)
+    // 设置弹窗 (首页右上角齿轮): 右侧栏直接纵向排列 3 个 section (播放设置/快捷键/关于),
+    // 无标签切换; 每节标题居中, 下方内容居中, 三节同时可见。
     var settingsView = el("div", { id: "lptv-settings", html:
       '<div class="lv-set-card-wrap">' +
-        '<div class="lv-set-tabs">' +
-          '<button class="lv-set-tab on" data-tab="play">' + SET_ICO.play + '<span>播放设置</span></button>' +
-          '<button class="lv-set-tab" data-tab="keys">' + SET_ICO.keys + '<span>快捷键</span></button>' +
-          '<button class="lv-set-tab" data-tab="about">' + SET_ICO.about + '<span>关于</span></button>' +
-        '</div>' +
         '<div class="lv-set-body">' +
-          '<div class="lv-set-pane on" id="lptv-pane-play">' +
-            '<div class="lv-set-sec">' +
-              '<label class="lv-set-row"><span>运行程序自动播放</span>' +
-                '<input type="checkbox" id="lptv-s-autoplay"></label>' +
-              '<label class="lv-set-row"><span>点击频道默认全屏播放</span>' +
-                '<input type="checkbox" id="lptv-s-clickfs"></label>' +
-            '</div>' +
-          '</div>' +
-          '<div class="lv-set-pane" id="lptv-pane-keys">' +
-            '<div class="lv-set-sec">' +
-              '<div class="lv-kmap" id="lptv-s-kmap"></div></div>' +
-          '</div>' +
-          '<div class="lv-set-pane" id="lptv-pane-about">' +
-            '<div class="lv-set-sec">' +
-              '<img class="lv-about-logo" id="lptv-about-logo-img" alt="LPTV">' +
-              '<div class="lv-about-ver" id="lptv-about-ver">版本 --</div>' +
-              '<div class="lv-about-desc">懒猫微视是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
-              '<div class="lv-about-slogan">为慵懒而生，享直播视听。</div>' +
-              '<div class="lv-about-foot">Powered by LightOS · Made for LCMD</div>' +
-            '</div>' +
-          '</div>' +
+          '<section class="lv-set-sec" id="lptv-sec-play">' +
+            '<h3 class="lv-set-title">播放设置</h3>' +
+            '<label class="lv-set-row"><span>运行程序自动播放</span>' +
+              '<input type="checkbox" id="lptv-s-autoplay"></label>' +
+            '<label class="lv-set-row"><span>点击频道默认全屏播放</span>' +
+              '<input type="checkbox" id="lptv-s-clickfs"></label>' +
+          '</section>' +
+          '<section class="lv-set-sec" id="lptv-sec-keys">' +
+            '<h3 class="lv-set-title">快捷键</h3>' +
+            '<div class="lv-kmap" id="lptv-s-kmap"></div>' +
+          '</section>' +
+          '<section class="lv-set-sec" id="lptv-sec-about">' +
+            '<h3 class="lv-set-title">关于</h3>' +
+            '<img class="lv-about-logo" id="lptv-about-logo-img" alt="LPTV">' +
+            '<div class="lv-about-ver" id="lptv-about-ver">版本 --</div>' +
+            '<div class="lv-about-desc">懒猫微视是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
+            '<div class="lv-about-slogan">为慵懒而生，享直播视听。</div>' +
+            '<div class="lv-about-foot">Powered by LightOS · Made for LCMD</div>' +
+          '</section>' +
         '</div>' +
       '</div>' });
     root.appendChild(settingsView);
@@ -4275,13 +4211,13 @@
     setInterval(function () { updatePlayingInfo(); }, 30000);  // 频道名/台标兜底刷新
     setInterval(function () { syncPlayBtn(); }, 2000);
 
-    /* 设置弹窗: ✕/遮罩关闭, 标签切换 (齿轮按钮在 renderHome 里绑定, 因每帧重建) */
+    /* 设置弹窗: 遮罩点击关闭 (齿轮按钮在 renderHome 里绑定, 因每帧重建);
+       无标签切换, 三节同时可见, 无需处理标签点击。 */
     var sRoot = lptv.ui && lptv.ui.settings;
     if (sRoot) {
       sRoot.addEventListener("click", function (e) {
         // 点击遮罩 (非卡片区) 关闭 — 关闭按钮已移除, 关闭仅靠遮罩/Esc
         if (e.target === sRoot) { closeSettings(); }
-        // 标签点击由 tabSwitch 的容器委托统一处理 (不再在这里二次调用, 避免重复)
       });
       // 播放设置勾选框: 持久化到 cfg + Python 侧状态
       sRoot.addEventListener("change", function (e) {
@@ -4373,11 +4309,6 @@
   function _gearIcon() {
     return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34h0a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55h0a1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v0a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg>';
   }
-  var SET_ICO = {
-    play: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 5.5v13l11-6.5z"/></svg>',
-    keys: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"/></svg>',
-    about: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5" stroke-width="1.8" stroke-linecap="round"/></svg>'
-  };
   /* 应用主题令牌: light=true 浅色, false 深色。只切属性/图标/持久化,
      不重建首页 —— 颜色全走令牌, 重建会打断过渡并丢滚动位置。 */
   function applyThemeCore(light) {
@@ -4659,7 +4590,15 @@
       var bCh = v.querySelector("#lv-b-ch"), bHome = v.querySelector("#lv-b-home"), bEpg = v.querySelector("#lv-b-epg");
       if (bCh) bCh.addEventListener("click", openLeftPanel);
       if (bHome) bHome.addEventListener("click", goHome);
-      if (bEpg) bEpg.addEventListener("click", openRightPanel);
+      if (bEpg) {
+        bEpg.addEventListener("click", openRightPanel);
+        // 节目单 hover 展开: 鼠标悬停按钮即滑入面板 (整改前行为); 移出面板由
+        // bindPanelAutoHide 自动收起。仅在未处于节目单视图时触发, 避免面板滑入
+        // 途中/已打开时重复调用 openRightPanel → resetPanelInline 打断当前动画。
+        bEpg.addEventListener("mouseenter", function () {
+          if (uiState !== "rightPanel") openRightPanel();
+        });
+      }
       var bVol = v.querySelector("#lv-b-vol");
       if (bVol) bVol.addEventListener("click", function () { updateVolHint(true); });
       bindVolHintDrag();

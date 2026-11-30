@@ -103,6 +103,32 @@ test('Chromium canvas with desktop identity is desktop, never smart by size', ()
   assert.deepEqual(classifyClient(c), { mobile: false, smart: false });
 });
 
+test('Short session-type CDE native client is desktop, never smart by display', () => {
+  // CDE 原生客户端只报短 session-type(python/html5，无浏览器 UA)，且同样上报
+  // display=Chromium、大画布 1920x1080。此前按 display=Chromium 兜底成智慧屏，
+  // 导致 CDE 被误判 isTv()=true → 白色圆圈光标 + 全屏。display 无法区分 CDE/
+  // 智慧屏，只有画布尺寸可靠：只按尺寸判 smart。
+  for (const shortType of ['python', 'html5']) {
+    const c = info([
+      'client.session-type=' + shortType,
+      'client.screen.0.display=Chromium',
+      'client.screen.0.size=(1920, 1080)',
+    ].join('\n'));
+    assert.deepEqual(classifyClient(c), { mobile: false, smart: false }, shortType);
+  }
+});
+
+test('Large Chromium canvas with short session-type is desktop, not smart', () => {
+  // 大画布 + display=Chromium + 无浏览器 UA：不得再按 display=Chromium 兜底成
+  // 智慧屏（CDE 桌面原生客户端 1920x1080 的误判回归）。
+  const c = info([
+    'client.session-type=html5',
+    'client.screen.0.display=Chromium',
+    'client.screen.0.size=(2560, 1440)',
+  ].join('\n'));
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: false });
+});
+
 test('Unknown identity UA is desktop even on a small canvas', () => {
   const c = info([
     'client.session-type-full=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132',

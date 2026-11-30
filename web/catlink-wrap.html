@@ -48,6 +48,7 @@
   <div class="bar"></div>
   <div class="tip">LPTV正在路上...</div>
 </div>
+<pre id="lptv-diag-out" style="display:none;position:fixed;left:0;bottom:0;z-index:99;background:#000;color:#0f0;font:11px monospace;margin:0;padding:4px 8px;white-space:pre-wrap"></pre>
 <script>
 (function(){
   var f=document.getElementById('lptv-xpra'), w=document.getElementById('lptv-wait');
@@ -81,6 +82,7 @@
       if(d.__lptvTvCursor) return;
       // 只对智慧屏浏览器生效 (xpra 客户端向服务端上报的 UA 即智慧屏浏览器 UA)。
       if(!/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) return;
+      try{ console.log('[LPTV-wrap] installTvCursor: 智慧屏 UA 命中, 注入白色圆圈光标'); }catch(e){}
       if(!d.getElementById('lptv-tv-cursor')){
         var s=d.createElement('style');
         s.id='lptv-tv-cursor';
@@ -122,6 +124,7 @@
       if(cw && cw.detectZoom && !cw.detectZoom.__lptvFixed){
         cw.detectZoom.zoom=function(){ return 1; };
         cw.detectZoom.__lptvFixed=true;
+        try{ console.log('[LPTV-wrap] detectZoom.zoom 已覆写为 1 (防远端光标被 devicePixelRatio 放大)'); }catch(e){}
       }
     }catch(e){}
     try{
@@ -207,6 +210,37 @@
       out.push(el);
     }
     return out;
+  }
+  // 诊断: ?diag=1 时把客户端 #screen 的窗口候选(含尺寸/画布/为何不命中)打到
+  // 控制台与 #lptv-diag-out。采样若干次(每 ~500ms), 直到看到"带 canvas 的候选"
+  // 或 10 次为止, 用于排查"窗口已映射但 ready() 不露"。
+  var _diagN = 0;
+  function diagScreen(d){
+    if(_diagN>=400) return;
+    try{
+      var scr=d.getElementById('screen');
+      if(!scr) return;
+      var ww=d.documentElement.clientWidth||0, hh=d.documentElement.clientHeight||0;
+      var kids=[];
+      for(var i=0;i<scr.children.length;i++){
+        var el=scr.children[i];
+        var hasCv=!!el.querySelector('canvas');
+        var w=el.offsetWidth||0, h=el.offsetHeight||0;
+        kids.push({
+          id:String(el.id||'').slice(0,18), tag:el.tagName,
+          disp:el.style&&el.style.display,
+          w:w, h:h, canvas:hasCv,
+          ok:(w>=ww*0.5 && h>=hh*0.5 && hasCv),
+          cls:String(el.className||'').slice(0,44)
+        });
+      }
+      var wins=screenWindows(d);
+      var msg='[LPTV-wrap] diag#'+_diagN+' t='+(Date.now()-t0)+'ms ww='+ww+' hh='+hh+' screenKids='+scr.children.length+' wins='+wins.length+' kids='+JSON.stringify(kids);
+      console.log(msg);
+      var pre=document.getElementById('lptv-diag-out');
+      if(pre){ pre.textContent=msg; pre.style.display='block'; }
+      _diagN++;
+    }catch(e){ console.log('[LPTV-wrap] diag err '+e); }
   }
 
   // 采样窗口画布, 判断远端是否已真正绘出画面。只读 24x24 缩略图(几 KB),
@@ -347,6 +381,7 @@
       hideXpraUI();
       patchCursor();
       bindIframeGesture();
+      if(/[?&]diag=1/.test(location.search)) diagScreen(d);
       var wins=screenWindows(d);
       if(!wins.length) return false;
 

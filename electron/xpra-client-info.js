@@ -66,14 +66,18 @@ function classifyClient(info) {
   // Lazycat_ContentView 标记（上方已优先命中），不受影响。
   if (uaIsUA) return { mobile: false, smart: false };
 
-  // 没有任何可用 UA 身份时才用尺寸/display 兜底；小 CDE 窗口有误判风险，
+  // 没有任何可用 UA 身份时才用尺寸兜底；小 CDE 窗口有误判风险，
   // 故只作最后兜底（真实客户端都会上报 UA/platform）。
   if (!hasPlatform) {
     mobile = w > 0 && w < 1100;
     if (mobile) return { mobile: true, smart: false };
   }
-  const smart = /^Chromium/i.test(display) ||
-    (w > 0 && h > 0 && w <= 1280 && h <= 720);
+  // 只按画布尺寸判智慧屏。此前还按 display=Chromium 兜底成智慧屏，但 CDE 桌面
+  // 原生客户端同样上报 display=Chromium（短 session-type 无浏览器 UA），大画布
+  // 1920x1080 被误判成智慧屏 → isTv()=true → 白色圆圈光标 + 全屏（用户反馈
+  // "CDE 窗口也显示白色圆圈"）。display 无法区分 CDE/智慧屏（都可能是 Chromium
+  // HTML5 客户端），只有画布尺寸可靠：智慧屏 1280x720，CDE 桌面 1920x1080。
+  const smart = w > 0 && h > 0 && w <= 1280 && h <= 720;
   return { mobile: false, smart };
 }
 

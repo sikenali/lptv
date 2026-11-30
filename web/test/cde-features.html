@@ -133,7 +133,7 @@
     trace.themeCfgDark = cfgLS().theme !== 'light';
     if (!trace.themeLight || !trace.themeDark) return finish(false, 'theme');
 
-    // 3) 设置：打开、勾选项持久化、标签切换、Esc 关闭
+    // 3) 设置：打开、勾选项持久化、三节同时可见、Esc 关闭
     click(q('#lv-settings-btn'));
     await waitFor(function () { var s = q('#lptv-settings'); return s && s.classList.contains('open'); }, 2000);
     trace.settingsOpen = !!(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
@@ -144,12 +144,13 @@
     await waitFor(function () { var c = cfgLS(); return c.autoPlayOnLaunch === true && c.clickFullscreen === true; }, 2000);
     trace.cfgAutoplay = cfgLS().autoPlayOnLaunch === true;
     trace.cfgClickfs = cfgLS().clickFullscreen === true;
-    click(q('.lv-set-tab[data-tab="keys"]'));
-    await waitFor(function () { return q('#lptv-pane-keys') && q('#lptv-pane-keys').classList.contains('on'); }, 2000);
-    trace.paneKeys = !!(q('#lptv-pane-keys') && q('#lptv-pane-keys').classList.contains('on'));
-    click(q('.lv-set-tab[data-tab="about"]'));
-    await waitFor(function () { return q('#lptv-pane-about') && q('#lptv-pane-about').classList.contains('on'); }, 2000);
-    trace.paneAbout = !!(q('#lptv-pane-about') && q('#lptv-pane-about').classList.contains('on'));
+    // 三个 section 全部渲染且可见 (无标签切换, 同时展示)
+    var _secs = ['lptv-sec-play', 'lptv-sec-keys', 'lptv-sec-about'].map(function (id) {
+      var el = q('#' + id);
+      return !!(el && el.offsetParent !== null);
+    });
+    trace.paneKeys = _secs[1];
+    trace.paneAbout = _secs[2];
     key('Escape');
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
