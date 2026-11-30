@@ -729,6 +729,7 @@
       }
       if (lptv.logoCache[oldPid]) lptv.logoCache[officialPid] = lptv.logoCache[oldPid];
       renderHome();
+      setChLabel();
       getLogoDataUri(officialPid);
       setChannelDown("changed", ch.name + " 地址已变更");
       lptv.channelDownUntil = Date.now() + 6000;
