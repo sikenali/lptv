@@ -1591,23 +1591,12 @@
      单帧最大位移 367px, ease-in-out 仅 202px), 且宽节目单(780px)比频道(620px)更
      明显 → 视觉上"先显示又瞬移/回弹"而非平滑滑出; ease-in-out 峰值速度更低, 低
      帧率下每帧位移更均匀, 滑出全程可见。淡出 .32s 与滑出同长避免面板先淡尽再滑动。 */
-  /* 面板滑入/滑出全部由 JS 驱动 (slidePanelIn / closeOverlay 用内联 transition
-     从屏外滑到 0 / 从当前位移滑出)。这里不再给面板写 keyframe 滑入:
-     两套机制并存时 keyframe 会压制内联 transition, 导致节目单"直接出现"
-     而不是从右往左滑入。CSS 只负责视图容器(暗化背板)的淡入淡出。 */
-  #lptv-root[data-state=leftPanel] #lptv-view-left{animation:lvFadeIn .26s ease-out both}
-  #lptv-root[data-state=rightPanel] #lptv-view-right{animation:lvFadeIn .26s ease-out both}
-  @keyframes lvFadeIn{from{opacity:0}to{opacity:1}}
-  /* 面板滑出由 closeOverlay 用 transition 从"当前位移"起画(px→px); 这里仅保留视图淡出。 */
-  #lptv-root[data-state=leftPanel] #lptv-view-left.lv-panel-out{animation:lvFadeOut .32s ease-out both}
-  #lptv-root[data-state=rightPanel] #lptv-view-right.lv-panel-out{animation:lvFadeOut .32s ease-out both}
-  @keyframes lvFadeOut{from{opacity:1}to{opacity:0}}
-  @media (prefers-reduced-motion: reduce){
-    #lptv-root[data-state=leftPanel] #lptv-view-left,
-    #lptv-root[data-state=rightPanel] #lptv-view-right,
-    #lptv-root[data-state=leftPanel] #lptv-view-left.lv-panel-out,
-    #lptv-root[data-state=rightPanel] #lptv-view-right.lv-panel-out{animation:none}
-  }
+  /* 频道/节目单侧边栏: 用户要求点击显示、无动画。打开/关闭由 JS 直接切 data-state
+     (openLeftPanel/openRightPanel/closeOverlay), 面板瞬间出现/消失, 不做任何滑入滑出
+     或淡入淡出 —— 这里不给面板视图写动画, 避免残留 keyframe/transition 造成"先显示
+     又瞬移"或压住内联样式。 */
+  #lptv-root[data-state=leftPanel] #lptv-view-left,
+  #lptv-root[data-state=rightPanel] #lptv-view-right{animation:none}
   #lptv-root .lv-scene-top{display:flex;align-items:flex-start;justify-content:space-between}
   #lptv-root .lv-scene-bottom{display:flex;align-items:center;gap:18px}
   /* 频道面板打开时, 返回/OK 提示在右侧画面区的最右边 (设计稿 dcc-1);
@@ -1724,10 +1713,13 @@
   #lptv-view-switching .lv-sw-center{position:relative;left:auto;top:auto;transform:none;
     display:flex;flex-direction:column;align-items:center;gap:0;animation:none}
   #lptv-view-switching .lv-sw-ring{width:260px;height:260px;position:relative}
-  #lptv-view-switching .lv-sw-ring svg{position:absolute;inset:-2px;width:264px;height:264px;
+  /* 转动的不是 SVG 圆而是包它的 HTML 层 (.lv-sw-spin): HTML 层变换在软件合成
+     (智慧屏 xpra) 下也会被合成到独立图层, 旋转平滑; 直接转 SVG 圆会每帧重栅格化
+     导致"卡卡"。SVG 内只保留静态 -90° 让弧线从顶部起画, 弧线自身不再旋转。 */
+  #lptv-view-switching .lv-sw-spin{position:absolute;inset:-2px;width:264px;height:264px;
+    transform-origin:center;will-change:transform;animation:lvswring 1.2s linear infinite}
+  #lptv-view-switching .lv-sw-ring svg{display:block;width:100%;height:100%;
     transform:rotate(-90deg)}
-  #lptv-view-switching .lv-sw-arc{transform-origin:132px 132px;
-    animation:lvswring 1.2s linear infinite}
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
@@ -1736,7 +1728,7 @@
   @media (prefers-reduced-motion: reduce){
     #lptv-view-switching .lv-sw-dot{animation:none;opacity:1}
     #lptv-view-switching .lv-sw-stack{animation:none}
-    #lptv-view-switching .lv-sw-arc{animation:none}
+    #lptv-view-switching .lv-sw-spin{animation:none}
     #lptv-view-switching .lv-sw-card{animation:none}
     #lptv-settings,#lptv-settings .lv-set-card-wrap{transition:none}
     #lptv-settings.open .lv-set-card-wrap{transform:none}
@@ -1820,7 +1812,8 @@
   #lptv-root.mobile #lptv-view-right .lv-right-foot{height:16px;margin-top:8px;font-size:10px}
   /* 切台页按手机尺寸重排（动画/结构不变） */
   #lptv-root.mobile #lptv-view-switching .lv-sw-ring{width:160px;height:160px}
-  #lptv-root.mobile #lptv-view-switching .lv-sw-ring svg{inset:-1px;width:162px;height:162px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-spin{inset:-1px;width:162px;height:162px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-ring svg{width:100%;height:100%}
   #lptv-root.mobile #lptv-view-switching .lv-sw-halo3{width:140px;height:140px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-ring .num img{width:70px;height:70px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-stack{gap:16px}
@@ -2476,17 +2469,21 @@
     if (root && root.classList.contains("lptv-theme-anim")) finishThemeTransition(true);
     uiState = state;
     if (root) root.setAttribute("data-state", state);
-    if (prev !== state) viewFade(state);
+    if (prev !== state) viewFade(state, prev);
     if (state !== "playing") showControls(false);
     // 版权提示只在播放视图显示: 首页/切台/频道面板/节目单期间立即收起, 不挡操作。
     if (state !== "playing") setSignalNotice(false);
   }
   /* 视图柔和转场: 只对新视图做淡入 (+ 轻微缩放), 不延迟 data-state 切换 ——
      延迟切状态会让状态机与按键路由在过渡期读到旧状态。 */
-  function viewFade(state) {
+  function viewFade(state, prev) {
     var root = lptv.ui && lptv.ui.root;
     if (!root || _tabReduce()) return;
     if (state === "switching") return; // 切台页自带 stack 动画, 不再叠一层
+    // 侧边栏开合已改为点击瞬间出现/消失 (用户要求, 无动画): 面板本身及其目标/来源
+    // 视图都不做淡入, 让"打开侧边栏 / 关掉回到内容"都瞬间完成; 首页↔播放转场不受影响。
+    if (state === "leftPanel" || state === "rightPanel" ||
+        prev === "leftPanel" || prev === "rightPanel") return;
     var name = state === "leftPanel" ? "left" : (state === "rightPanel" ? "right" : state);
     var v = root.querySelector('[data-view="' + name + '"]');
     if (!v) return;
@@ -2880,10 +2877,9 @@
       } catch (e) {}
     }
   }
-  /* 打开面板前清掉上一次关闭留下的内联 animation/transition/transform, 否则
-     closeOverlay 写入的 animation:none 会压制本次滑入 → 节目单看起来
-     是"直接出现"而不是从右边向左滑入。同时取消未完成的关闭/滑入定时器,
-     防止重开后又被旧的 setView(back) 切走或滑入清理覆盖关闭曲线。 */
+  /* 打开/关闭面板前清掉上一次残留的内联 animation/transition/transform 与
+     未完成的关闭定时器, 防止重开后又被旧的 setView(back) 切走或残留样式
+     影响下次显示。面板开合已改为无动画 (点击瞬间出现), 这里确保干净状态。 */
   function resetPanelInline(view) {
     if (!view) return;
     if (view._closeT) { clearTimeout(view._closeT); view._closeT = null; }
@@ -2896,41 +2892,21 @@
     }
     try { view.style.animationDuration = ""; } catch (e) {}
   }
-  /* 面板点击显示动画 (唯一入口 openLeftPanel/openRightPanel):
-     用内联 transition 从屏外滑到原位 —— 频道 dir=-1 从左侧往右滑入,
-     节目单 dir=+1 从右侧往左滑入。不再依赖 CSS keyframe (会被关闭残留压制,
-     表现为"直接出现"而不是滑入)。时长按像素速度换算保持一致: 频道 620px/360ms,
-     节目单 780px/450ms (≈1722px/s), 同一 iOS 式抽屉曲线 cubic-bezier(.32,.72,0,1),
-     两面板观感一致、只差滑入方向。 */
-  function slidePanelIn(view, state, dir, durMs) {
-    resetPanelInline(view);
-    setView(state);                       // 切到对应视图 (暗化背板 CSS 淡入)
-    var pv = view && view.querySelector(".lv-left-panel,.lv-right-panel");
-    if (!pv) return;
-    var w = pv.offsetWidth || (dir < 0 ? 620 : 780);
-    var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    pv.style.animation = "none";          // 确保无 keyframe 参与
-    pv.style.transition = "none";
-    if (reduce) { pv.style.transform = ""; return; }
-    pv.style.transform = "translateX(" + (dir * w) + "px)";   // 起点: 屏幕外侧
-    void pv.offsetWidth;                   // 强制回流, 让起点生效再启用 transition
-    pv.style.transition = "transform " + (durMs / 1000) + "s cubic-bezier(.32,.72,0,1)";
-    pv.style.transform = "translateX(0px)"; // 终点: 滑到原位
-    // 滑入结束后清掉 transition (保留 translateX(0) 内联), 避免残留 transition
-    // 影响后续 closeOverlay 重设曲线; 也防止关闭途中被这里覆盖。
-    clearTimeout(pv._inT);
-    pv._inT = setTimeout(function () { pv.style.transition = "none"; }, durMs + 60);
-  }
+  /* 面板打开 (唯一入口 openLeftPanel/openRightPanel): 用户要求点击显示、无动画。
+     直接 resetPanelInline 清掉上次关闭残留的内联样式, 再切视图让面板瞬间出现。
+     关闭同理见 closeOverlay (立即 setView 回去)。 */
   function openLeftPanel() {
     if (uiState !== "leftPanel") lptv._panelFrom = uiState;
-    slidePanelIn(lptv.ui && lptv.ui.left, "leftPanel", -1, 360);
+    resetPanelInline(lptv.ui && lptv.ui.left);
+    setView("leftPanel");
     renderLeftPanel();
   }
   function openRightPanel() {
     if (uiState !== "rightPanel") lptv._panelFrom = uiState;
     var rv = lptv.ui && lptv.ui.right;
     if (rv) rv._epgFocus = false;   // 每次打开重新定位到"正在播出"行
-    slidePanelIn(rv, "rightPanel", 1, 360);
+    resetPanelInline(rv);
+    setView("rightPanel");
     renderRightPanel();
   }
   function toggleLeftPanel() { if (uiState === "leftPanel") closeOverlay(); else openLeftPanel(); }
@@ -3180,77 +3156,18 @@
       var v = uiState === "leftPanel" ? lptv.ui.left : lptv.ui.right;
       var back = lptv._panelFrom === "home" ? "home" : "playing";
       if (!v || v._closing) return;
-      // 关闭: 用 transition 从"当前实际位移"平滑滑出 —— 不读 keyframe, 也不用 px→%
-      // 插值(易跳变/回弹)。先停滑入 keyframe, 以当前 translateX(px) 起画, 再 transition
-      // 到屏外(px→px 同单位, 连续)。两面板同一机制(方向相反)=频道列表镜像。
-      var pv = v.querySelector(".lv-left-panel,.lv-right-panel");
-      // 两个面板关闭逻辑完全一致, 仅方向镜像: 频道(左锚定)向左滑出自身宽度,
-      // 节目单(右锚定)向右滑出自身宽度; 时长/曲线/淡出完全相同。镜像滑出后
-      // 面板完全离开自身锚定的屏幕边缘, 不会停在屏中段 → 无"回弹/没滑走"。
-      var dir = uiState === "rightPanel" ? 1 : -1;
-      var durMs = 320;
-      var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      // 关闭 (用户要求无动画): 立即切走视图, 面板瞬间消失。resetPanelInline 清掉
+      // 上次打开残留的内联样式/定时器并复位 _closing, 保证下次点击正常显示。
       v._closing = true;
-      if (pv) {
-        if (pv._inT) { clearTimeout(pv._inT); pv._inT = null; }
-        var _curX = 0, _tr = getComputedStyle(pv).transform;
-        if (_tr && _tr !== "none") {
-          var _m = _tr.match(/matrix\(([^)]+)\)/);
-          if (_m) _curX = parseFloat(_m[1].split(",")[4]) || 0;
-        }
-        var _w = pv.offsetWidth || 620;
-        // 与频道侧栏完全对称: 滑出距离=面板自身宽度, 方向=面板锚定方向。
-        var _dist = _w;
-        pv.style.animation = "none";
-        pv.style.transform = "translateX(" + _curX + "px)";
-        void pv.offsetWidth;
-        pv.style.transition = reduce ? "none" : "transform " + (durMs / 1000) + "s cubic-bezier(.77,0,.175,1)";
-        pv.style.transform = "translateX(" + (dir * _dist) + "px)";
-      }
-      v.classList.add("lv-panel-out");
-      // 淡出与滑出同长 (两侧均 320ms), 避免面板先淡尽再滑动。
-      try { v.style.animationDuration = (durMs / 1000) + "s"; } catch (e) {}
-      // 诊断（LPTV_PANEL_DEBUG=1 启动）：记录关闭动画每帧位移，确认是否从中途起画。
-      if (window.__LPTV_PANEL_DEBUG) {
-        (function () {
-          var _pv = pv, _s = [], _t0 = performance.now();
-          function _samp() {
-            var _m = getComputedStyle(_pv).transform;
-            _s.push(Math.round(performance.now() - _t0) + ":" + _m);
-            if (performance.now() - _t0 < 480) requestAnimationFrame(_samp);
-            else console.log("[LPTV-panel] " + _s.join(" | "));
-          }
-          requestAnimationFrame(_samp);
-        })();
-      }
-      v._closeT = setTimeout(function () {
-        v._closeT = null;
-        v.classList.remove("lv-panel-out");
-        setView(back);                    // 先切视图(隐藏面板视图), 避免面板跳回可见
-        if (pv) { pv.style.animation = ""; pv.style.transition = ""; pv.style.transform = ""; }
-        try { v.style.animationDuration = ""; } catch (e) {}
-        v._closing = false;
-        if (back === "playing") showControls(true);
-      }, durMs + 40);
+      if (v._closeT) { clearTimeout(v._closeT); v._closeT = null; }
+      resetPanelInline(v);
+      setView(back);
+      if (back === "playing") showControls(true);
     }
   }
 
-  /* 侧边面板自动隐藏: 指针离开面板区域即收起 (已去掉关闭按钮)。
-     留 180ms 宽限, 避免贴着面板边缘移动时误关; 重新进入则取消。
-     触摸设备无 mouseleave, 仍可点画面区/按 Esc 收起。 */
-  function bindPanelAutoHide(view, panelSel, state) {
-    var panel = view.querySelector(panelSel);
-    if (!panel || panel._autoHideBound) return;
-    panel._autoHideBound = true;
-    var t = null;
-    panel.addEventListener("mouseleave", function () {
-      clearTimeout(t);
-      t = setTimeout(function () {
-        if (uiState === state) closeOverlay();
-      }, 180);
-    });
-    panel.addEventListener("mouseenter", function () { clearTimeout(t); });
-  }
+  /* 侧边面板已改为点击显示 (用户要求): 不再做"指针离开面板区域自动收起"。
+     面板一直显示到用户主动关闭 (再点同按钮 / Esc / 点画面区)。 */
 
   /* 设计稿图标 (remixicon v4.0.0 矢量): 直接内联 SVG，避免远程页加载字体/外链失败 */
   var RI = {
@@ -3379,10 +3296,10 @@
       '<div class="lv-sw-dim"></div>' +
       '<div class="lv-sw-stack">' +
       '<div class="lv-sw-center">' +
-        '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><svg viewBox="0 0 264 264" width="264" height="264" fill="none">' +
+        '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><div class="lv-sw-spin"><svg viewBox="0 0 264 264" width="264" height="264" fill="none">' +
           '<circle cx="132" cy="132" r="112" stroke="rgba(255,255,255,.12)" stroke-width="10"/>' +
           '<circle class="lv-sw-arc" cx="132" cy="132" r="112" stroke="#6AA8FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="110 594"/>' +
-        '</svg><div class="num" id="lv-sw-num"><img id="lv-sw-icon" src="" alt=""></div></div>' +
+        '</svg></div><div class="num" id="lv-sw-num"><img id="lv-sw-icon" src="" alt=""></div></div>' +
       '</div>' +
       // 切换信息卡: 与圆环/图标同属一个居中的 .lv-sw-stack 组合 (用户要求)
       '<div class="lv-sw-below"><div class="lv-sw-card">' +
@@ -4581,22 +4498,19 @@
     if (!v._bound) {
       v._bound = true;
       var bCh = v.querySelector("#lv-b-ch"), bHome = v.querySelector("#lv-b-home"), bEpg = v.querySelector("#lv-b-epg");
-      if (bCh) bCh.addEventListener("click", openLeftPanel);
+      // 侧边栏改为点击切换 (用户要求): 点按钮打开, 再点同按钮关闭; 也支持 Esc/点画面区。
+      if (bCh) bCh.addEventListener("click", toggleLeftPanel);
       if (bHome) bHome.addEventListener("click", goHome);
-      if (bEpg) {
-        bEpg.addEventListener("click", openRightPanel);
-        // 节目单 hover 展开: 鼠标悬停按钮即滑入面板 (整改前行为); 移出面板由
-        // bindPanelAutoHide 自动收起。仅在未处于节目单视图时触发, 避免面板滑入
-        // 途中/已打开时重复调用 openRightPanel → resetPanelInline 打断当前动画。
-        bEpg.addEventListener("mouseenter", function () {
-          if (uiState !== "rightPanel") openRightPanel();
-        });
-      }
+      if (bEpg) bEpg.addEventListener("click", toggleRightPanel);
       var bVol = v.querySelector("#lv-b-vol");
       if (bVol) bVol.addEventListener("click", function () { updateVolHint(true); });
       bindVolHintDrag();
       // CDE 悬停显示/隐藏控制栏 (智慧屏用遥控键, Task 9 处理)
-      v.addEventListener("mousemove", function () { showControls(true); });
+      // 侧边栏已改为点击按钮/快捷键打开 (用户要求): 去掉"指针靠近屏幕左右边缘
+      // 即滑入面板"的 hover 行为, 也不再自动收起; 这里只保留控制栏随鼠标移动显示。
+      v.addEventListener("mousemove", function () {
+        showControls(true);
+      });
       v.addEventListener("mouseleave", function () { showControls(false); });
       // 频道信息每 30s 兜底刷新（播放界面不再有右上角时钟）
       if (!v._clockTimer) v._clockTimer = setInterval(function () {
@@ -4725,7 +4639,6 @@
       (d.getMonth() + 1) + "/" + d.getDate();
     if (!v._bound) {
       v._bound = true;
-      bindPanelAutoHide(v, ".lv-left-panel", "leftPanel");
       var scene = v.querySelector(".lv-left-scene");
       if (scene) scene.addEventListener("click", closeOverlay);
     }
@@ -4816,7 +4729,6 @@
     if (!v) return;
     if (!v._bound) {
       v._bound = true;
-      bindPanelAutoHide(v, ".lv-right-panel", "rightPanel");
       var scene = v.querySelector(".lv-right-scene");
       if (scene) scene.addEventListener("click", closeOverlay);
     }
