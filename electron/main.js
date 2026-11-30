@@ -1837,7 +1837,7 @@ function registerIpc() {
     if (prefix === 'logos') {
       p = path.join(frontendDir(), 'logos', name);
     } else {
-      const allowed = ['icon.png', 'lptv.png', 'home-bg.jpg'];
+      const allowed = ['icon.png', 'lptv.png', 'home-bg.jpg', 'PM5544.png'];
       if (allowed.indexOf(name) < 0) return { ok: false, error: 'asset not allowed', src: '' };
       p = assetFile(name);
     }

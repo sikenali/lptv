@@ -35,6 +35,9 @@
     currentPid: "",
     channels: [],
     logoCache: {},           // pid -> data URI (懒加载, 首次渲染时按需获取)
+    testcardSrc: "",         // PM5544 测试卡 data URI (频道下架/地址变更时覆盖)
+    channelDown: "",         // '' | 'delisted' | 'changed' (仅当前频道)
+    channelDownUntil: 0,     // 'changed' 提示的最短展示截止时间
     video: null,             // 官方 video 元素 (我们复用的画面源)
     currentHls: null,        // 官方 Hls 实例 (画质控制用)
     darkCount: 0,
@@ -585,6 +588,9 @@
     // 切台加载期间画面还没稳定: 不参与黑帧判定, 否则新流起播前的黑帧会触发
     // recoverBlack() → 又切一次台 → 切换页被重置, 表现为"卡在切换圆圈"。
     if (uiState === "switching") { lptv.darkCount = 0; return; }
+    // 频道下架/地址变更测试卡期间不判黑帧: 旧地址死流本就是黑的, 让测试卡
+    // 保持, 不要触发 recoverBlack 反复重切 (会打断用户切台)。
+    if (lptv.channelDown) { lptv.darkCount = 0; return; }
     if (!v || v.paused || v.readyState < 2 || !v.videoWidth) return;
     try {
       wctx.drawImage(v, 0, 0, 48, 27);
@@ -605,6 +611,8 @@
     lptv.darkCount = 0;
     // 版权受限台本身就是黑屏: 重切同一台没有意义, 只保留提示卡片 (用户可手动换台)。
     if (lptv.signalBlocked) return;
+    // 频道下架/地址变更测试卡期间同理: 不自动重切, 让用户自己选台。
+    if (lptv.channelDown) return;
     var v = lptv.video;
     if (v) {
       if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
@@ -672,6 +680,73 @@
   }
   setInterval(checkSignalBlock, 2500);
 
+  /* ================= 当前频道健康监测 (下架/地址变更) =================
+     只对当前播放频道生效：以央视频官方侧栏为权威源，侧栏里找不到当前频道 =
+     下架；同名频道 data-pid 与本地记录不一致 = 地址变更。两种情况都在播放页
+     盖 PM5544 测试卡，而不是让用户看黑屏。
+     - 不比对完整播放 URL（CDN/token 每会话变化，会误报）。
+     - 侧栏 <30 项视为未渲染完整，跳过判定，避免启动期误报。
+     - 测试卡期间跳过黑帧/卡死看门狗，避免自动重切干扰用户切台。 */
+  function setChannelDown(state, message) {
+    state = state || '';
+    lptv.channelDown = state;
+    var card = document.getElementById("lptv-testcard");
+    var msg = document.getElementById("lptv-testcard-msg");
+    if (card) card.classList.toggle("on", !!state);
+    if (msg) msg.textContent = state ? (message || "") : "";
+    if (state !== "changed") lptv.channelDownUntil = 0;
+  }
+  function checkChannelHealth() {
+    // 只在播放态判定；切台/首页/面板期间侧栏或当前频道正在变化，不判定
+    if (uiState !== "playing") return;
+    var cont = document.querySelector(".tv-main-con-r-list-left");
+    if (!cont) return;
+    var n = Array.prototype.slice.call(cont.children)
+      .filter(function (e) { return e.tagName === "DIV"; }).length;
+    if (n < 30) return;   // 官方侧栏未渲染完整: 不判定
+    var pid = lptv.currentPid;
+    var ch = (lptv.channels || []).find(function (c) { return c.pid === pid; });
+    if (!ch) ch = (lptv.channels || []).find(function (c) { return c.pid === lptv._switchChannelPid; });
+    if (!ch) ch = (lptv.channels || []).find(function (c) { return c.pid === lptv._pidBefore; });
+    if (!ch) return;
+    var cands = findOfficialButtons(ch.pid);
+    if (!cands.length) {
+      if (lptv.channelDown !== "delisted") setChannelDown("delisted", ch.name + " 已下架");
+      return;
+    }
+    var officialPid = cands[0].getAttribute("data-pid") || "";
+    if (officialPid && officialPid !== ch.pid) {
+      // 地址变更: 更新频道 pid/currentPid/lastPid, 保留旧台标 pid 并别名缓存,
+      // 重渲染首页卡片，保证频道身份/后续切台仍可用。
+      var oldPid = ch.pid;
+      ch.logoPid = ch.logoPid || oldPid;
+      ch.pid = officialPid;
+      lptv.currentPid = officialPid;
+      if (cfg.lastPid === oldPid) {
+        cfg.lastPid = officialPid;
+        saveCfg();
+        pyStatePush({ lastPid: officialPid });
+      }
+      if (lptv.logoCache[oldPid]) lptv.logoCache[officialPid] = lptv.logoCache[oldPid];
+      renderHome();
+      getLogoDataUri(officialPid);
+      setChannelDown("changed", ch.name + " 地址已变更");
+      lptv.channelDownUntil = Date.now() + 6000;
+      return;
+    }
+    if (lptv.channelDown === "delisted") { setChannelDown(""); return; }
+    if (lptv.channelDown === "changed") {
+      // 地址变更提示至少展示 6s；视频健康（在播、有帧、非黑屏）后才收起，
+      // 旧地址死流则保留测试卡，提示用户重新选台。
+      var v = lptv.video;
+      var healthy = v && !v.paused && v.readyState >= 2 && v.videoWidth > 0 && lptv.darkCount === 0;
+      if (Date.now() >= (lptv.channelDownUntil || 0) && healthy) setChannelDown("");
+    }
+  }
+  setInterval(checkChannelHealth, 10000);
+  lptv.checkChannelHealth = checkChannelHealth;
+  lptv.setChannelDown = setChannelDown;
+
   /* ================= 卡死看门狗 (直播流冻结) =================
      黑帧看门狗只抓"全黑", 抓不到"冻结在最后一帧"的卡死(画面不是黑的, 只是不动)。
      这里用 currentTime 是否推进判定: 正在播放(未暂停/有画面)但 currentTime 连续多轮
@@ -686,6 +761,8 @@
     if (uiState === "switching") { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
     // 版权受限台黑屏/无画面是正常状态, 不触发重切/重载 (否则会反复整页重载)。
     if (lptv.signalBlocked) { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
+    // 频道下架/地址变更测试卡期间: 旧地址死流不再自动重切, 保持测试卡。
+    if (lptv.channelDown) { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
     if (!v || v.paused) { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
     // 播放态但视频始终没拿到元数据/首帧 (rs<2 或 无内在分辨率): 切台看门狗收尾后
     // 直接是黑屏, 且下面 rs<2 分支原本被跳过 → 永久黑屏。这里补一个"无画面"恢复:
@@ -761,14 +838,39 @@
     }).catch(function () {});
   }
 
-  /* 懒加载频道台标: pid -> logos/{pid}.webp 的 data URI, 缓存到 lptv.logoCache */
+  /* PM5544 测试卡: 注入层在央视频远程页里，相对路径会解析到 yangshipin.cn，
+     必须经壳层 get_asset_image 取本地资源转 data URI。加载失败不影响覆盖：
+     测试卡仍是黑底+文案，不会露出官方页/黑屏。 */
+  function loadTestcard() {
+    if (lptv.testcardSrc) return;
+    var api = window.lptv;
+    if (!api || !api.get_asset_image) return;
+    api.get_asset_image("PM5544.png", "assets").then(function (r) {
+      if (r && r.ok && r.src) {
+        lptv.testcardSrc = r.src;
+        var img = document.getElementById("lptv-testcard-img");
+        if (img) img.src = r.src;
+      }
+    }).catch(function () {});
+  }
+
+  /* 懒加载频道台标: pid -> logos/{pid}.webp 的 data URI, 缓存到 lptv.logoCache。
+     地址变更时频道 pid 会换成官方新 pid，但本地台标仍按旧 pid 命名；用 logoPid
+     作为台标来源，并把旧台标别名到新 pid，避免地址变更后频道卡片/播放页丢台标。 */
   function getLogoDataUri(pid) {
-    if (!pid || !/^\d+$/.test(pid)) return '';
+    var ch = (lptv.channels || []).find(function (c) { return c.pid === pid; });
+    var logoPid = (ch && ch.logoPid) ? ch.logoPid : pid;
     if (lptv.logoCache[pid]) return lptv.logoCache[pid];
+    if (logoPid && lptv.logoCache[logoPid]) {
+      lptv.logoCache[pid] = lptv.logoCache[logoPid];
+      return lptv.logoCache[pid];
+    }
+    if (!logoPid || !/^\d+$/.test(logoPid)) return '';
     var api = window.lptv;
     if (!api || !api.get_asset_image) return '';
-    api.get_asset_image(pid + '.webp', 'logos').then(function (r) {
+    api.get_asset_image(logoPid + '.webp', 'logos').then(function (r) {
       if (r && r.ok && r.src) {
+        lptv.logoCache[logoPid] = r.src;
         lptv.logoCache[pid] = r.src;
         // 台标异步到位后即时回填新设计 DOM: 首次渲染时缓存为空, 卡片/行内没有 img 节点,
         // 所以这里必须“创建”img 而不是只改已有 img 的 src。
@@ -838,6 +940,10 @@
     if (uiState === "switching" && _sw && !_sw.done && String(_sw.pid) === String(pid)) return;
     // 换台先收起上一台的版权提示; 新台稳定后由 checkSignalBlock 重新判定。
     setSignalNotice(false);
+    // 换台也收起上一台的测试卡; 记录本次目标频道 pid，供健康检查在官方播放
+    // 地址 pid 变化（currentPid 被 playurl 回写）时仍能找到频道对象。
+    setChannelDown("");
+    lptv._switchChannelPid = pid;
     // 用户主动点频道 → 解除"入口不自动播放"抑制，正常切台/记忆 lastPid。
     lptv._suppressAutoplay = false;
     lptv._homeMuted = false;   // 从首页点频道进入播放: 解除首页静音, 恢复声音
@@ -1987,7 +2093,7 @@
   /* 弹窗默认 display:none (彻底不渲染), 避免关闭态在右侧留下 translateX(100%) 的
      离屏玻璃层 —— xpra 软件合成 + transform:scale() 下会使其附近透明视图 (右侧
      节目单面板) 绘制偏移。打开时先 .show(渲染) 再 .open(滑入), 保留滑入动效。 */
-  #lptv-settings{position:fixed;inset:0;z-index:60;display:none;align-items:stretch;justify-content:flex-end;
+  #lptv-settings{position:absolute;inset:0;z-index:60;display:none;align-items:stretch;justify-content:flex-end;
     background:rgba(4,7,13,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
     visibility:hidden;opacity:0;pointer-events:none;
     transition:opacity .32s ease-out,visibility 0s linear .32s}
@@ -2151,6 +2257,21 @@
   #lptv-root.mobile .lv-signal-notice .sub{font-size:12px;margin-top:6px}
   #lptv-root.mobile .lv-signal-notice .acts{margin-top:14px;gap:8px}
   #lptv-root.mobile .lv-signal-notice .btn{height:38px;padding:0 16px;border-radius:19px;font-size:13px}
+
+  /* ---------- 频道下架/地址变更: PM5544 测试卡 ----------
+     放在播放视图最前、不设 z-index: 后续的控制条/顶栏/遮罩是 DOM 顺序更后的
+     定位兄弟节点，自然盖在测试卡上面 → 测试卡只盖视频，不挡交互。
+     pointer-events:none: 点击穿透到播放视图，切台/控制条/面板照常。 */
+  #lptv-view-playing .lv-testcard{position:absolute;inset:0;display:none;
+    align-items:center;justify-content:center;background:#000;pointer-events:none}
+  #lptv-view-playing .lv-testcard.on{display:flex}
+  #lptv-view-playing .lv-testcard img{width:100%;height:100%;object-fit:contain;display:block}
+  #lptv-view-playing .lv-testcard .lv-testcard-msg{position:absolute;left:50%;
+    bottom:28%;transform:translateX(-50%);padding:8px 18px;border-radius:18px;
+    background:rgba(0,0,0,.55);color:#fff;font-size:16px;white-space:nowrap;
+    max-width:calc(100vw - 40px);overflow:hidden;text-overflow:ellipsis}
+  #lptv-root.mobile #lptv-view-playing .lv-testcard .lv-testcard-msg{bottom:30%;
+    font-size:13px;padding:6px 14px;border-radius:14px}
 
   /* ---------- 标签选中指示条 (频道分组/节目单日期/设置项 共用) ----------
      指示条是容器内的绝对定位层, 只动 transform; 标签文字/图标抬到指示条之上,
@@ -2510,6 +2631,9 @@
     // 切台后不自动弹出控制栏: 保持隐藏, 只有鼠标移动(mousemove)才显示, 避免
     // 每次切台都盖住画面。showControls(false) 同时清掉可能残留的自动隐藏计时。
     setView("playing"); showControls(false); updateQualityBadge();
+    // 进入播放后检查一次当前频道健康状态（官方侧栏下架/地址变更）。
+    // 延迟 800ms 避开切换页刚结束、侧栏/播放地址还在更新的瞬间；只读不切台。
+    setTimeout(checkChannelHealth, 800);
     // 点击频道默认全屏: 进入播放后 (且非全屏) 自动全屏一次
     if (lptv._fsOnClick) { lptv._fsOnClick = false; maybeAutoFullscreen(); }
   }
@@ -3270,6 +3394,10 @@
     root.appendChild(homeView);
     // 设计稿视图: 播放界面 (状态2/3)
     var playView = el("div", { id: "lptv-view-playing", "data-view": "playing", html:
+      // 频道下架/地址变更测试卡: 播放视图最前 → 后续控制条/顶栏/遮罩盖在上面
+      '<div id="lptv-testcard" class="lv-testcard">' +
+        '<img id="lptv-testcard-img" alt="PM5544">' +
+        '<div class="lv-testcard-msg" id="lptv-testcard-msg"></div></div>' +
       '<div class="lv-play-mask-top"></div><div class="lv-play-mask-bottom"></div>' +
       // 播放界面不再显示右上角 hover 时间胶囊（只保留顶部渐变遮罩与控制栏）
       '<div class="lv-vol-hint" id="lv-vol-hint"><span class="lv-vol-ico" id="lv-vol-ico"></span>' +
@@ -4187,9 +4315,13 @@
       var api = window.lptv;
       if (!api || !api.get_asset_image) return;
       lptv.channels.forEach(function (c) {
-        if (lptv.logoCache[c.pid]) return;
-        api.get_asset_image(c.pid + '.webp', 'logos').then(function (r) {
-          if (r && r.ok && r.src) lptv.logoCache[c.pid] = r.src;
+        var lp = c.logoPid || c.pid;
+        if (lptv.logoCache[c.pid] || lptv.logoCache[lp]) return;
+        api.get_asset_image(lp + '.webp', 'logos').then(function (r) {
+          if (r && r.ok && r.src) {
+            lptv.logoCache[lp] = r.src;
+            lptv.logoCache[c.pid] = r.src;
+          }
         }).catch(function () {});
       });
     })();
@@ -5090,6 +5222,7 @@
     // 首页时间胶囊默认隐藏, 首次鼠标交互 (root mousemove → wake) 后浮现
     if (lptv.ui && lptv.ui.root) lptv.ui.root.classList.add("idle");
     loadHomeBg();
+    loadTestcard();
     applyFsScale();
     applyDesignScale();
     // 启动全屏状态同步：主进程可能已在启动时进入全屏（CDE 默认铺满），让控制栏

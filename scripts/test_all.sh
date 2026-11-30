@@ -59,6 +59,7 @@ run_browser "桌面模式 UI" desktop-mode.html 1623,1000 30000
 run_browser "智慧屏模式 UI" smart-mode.html 1280,720 30000
 run_browser "移动端模式 UI（横屏）" mobile-mode.html 844,390 15000
 run_browser "移动端模式 UI（竖屏引导）" mobile-mode.html 390,844 15000
+run_browser "当前频道下架/地址变更测试卡" channel-health.html 1280,720 30000
 
 say ""
 say "== 性能/稳定性 =="
