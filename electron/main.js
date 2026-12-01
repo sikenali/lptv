@@ -653,7 +653,9 @@ function fixedDesktopRect(d0) {
 // 轮询按真实模式重算。仅用于启动首帧，避免首页先按错误尺寸画出来再跳。
 function containerStartRect() {
   const d = displayBounds();
-  const c = getXpraClient(true);
+  // 不在这里同步刷新 xpra info（建窗路径要快）；用缓存 + 画布尺寸兜底，
+  // 客户端连上后由 1500ms 启动块与轮询按真实模式重算。
+  const c = getXpraClient();
   const mode = clientMode(c);
   if (mode === 'smart' || mode === 'mobile') return { x: d.x, y: d.y, w: d.w, h: d.h };
   if (!c && d.w <= 1280 && d.h <= 720) return { x: d.x, y: d.y, w: d.w, h: d.h };
@@ -1249,6 +1251,7 @@ function createWindow() {
           const b = win.getBounds();
           const r = clampRectPos({ x: b.x, y: b.y, w: d.w, h: d.h }, f);
           if (b.width !== r.w || b.height !== r.h || b.x !== r.x || b.y !== r.y) {
+            applyDesktopWindowLock(true);   // 先解除尺寸锁，避免 setPos 被旧上限钳住
             setPos(r.x, r.y, r.w, r.h);
             applyDesktopWindowLock(false);
           }
@@ -1303,7 +1306,10 @@ function createWindow() {
           if (!connected) {
             if (hadClient) {
               goneMisses++;
-              if (goneMisses >= 2) {
+              // 3 次(约 7.5s)未确认才收尾: 智慧屏全屏/尺寸变化时 xpra info 可能短暂
+              // 报不到客户端, 2 次太敏感会把正常播放误判成掉线 → 暂停/回首页/重连,
+              // 表现播放画面反复跳加载。
+              if (goneMisses >= 3) {
                 hadClient = false; goneMisses = 0; lastSize = '';
                 fsDiag('client_gone');
                 try {
@@ -1335,6 +1341,21 @@ function createWindow() {
                 return;
               }
               // 智慧屏↔CDE：运行时应用模式策略（光标/设计缩放/fit），保留首页状态。
+              // 同时把窗口状态机切到新模式的默认态：CDE 固定窗口（可 F11 全屏），
+              // 智慧屏整屏；否则 reapplyGeometry 会沿用旧模式的 st.fs 把 CDE 留在全屏。
+              if (mode === 'desktop') {
+                const r = fixedDesktopRect();
+                st.fs = false;
+                st.fsDefault = false;
+                st.fsAuto = false;
+                st.fsUserExit = false;
+                st.fsSaved = { x: r.x, y: r.y, width: r.w, height: r.h };
+              } else if (mode === 'smart') {
+                st.fs = true;
+                st.fsDefault = true;
+                st.fsAuto = false;
+                st.fsUserExit = false;
+              }
               applyClientModeRuntime(mode);
               reapplyGeometry('modechange');
               return;
@@ -1483,6 +1504,7 @@ function createWindow() {
             const b = win.getBounds();
             const r2 = clampRectPos({ x: b.x, y: b.y, w: d2.w, h: d2.h }, f2);
             if (b.width !== r2.w || b.height !== r2.h || b.x !== r2.x || b.y !== r2.y) {
+              applyDesktopWindowLock(true);
               setPos(r2.x, r2.y, r2.w, r2.h);
               applyDesktopWindowLock(false);
             }
@@ -1531,6 +1553,7 @@ function createWindow() {
               // 保证窗口始终完整可见可拖动。
               const r3 = clampRectPos({ x: b.x, y: b.y, w: d3.w, h: d3.h }, full3);
               if (b.width !== r3.w || b.height !== r3.h || b.x !== r3.x || b.y !== r3.y) {
+                applyDesktopWindowLock(true);
                 setPos(r3.x, r3.y, r3.w, r3.h);
                 applyDesktopWindowLock(false);
               }

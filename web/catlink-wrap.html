@@ -287,12 +287,13 @@
     if(!revealed) return;
     try{
       var d=f.contentDocument;
-      if(!d){ showWait(); return; }
+      if(!d){ coverWaitDebounced(); return; }
       hideXpraUI();
       var wins=screenWindows(d);
-      if(wins.length){ hideWait(); hideReconnect(); }
-      else { showWait(); hideReconnect(); }
-    }catch(e){ showWait(); }
+      if(!wins.length) wins=anyWindows(d);   // 宽松兜底: 小窗/高分辨率下也算有画面
+      if(wins.length){ noWindowSince=0; hideWait(); hideReconnect(); }
+      else coverWaitDebounced();
+    }catch(e){ coverWaitDebounced(); }
   }
   function watchXpraDoc(){
     try{
@@ -354,9 +355,22 @@
   // 等待动画不销毁: 掉线/升级重启后 xpra 会跳回 connect.html, 远端窗口消失
   // 时重新盖上动画, 窗口回来再淡出 —— 任何时候都不露出 xpra 自身界面。
   var waitHidden=false;
+  // 播放中 xpra 客户端会频繁增删/替换窗口 DOM(改尺寸/换帧), 单次 MutationObserver
+  // 回调可能正好落在窗口元素被替换的瞬间 → 严格判定为空 → 立刻盖回启动动画,
+  // 随后又撤掉, 表现"播放画面反复闪加载"。这里要求"连续 ~1200ms 都看不到窗口"
+  // 才真正盖回, 避免瞬时 DOM 抖动/换帧间隙造成闪烁。
+  var noWindowSince=0;
+  function coverWaitDebounced(){
+    if(!noWindowSince) noWindowSince=Date.now();
+    if(Date.now()-noWindowSince>=1200 && waitHidden) {
+      try{ console.log('[LPTV-wrap] cover wait t='+(Date.now()-t0)+'ms noWindow='+(Date.now()-noWindowSince)+'ms'); }catch(e){}
+      showWait();
+    }
+  }
   function hideWait(){
     if(waitHidden) return;
     waitHidden=true;
+    try{ console.log('[LPTV-wrap] hide wait t='+(Date.now()-t0)+'ms'); }catch(e){}
     w.classList.add('out');
     setTimeout(function(){ if(waitHidden) w.style.display='none'; }, 520);
   }
@@ -399,6 +413,8 @@
     if(revealed)return; revealed=true;
     if(t){clearInterval(t);t=null;}
     try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms splash='+splashSeen); }catch(e){}
+    try{ hideXpraUI(); }catch(e){}   // 露出前再压一次 xpra 自带 UI, 防连接/进度界面闪出
+    noWindowSince=0;
     hideWait();
     hideReconnect();
     // 智慧屏: 全屏请求会改浏览器视口 → xpra 虚拟屏/远端窗口尺寸跟着变。刚露出
@@ -592,10 +608,11 @@
       if(!d) return;
       hideXpraUI();
       var wins=screenWindows(d);
-      if(wins.length){ lastWindowAt=Date.now(); hideWait(); hideReconnect(); }
-      // 已连上后窗口消失: 先盖回等待动画; 15s 仍不回来就转明确的"正在重连",
-      // 不再让等待动画无限转(智慧屏全屏改尺寸/会话被冲掉后容易走到这里)。
-      else if(everHadWindow && Date.now()-lastWindowAt<15000){ showWait(); hideReconnect(); }
+      if(!wins.length) wins=anyWindows(d);   // 宽松兜底, 避免播放中窗口尺寸/替换瞬间误判
+      if(wins.length){ noWindowSince=0; lastWindowAt=Date.now(); hideWait(); hideReconnect(); }
+      // 已连上后窗口消失: 先等 ~700ms 确认不是 DOM 抖动, 再盖回等待动画;
+      // 15s 仍不回来就转明确的"正在重连", 不再让等待动画无限转。
+      else if(everHadWindow && Date.now()-lastWindowAt<15000){ coverWaitDebounced(); hideReconnect(); }
       else {
         setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
         hideWait(); showReconnect();
