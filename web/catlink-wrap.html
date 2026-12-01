@@ -257,6 +257,22 @@
     }
     return out;
   }
+  // 宽松版: 只要 #screen 里存在带画布、可见、有尺寸的远端窗口就算有窗口。
+  // 用于"窗口确实存在但小于画布一半"(智慧屏高分辨率/窗口被误判成小窗)时兜底
+  // 露出 —— 否则严格阈值会让包装页永远停在启动进度, 而远端其实已经出画面。
+  function anyWindows(d){
+    var scr=d.getElementById('screen'); if(!scr) return [];
+    var out=[];
+    for(var i=0;i<scr.children.length;i++){
+      var el=scr.children[i];
+      if(el.tagName!=='DIV') continue;
+      if(el.style.display==='none') continue;
+      if(!el.querySelector('canvas')) continue;
+      if(el.offsetWidth<40 || el.offsetHeight<40) continue;
+      out.push(el);
+    }
+    return out;
+  }
 
   // 即时遮蔽：xpra 文档任何导航/窗口增删都立刻切回等待遮罩，不等 800ms 轮询。
   // 这是"任何动作都不露出 xpra 画面"的关键：reload/升级/会话被冲掉时，先盖住
@@ -371,6 +387,14 @@
     reconnectShown=false;
     try{ rn.classList.remove('show'); }catch(e){}
   }
+  // 重连层可点击: 用户/遥控点一下立即强制重载客户端(不等 20s 节流), 给卡住的
+  // 客户端一次主动恢复机会。仅智慧屏/CDE 的顶层页面, 不影响远端画面。
+  try{
+    if(rn) rn.addEventListener('click', function(){
+      lastHardReload=0;
+      hardReload('user click');
+    });
+  }catch(e){}
   function reveal(){
     if(revealed)return; revealed=true;
     if(t){clearInterval(t);t=null;}
@@ -543,8 +567,20 @@
         try{
           var d0=f.contentDocument;
           var wins0=d0?screenWindows(d0):[];
+          var loose0=d0?anyWindows(d0):[];
           if(wins0.length){ lastWindowAt=Date.now(); setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候'); }
-          else setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
+          else if(loose0.length){
+            // 窗口确实存在, 只是小于画布一半(高分辨率/被误判成小窗): 直接露出,
+            // 不再让严格阈值把已经出画面的远端挡在启动进度后面。
+            try{ console.log('[LPTV-wrap] loose window reveal t='+(Date.now()-t0)+'ms'); }catch(e){}
+            reveal();
+            return;
+          } else {
+            setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
+            // 客户端页面活着(#screen 在)但 18s 没出窗口: 可能 WS/客户端脚本半初始化
+            // 卡住。此时允许一次硬重载(20s 节流), 给客户端一次干净重连的机会。
+            hardReload('no window 18s');
+          }
         }catch(e){}
         hideWait();
         showReconnect();
@@ -563,6 +599,7 @@
       else {
         setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
         hideWait(); showReconnect();
+        hardReload('window lost 15s');
       }
     }catch(e){}
   }, 800);
@@ -578,6 +615,17 @@
   //  2) 客户端确实没加载出来(首载 502 / 错误页) = 才重载重试。用退避
   //     2/4/8/14/22/32s: 冷启动 xpra 就绪后 2s 内就连上, 不必干等 8s。
   // 40s 后才兜底露出, 期间一直显示等待动画 (连接表单已隐藏, 不会闪 xpra UI)。
+  // 硬重载 iframe: 只在"客户端页面还在(#screen 存在)但长时间没有远端窗口"时用,
+  // 解决 WS/客户端脚本半初始化卡住(autoConnect/ready 轮询都救不回来)的情况。
+  // 20s 节流, 避免重载风暴打断正在恢复的连接。
+  var hardReloadN=0, lastHardReload=0;
+  function hardReload(why){
+    var now=Date.now();
+    if(lastHardReload && now-lastHardReload<20000) return;
+    lastHardReload=now; hardReloadN++;
+    try{ console.log('[LPTV-wrap] hard reload #'+hardReloadN+' ('+why+') t='+(now-t0)+'ms'); }catch(e){}
+    try{ f.src=f.src; }catch(e){}
+  }
   function retryConnect(){
     try{
       var d=f.contentDocument;
