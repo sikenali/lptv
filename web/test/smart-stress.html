@@ -75,7 +75,9 @@
     }, 20);
   });
 
-  window.__LPTV_ENV = { smart: true, container: true, mobile: false };
+  // 默认智慧屏; ?smart=0 模拟 CDE/桌面窗口(同一换台链路, 非 TV 模式)。
+  var _smart = !/[?&]smart=0/.test(location.search);
+  window.__LPTV_ENV = { smart: _smart, container: _smart, mobile: false };
   var stub = {
     get_channels: function () {
       return Promise.resolve([
@@ -180,11 +182,21 @@
       await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === pid; }, timeout);
       var wait = Date.now() - tClick;
       var rec = { i: i, pid: pid, mode: mode, delay: delay, state: state(), pidNow: window.__lptv ? window.__lptv.currentPid : '', wait: wait };
+      // 画面断言: 进入播放态后必须真的认到视频源、有帧、未暂停/未黑屏。
+      var v = window.__lptv && window.__lptv.video;
+      rec.rs = v ? v.readyState : -1;
+      rec.vw = v ? v.videoWidth : 0;
+      rec.paused = v ? !!v.paused : true;
+      rec.pictureOk = !!(v && v.readyState >= 2 && v.videoWidth > 0 && !v.paused);
       trace.switches.push(rec);
       try { console.log('[stress] round ' + i + ' ' + JSON.stringify(rec)); } catch (e) {}
       if (rec.state !== 'playing' || rec.pidNow !== pid) {
         trace.maxWait = Math.max.apply(null, trace.switches.map(function (x) { return x.wait; }));
         return finish(false, 'switch ' + i + ' mode=' + mode);
+      }
+      if (mode !== 'stalled' && !rec.pictureOk) {
+        trace.maxWait = Math.max.apply(null, trace.switches.map(function (x) { return x.wait; }));
+        return finish(false, 'picture ' + i + ' rs=' + rec.rs + ' vw=' + rec.vw + ' paused=' + rec.paused);
       }
       // 恢复被移除的官方项，供后续轮次使用
       if (mode === 'missing' && off && !off.parentNode) {
