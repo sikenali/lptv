@@ -108,6 +108,8 @@
       '  background:linear-gradient(90deg,#FF4D42,#F7C948,#2AD489,#4FA8FF);',
       '  box-shadow:0 0 14px rgba(160,190,255,.6);',
       '  animation:lxSlide 1.4s ease-in-out infinite}',
+      '.lptv-wave-tip{margin-top:4px;font-size:15px;font-family:sans-serif;',
+      '  color:rgba(255,255,255,.55);letter-spacing:.5px}',
       /* 回退(无图标时): 静态 LPTV 字标, 不转圈 */
       '.lptv-ring-label{font-family:sans-serif;font-weight:700;',
       '  font-size:clamp(26px,6vw,54px);line-height:1;letter-spacing:-0.04em;color:#eaf2ff;',
@@ -148,6 +150,10 @@
       var bar = document.createElement('div');
       bar.className = 'lptv-wave-bar';
       wave.appendChild(bar);
+      var tip = document.createElement('div');
+      tip.className = 'lptv-wave-tip';
+      tip.textContent = 'LPTV正在路上...';
+      wave.appendChild(tip);
       mask.appendChild(wave);
       /* 共享给 inject.js 频道切换动画复用(同一图标+配色):
          写入共享 DOM, 跨隔离世界读该节点即可取到 data URI。 */
@@ -210,8 +216,18 @@
   }
   var t0 = Date.now();
   var splashLogged = false;
+  var tipUpdated = false;
   var timer = setInterval(function () {
     var el = Date.now() - t0;
+    // 启动超过 8s 仍未就绪: 文案从"正在路上"切到"正在加载频道", 让等待有进展感,
+    // 避免用户把静止的进度条误判成卡死。
+    if (!tipUpdated && mask && el >= 8000) {
+      tipUpdated = true;
+      try {
+        var tipEl = mask.querySelector('.lptv-wave-tip');
+        if (tipEl) tipEl.textContent = '正在加载频道，请稍候...';
+      } catch (e) {}
+    }
     if (!splashLogged) {
       splashLogged = true;
       try {

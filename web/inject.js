@@ -131,6 +131,13 @@
     if (icon) m.appendChild(el("img", { class: "lptv-bmask-ico", src: icon, alt: "LPTV" }));
     m.appendChild(el("div", { class: "lptv-bmask-bar" }));
     m.appendChild(el("div", { class: "lptv-bmask-tip", text: "LPTV正在路上..." }));
+    // 8s 后文案切换: 与 splash.js 一致, 长时间启动时让等待有进展感。
+    setTimeout(function () {
+      try {
+        var t = document.querySelector("#lptv-bootmask .lptv-bmask-tip");
+        if (t) t.textContent = "正在加载频道，请稍候...";
+      } catch (e) {}
+    }, 8000);
     (document.body || document.documentElement).appendChild(m);
   }
   function removeBootmask() {
@@ -1174,6 +1181,9 @@
      必须放在下面空闲隐藏规则之前, 让 lptv-cursor-hidden 的 cursor:none 仍能生效。 */
   html.lptv-tv-cursor, html.lptv-tv-cursor *{
     cursor:${TV_CURSOR}!important}
+  /* 智慧屏 Electron：xpra 客户端层已注入圆环覆盖层（唯一指针），远端文档必须
+     cursor:none，否则远端 PNG 光标会与客户端圆环叠加成两颗指针。CDE/桌面不加。 */
+  html.lptv-tv-ring, html.lptv-tv-ring *{cursor:none!important}
   /* 鼠标/遥控指针空闲隐藏: 1.5s 不操作后整页 cursor:none (包括官方视频层/按钮),
      移动/按下立即恢复。xpra 会把远程 X 光标同步给客户端, 因此 CDE/智慧屏都生效。 */
   html.lptv-cursor-hidden, html.lptv-cursor-hidden *{cursor:none!important}
@@ -3342,11 +3352,16 @@
   }
 
   function buildUI() {
-    // 智慧屏: 全文档统一白色圆圈光标(与智慧屏桌面根光标一致), 避免应用窗口光标
-    // 覆盖根光标导致界面内显示鼠标指针。CDE/桌面不加, 保持系统鼠标指针。
+    // 智慧屏: 客户端层已注入圆环发光覆盖层（catlink-wrap / xpra 页面补丁），
+    // 远端文档用 cursor:none，避免远端光标与客户端圆环叠加成两颗指针。
+    // 网页播放器(iframe 模型)/Android 没有客户端圆环，保留 PNG 白圈兜底。
+    // CDE/桌面不加，保持系统鼠标指针。
+    var _smartElectron = !!(window.__LPTV_ENV && window.__LPTV_ENV.smart === true) && !window.__lptvBridge;
     if (isTv()) {
-      try { document.documentElement.classList.add("lptv-tv-cursor"); } catch (e) {}
-      try { console.log('[LPTV-inject] isTv()=true → 注入白色圆圈光标 (lptv-tv-cursor)'); } catch (e) {}
+      try {
+        document.documentElement.classList.add(_smartElectron ? "lptv-tv-ring" : "lptv-tv-cursor");
+      } catch (e) {}
+      try { console.log('[LPTV-inject] isTv()=true → ' + (_smartElectron ? '远端 cursor:none (客户端圆环覆盖层)' : '注入白色圆圈光标 (lptv-tv-cursor)')); } catch (e) {}
       // 网页播放器: 官方页在 iframe 内, 顶层规则到不了 iframe → 同源时注入 iframe。
       var _tfi = document.getElementById("lptv-iframe");
       if (_tfi) {
@@ -3657,6 +3672,10 @@
   //   → 两信号均 false → 桌面模式。不依赖 __LPTV_ENV/IS_CONTAINER（对智慧屏+桌面都 true）。
   function isTv() {
     if (IS_MOBILE) return false;
+    // 主进程运行时模式切换（不 reload）：__LPTV_MODE_OVERRIDE 优先。contextBridge
+    // 暴露的 __LPTV_ENV 是只读代理，不能原地改写，故用独立可写全局承载覆盖值。
+    var ov = window.__LPTV_MODE_OVERRIDE;
+    if (ov && typeof ov.smart === 'boolean') return window.__lptvBridge === true || ov.smart;
     return window.__lptvBridge === true ||
            !!(window.__LPTV_ENV && (window.__LPTV_ENV.smart === true || window.__LPTV_ENV.isTv === true));
   }
@@ -5287,5 +5306,41 @@
     document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 100); });
   }
 
+  /* 运行时切换客户端模式：主进程检测到智慧屏/CDE 模式变化时调用，避免整页
+     reload（reload 会重播启动动画、清空首页状态，表现为"打开后又刷新一次"）。
+     只切换模式相关的 UI 策略，不重建 DOM。移动端布局差异大，仍由主进程 reload。 */
+  function applyClientMode() {
+    try {
+      var ov = window.__LPTV_MODE_OVERRIDE;
+      var env = window.__LPTV_ENV || {};
+      var smart = (ov && typeof ov.smart === 'boolean') ? ov.smart : (env.smart === true);
+      var de = document.documentElement;
+      var root = lptv.ui && lptv.ui.root;
+      var smartElectron = smart && !window.__lptvBridge;
+      if (de) {
+        if (smartElectron) {
+          de.classList.add('lptv-tv-ring');
+          de.classList.remove('lptv-tv-cursor');
+        } else {
+          de.classList.remove('lptv-tv-ring');
+          if (window.__lptvBridge) de.classList.add('lptv-tv-cursor');
+        }
+      }
+      // 智慧屏默认 cover；从桌面切到智慧屏时补一次（桌面默认 contain）。
+      if (smartElectron && cfg.fit === 'contain') {
+        cfg.fit = 'cover';
+        saveCfg();
+      }
+      styleOfficial();
+      applyDesignScale();
+      if (root) {
+        if (window.__LPTV_IS_CONTAINER === false) root.classList.add('lptv-native-drag');
+        else root.classList.remove('lptv-native-drag');
+      }
+      console.log('[LPTV-mode] applied smart=' + smart + ' mobile=' + (env.mobile === true) +
+        ' fit=' + cfg.fit);
+    } catch (e) {}
+  }
+  lptv.applyClientMode = applyClientMode;
   lptv.boot = boot;
 })();

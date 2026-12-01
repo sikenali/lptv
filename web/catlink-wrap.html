@@ -107,39 +107,60 @@
       if(d.__lptvTvCursor) return;
       // 只对智慧屏浏览器生效 (xpra 客户端向服务端上报的 UA 即智慧屏浏览器 UA)。
       if(!/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) return;
-      try{ console.log('[LPTV-wrap] installTvCursor: 智慧屏 UA 命中, 注入白色圆圈光标'); }catch(e){}
-      if(!d.getElementById('lptv-tv-cursor')){
+      try{ console.log('[LPTV-wrap] installTvCursor: 智慧屏 UA 命中, 注入圆环发光指针'); }catch(e){}
+      var de=d.documentElement;
+      if(!d.getElementById('lptv-tv-ring-style')){
         var s=d.createElement('style');
-        s.id='lptv-tv-cursor';
-        // 两条规则都用类选择器, 特异性相同; 空闲隐藏在后, 二者并存时靠顺序胜出
-        // (若用 #screen 的 id 选择器, 其特异性会压过空闲隐藏, cursor:none 永不生效)。
-        // 光标用中心热点白圈 (热点=圆圈视觉中心): 浏览器原生 cursor:default 的白圈
-        // 热点在圆圈顶部, 导致"点击要偏下才点得中"。中心热点使点击点=圆圈中心。
-        s.textContent='html.lptv-tv-cursor,html.lptv-tv-cursor *{cursor:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwUlEQVR42u2XQRKDMAhFA+Oh8QTh1rhx0VpBIFHTmfytAg/E+C1l6mVBIoaMaxxNtkQLi0hVuwEIg0CPwicgqxcEosU/kv9IuY+zAGQUZms3TuJUCPQs2qEbNhaQlSlReNNlVya4NccxMA3ggUBHIk4CcI+xUeNBdzkFvKl7dzyWlzUBhgfo8RY8d4JlcuFdXbTCP/YtWCxTISJVRGrQ6Xx5CMs/WI+AFaNhHc9kuCf+S0c0hCeMuuI1sCtj/BdMTW1poasj/L1HEwAAAABJRU5ErkJggg==") 16 16, default!important}'+
-          'html.lptv-tv-cursor-hidden,html.lptv-tv-cursor-hidden *{cursor:none!important}';
-        (d.head||d.documentElement).appendChild(s);
-        try{ d.documentElement.classList.add('lptv-tv-cursor'); }catch(e){}
+        s.id='lptv-tv-ring-style';
+        // 权威方案：客户端文档内隐藏所有原生光标（含 xpra 的 #shadow_pointer），
+        // 由覆盖层圆环作为唯一指针。圆环中心=指针位置，点击落点=圆心，不存在
+        // 浏览器默认白圈"热点在顶部"的偏移；尺寸固定，不受 DPR/远端光标同步影响。
+        s.textContent='html,html *{cursor:none!important}'+
+          '#shadow_pointer{display:none!important}'+
+          '#lptv-tv-ring{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;'+
+          'pointer-events:none;z-index:2147483647;box-sizing:border-box;'+
+          'border:2.5px solid rgba(170,215,255,.95);'+
+          'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),inset 0 0 10px rgba(79,168,255,.55);'+
+          'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);'+
+          'transform:translate3d(-100px,-100px,0);opacity:0;transition:opacity .18s ease;will-change:transform}';
+        (d.head||de).appendChild(s);
       }
-      if(d.__lptvTvCursorBound) return;
-      d.__lptvTvCursorBound=true;
+      var ring=d.getElementById('lptv-tv-ring');
+      if(!ring){
+        ring=d.createElement('div');
+        ring.id='lptv-tv-ring';
+        (d.body||de).appendChild(ring);
+      }
+      if(d.__lptvTvRingBound) return;
+      d.__lptvTvRingBound=true;
       var t=null;
-      function wake(){
-        try{ d.documentElement.classList.remove('lptv-tv-cursor-hidden'); }catch(e){}
+      function place(x,y){
+        try{
+          ring.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
+          ring.style.opacity='1';
+        }catch(e){}
         clearTimeout(t);
-        t=setTimeout(function(){
-          try{ d.documentElement.classList.add('lptv-tv-cursor-hidden'); }catch(e){}
-        },1500);
+        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
       }
-      d.addEventListener('mousemove',wake,true);
-      d.addEventListener('mousedown',wake,true);
-      d.addEventListener('touchstart',wake,true);
-      d.addEventListener('pointermove',wake,true);
-      d.addEventListener('pointerdown',wake,true);
-      // 键盘/遥控数字键同样唤醒客户端侧光标: 远端 inject.js 已唤醒其光标, 但
-      // 智慧屏客户端这层 cursor:none 是独立文档 CSS, 只监听鼠标/指针时按数字键
-      // 仍看不到指针(用户反馈的"鼠标消失后数字键不能唤醒")。
-      d.addEventListener('keydown',wake,true);
-      wake();
+      function onMove(e){
+        var x,y;
+        if(e.touches&&e.touches.length){ x=e.touches[0].clientX; y=e.touches[0].clientY; }
+        else { x=e.clientX; y=e.clientY; }
+        if(typeof x==='number'&&typeof y==='number') place(x,y);
+      }
+      // 键盘/遥控数字键：不知道指针坐标时只把圆环恢复可见并续期空闲计时，
+      // 不移动位置（远端 inject.js 也唤醒其光标，但客户端这层是独立文档）。
+      function wakeKey(){
+        try{ ring.style.opacity='1'; }catch(e){}
+        clearTimeout(t);
+        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
+      }
+      d.addEventListener('pointermove',onMove,true);
+      d.addEventListener('mousemove',onMove,true);
+      d.addEventListener('touchmove',onMove,true);
+      d.addEventListener('pointerdown',onMove,true);
+      d.addEventListener('mousedown',onMove,true);
+      d.addEventListener('keydown',wakeKey,true);
       d.__lptvTvCursor=true;
     }catch(e){}
   }
@@ -303,6 +324,13 @@
   // 连接失败/首载超时: 显示"正在重连"状态(替代永远转 splash)。不销毁动画元素,
   // 窗口回来时 hideReconnect() 切回主界面。
   var rn=document.getElementById('lptv-reconnect'), reconnectShown=false;
+  function setReconnectText(title,sub){
+    try{
+      var t1=rn&&rn.querySelector('.rtext'), t2=rn&&rn.querySelector('.rsub');
+      if(t1) t1.textContent=title;
+      if(t2) t2.textContent=sub;
+    }catch(e){}
+  }
   function showReconnect(){
     if(reconnectShown || !rn) return;
     reconnectShown=true;
@@ -318,6 +346,7 @@
     if(t){clearInterval(t);t=null;}
     try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms splash='+splashSeen); }catch(e){}
     hideWait();
+    hideReconnect();
     tryFullscreen();
   }
   // 只有智慧屏（TV）才自动进入浏览器全屏：智慧屏本身就是整屏电视，标题栏没有意义。
@@ -467,7 +496,22 @@
   // 等待动画，窗口回来再淡出。配合 hideXpraUI 保证"任何操作都不露出 xpra 界面"
   // （首次安装打开、安装替换升级、会话被冲掉后自动重连等）。
   setInterval(function(){
-    if(!revealed) return;
+    if(!revealed){
+      // 首载 18s 仍没等到可显示画面: 从"无限转的进度条"切到明确的加载/重连状态,
+      // 让用户知道系统还在尝试, 而不是盯着一个像卡死的启动进度。窗口/画面一旦
+      // 就绪, ready() 会 reveal 并自动收起此状态。
+      if(Date.now()-t0>=18000){
+        try{
+          var d0=f.contentDocument;
+          var wins0=d0?screenWindows(d0):[];
+          if(wins0.length) setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候');
+          else setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
+        }catch(e){}
+        hideWait();
+        showReconnect();
+      }
+      return;
+    }
     try{
       var d=f.contentDocument;
       if(!d) return;
@@ -475,7 +519,6 @@
       var wins=screenWindows(d);
       if(wins.length){ hideWait(); hideReconnect(); }
       else if(everHadWindow){ showWait(); hideReconnect(); }      // 已连上又掉线: 重新盖上
-      else if(Date.now()-t0>=40000){ hideWait(); showReconnect(); } // 首载一直等不到窗口: 转重连
       else { showWait(); hideReconnect(); }                        // 仍在等首个窗口: 保持等待
     }catch(e){}
   }, 800);
@@ -514,7 +557,11 @@
   setTimeout(retryConnect, 22000);
   setTimeout(retryConnect, 32000);
   setInterval(retryConnect, 10000);   // 32s 后继续每 10s 重试, 覆盖"容器慢启动/偶发失败"
-  setTimeout(function(){ if(!revealed) reveal(); }, 40000);
+  // 40s 兜底：只把状态切到"正在重连"，**不再无条件 reveal**。此前这里 reveal() 会
+  // 在远端窗口始终没出现时把等待遮罩撤掉 → 用户直接看到 xpra 自身连接界面，
+  // 正是"智慧屏首次打开显示 xpra"的漏点。revealed 只由 ready() 的"画布已出
+  // LPTV 内容"判定置真；40s 后由下方 800ms 轮询 showReconnect() 接管。
+  setTimeout(function(){ if(!revealed) showReconnect(); }, 40000);
 })();
 </script>
 </body>
