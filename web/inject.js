@@ -383,6 +383,7 @@
     v.addEventListener("loadeddata", function () {
       if (v !== lptv.video) return;   // 旧元素迟到的事件不得推进切台
       if (_streamLoadT) hideStreamLoading();   // 早交接后帧已到, 收起加载提示
+      else if (_streamLoadDelayT) clearStreamLoadDelay();
       // 切换就绪 -> 播放态 (设计稿状态2/3)。只有确认事件来自新流才收切换页,
       // 避免旧流 loadeddata/playing 迟到把切换动画提前撤掉 (露黑屏)。
       if (uiState === "switching" && swStreamIsNew(_sw && _sw.pid)) {
@@ -428,6 +429,7 @@
       lptv._resumes = 0;
       if (v !== lptv.video) return;
       if (_streamLoadT) hideStreamLoading();   // 早交接后新流已起播, 收起加载提示
+      else if (_streamLoadDelayT) clearStreamLoadDelay();
       // 入口不自动播放: 官方首页自动起播默认频道 → 立刻暂停，保持首页无焦点。
       if (lptv._suppressAutoplay && uiState === "home") {
         lptv._autoplayPending = false;
@@ -3002,6 +3004,9 @@
   // "正在加载画面"提示继续等帧。软解/慢网下换流后 readyState 可能停在 0/1 长达
   // 10s+, 死等出帧会把用户锁在切换动画里(进度/转圈一起停住)= 用户反馈的"卡死"。
   var SW_HANDOVER_MS = 1200;
+  // 早交接后"正在加载 <频道>"提示的延迟: 只有切台超过这么久还没出帧才显示,
+  // 正常换台 1-2s 出帧时完全不出现, 减少日常换台的打扰。
+  var SW_LOAD_HINT_MS = 3000;
 
   function openSwitching(pid) {
     if (_sw && _sw.timer) clearInterval(_sw.timer);
@@ -3185,16 +3190,34 @@
       // 官方播放器有时停在 paused (等用户手势): 画面就绪后补一次 play
       var v = lptv.video;
       if (v && v.paused) { lptv._autoplayPending = true; tryPlay(); }
-      // 早交接进入播放态时可能还没出帧: 用轻量加载提示盖住, 避免裸黑屏被当成卡死。
-      if (!(v && v.readyState >= 2 && v.videoWidth > 0)) showStreamLoading(lptv.currentPid);
-      else hideStreamLoading();
+      // 早交接进入播放态时可能还没出帧: 不立即显示提示, 等切台超过
+      // SW_LOAD_HINT_MS 仍无帧才显示(正常 1-2s 出帧的换台不会看到这条提示)。
+      clearStreamLoadDelay();
+      var v = lptv.video;
+      if (v && v.readyState >= 2 && v.videoWidth > 0) {
+        hideStreamLoading();
+      } else {
+        var hintPid = swRef.pid;
+        var hintStart = swRef.startedAt || swRef.t0 || Date.now();
+        var waitMs = Math.max(0, SW_LOAD_HINT_MS - (Date.now() - hintStart));
+        _streamLoadDelayT = setTimeout(function () {
+          _streamLoadDelayT = null;
+          var vv = lptv.video;
+          if (uiState !== "playing" || String(lptv.currentPid) !== String(hintPid)) return;
+          if (vv && vv.readyState >= 2 && vv.videoWidth > 0) return;
+          showStreamLoading(hintPid);
+        }, waitMs);
+      }
     }, 220);
   }
 
   /* 早交接后的轻量"正在加载画面"提示。只在播放态显示, 不做全屏动画/毛玻璃,
      主线程再忙也只更新一条文本; 帧一到立即收起。超时仍无帧则挂测试卡提示换台,
      避免用户盯着黑屏无限等。 */
-  var _streamLoadT = null, _streamLoadPid = "";
+  var _streamLoadT = null, _streamLoadPid = "", _streamLoadDelayT = null;
+  function clearStreamLoadDelay() {
+    if (_streamLoadDelayT) { clearTimeout(_streamLoadDelayT); _streamLoadDelayT = null; }
+  }
   function showStreamLoading(pid) {
     var box = document.getElementById("lptv-stream-loading");
     if (!box) return;
@@ -3219,6 +3242,7 @@
     }, 500);
   }
   function hideStreamLoading() {
+    clearStreamLoadDelay();
     if (_streamLoadT) { clearInterval(_streamLoadT); _streamLoadT = null; }
     _streamLoadPid = "";
     var box = document.getElementById("lptv-stream-loading");
