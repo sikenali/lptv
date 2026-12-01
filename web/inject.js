@@ -102,6 +102,7 @@
   }
 
   function bootmask() {
+    if (!document.documentElement) return;
     if (document.getElementById("lptv-bootmask")) return;
     var icon = window.__LPTV_ICON_SRC || "";
     var st = el("style", { id: "lptv-bootmask-style" });
@@ -139,6 +140,10 @@
       } catch (e) {}
     }, 8000);
     (document.body || document.documentElement).appendChild(m);
+    // 独立兜底: boot() 后续任何一步抛异常、或根本没跑到末尾的
+    // setTimeout(removeBootmask), 黑幕也不能永久停留在"LPTV正在路上"。
+    // (此前 boot 抛错 → 15s 兜底计时器永远不建 → 用户看到永久卡启动动画)
+    setTimeout(removeBootmask, 20000);
   }
   function removeBootmask() {
     var m = document.getElementById("lptv-bootmask");
@@ -585,8 +590,10 @@
   setInterval(function () {
     // 提前注入(dom-ready)时官方 SPA 可能尚未挂载/后续重渲染, 若 #lptv-root 被
     // 清出文档则重新挂到 body, 保证覆盖层不因提前注入而丢失。
-    if (lptv.ui && lptv.ui.root && !document.body.contains(lptv.ui.root)) {
-      try { document.body.appendChild(lptv.ui.root); } catch (e) {}
+    // 提前注入时 root 可能挂在 <html> 上(此时还没有 <body>); 只认整棵文档树,
+    // 不因 body 后出现就把 root 搬一次(搬家会闪一帧)。
+    if (lptv.ui && lptv.ui.root && !document.documentElement.contains(lptv.ui.root)) {
+      try { (document.body || document.documentElement).appendChild(lptv.ui.root); } catch (e) {}
     }
     ensureCover();
     acquireOfficial();
@@ -1035,7 +1042,22 @@
     var wasSelected = false;
     try { wasSelected = !!(pick && pick.classList && pick.classList.contains("tvSelect")); } catch (e) {}
     if (pick) {
-      try { pick.click(); } catch (e) {}
+      // 先让切换页真正画出一帧, 再跑官方换台 handler: 该 handler 同步占满主线程
+      // 1-2s (实测 tick gap 1.9s), 直接点会让用户先看到旧频道画面冻住, 切换动画
+      // 要等卡顿结束才出现。rAF 后再 setTimeout(0): 前者保证本帧提交, 后者把点击
+      // 排到绘制之后。
+      var _clicked = false;
+      var _doClick = function () {
+        if (_clicked) return;
+        _clicked = true;
+        if (uiState !== "switching" || !_sw || _sw.done || _sw.pid !== pid) return;
+        try { pick.click(); } catch (e) {}
+      };
+      requestAnimationFrame(function () { setTimeout(_doClick, 0); });
+      // rAF 在某些环境(无帧/后台/虚拟时间/遮挡)可能长时间不触发, 会让切换页一直
+      // 等不到官方换台点击 → 卡在切换动画(测试无头环境实测 rAF 延迟 18s)。加一个
+      // 不依赖帧的兜底, 300ms 后仍未点击则直接点。
+      setTimeout(_doClick, 300);
     } else if (officialNameOf(pid) !== "") {
       // 官方侧栏可能尚未渲染 (冷启动/移动端立即切台): 先等侧栏出现再点, 而不是
       // 立刻 pushState 空路由 (官方 SPA 不响应 → 流不启动 → 8s 整页重载循环)。
@@ -1074,16 +1096,11 @@
       if (el >= 6000) clearInterval(swTimer);
     }, 2000);
     // 点到"官方已选中"的同名项: 官方不会换流, 但画面其实就是目标台。
-    // 给一个短兜底, 避免一直停在切换态等一个永远不会来的 loadeddata。
-    // (此前在 !wasSelected 分支还有 8s 整页重载兜底 —— 它不校验当前切台、
-    //  不随切台结束清除, 且 8s < 看门狗 12s, 慢网络/冷启动下会形成"重载循环",
-    //  表现为永远卡在切换动画。整页重载交回看门狗 + 播放态恢复看门狗统一处理。)
+    // 不再 1.2s 强行收尾 —— 此时 rs 可能还在 0/1, 收尾会露黑屏。openSwitching 已
+    // 标记 sameStream, swState 会在画面真正出帧(rs>=2/videoWidth)后正常收尾;
+    // 极端无帧由看门狗兜底。
     if (wasSelected) {
-      setTimeout(function () {
-        if (uiState !== "switching" || !_sw || _sw.done || _sw.pid !== pid) return;
-        _sw.forceReady = true;
-        finishSwitching();
-      }, 1200);
+      if (_sw) _sw.sameStream = true;
     }
   }
 
@@ -2490,6 +2507,15 @@
   // preload 暴露。不能用 __lptvBridge（APK/旧网页播放器）或媒体查询（服务端看到
   // 的是虚拟鼠标，不是手机触摸）。
   var IS_MOBILE = !!(window.__LPTV_ENV && window.__LPTV_ENV.mobile === true);
+  // inject.js 现在由 preload 在 document-start 提前注入；那时主进程 injectUi 前缀
+  // 写的 __LPTV_IS_CONTAINER/__LPTV_SOFTWARE_GPU 还没落到页面。preload 已把同样的
+  // 环境经 __LPTV_ENV 暴露, 这里做等价回退, 保证原生拖动栏/性能降级判定正确。
+  var IS_CONTAINER_ENV = (window.__LPTV_IS_CONTAINER !== undefined)
+    ? window.__LPTV_IS_CONTAINER
+    : !!(window.__LPTV_ENV && window.__LPTV_ENV.container === true);
+  var IS_SOFTWARE_GPU = (window.__LPTV_SOFTWARE_GPU !== undefined)
+    ? window.__LPTV_SOFTWARE_GPU
+    : !!(window.__LPTV_ENV && window.__LPTV_ENV.softwareGpu === true);
 
   /* ================= 状态机 + 导航 ================= */
   var uiState = "home";
@@ -2968,6 +2994,10 @@
     if (_sw && _sw.finishT) clearTimeout(_sw.finishT);
     if (_sw && _sw.fadeT) clearTimeout(_sw.fadeT);
     if (_sw && _sw.attemptT) clearTimeout(_sw.attemptT);
+    // 切台一开始就降到 lite: 官方换台 handler 会在点击后同步占满主线程 ~1-2s
+    // (auth/换流), 卡顿发生后再降级已经晚了。远程/软合成环境启动时通常已是 lite,
+    // 此处对未降级环境提前降, 避免第一波卡顿把切换动画和看门狗一起饿死。
+    degradePerf("switch start");
     // 首次点频道时启动黑幕/启动动画还在最上层 (z 高于 #lptv-root)，会把切换动画
     // 整个盖住，用户只看到启动图直到新频道出画面。切台是用户主动操作，立即撤掉。
     hideBootOverlays();
@@ -2975,11 +3005,19 @@
     // 每次切台重新允许在遮罩下起播: 同一 <video> 元素被官方复用时要重置标记,
     // 否则第二次切台不会补 play → readyState 停在 0, 动画挂到看门狗。
     if (oldV) oldV.__lptvSwPlay = false;
+    // 目标台在官方侧栏已是选中态(常见于首次点 CCTV-1: 官方首页默认就选中它):
+    // 此时 <video> 就是目标流本身, 绝不能为了"降载"把它暂停 —— 否则 urlOk 没到
+    // 就不会自动补播, readyState 长期停在 1, 切换页一直等/或提前收尾露黑屏。
+    var sameTarget = false;
+    try {
+      var c0 = findOfficialButtons(pid)[0];
+      sameTarget = !!(c0 && c0.classList && c0.classList.contains("tvSelect"));
+    } catch (e) {}
     // 降载(智慧屏软解+软编 8 核)：换台瞬间先暂停旧流, 立即释放旧流的解码 +
     // xpra 编码负载, 让新流更快拿到第一帧 (rs>=2) —— 否则换台瞬间新旧两路同时
     // 解码+编码, CPU 峰值拖垮主线程 → readyState 长期停在 0/1 → 切换动画"永远
     // 停住"根因。暂停后由 swState 的 urlOk&&paused 分支自动补播新流, 不误伤。
-    if (oldV && !oldV.paused) {
+    if (oldV && !oldV.paused && !sameTarget) {
       try { oldV.pause(); } catch (e) {}
       if (lptv.video === oldV) lptv._autoplayPending = true; // 新流起来后补播
       console.log('[LPTV-switch] pause old stream for load relief (rs=' +
@@ -2987,7 +3025,7 @@
     }
     _sw = { pid: pid, t0: Date.now(), startedAt: Date.now(), oldVideo: oldV, done: false,
             oldSrc: oldV ? String(oldV.currentSrc || oldV.src || "") : "",
-            sawLoading: false, sawStreamEvent: false,
+            sawLoading: false, sawStreamEvent: false, sameStream: sameTarget,
             forceReady: false, retries: 0, urlOkAt: 0,
             timer: null, finishT: null, fadeT: null, attemptT: null };
     setView("switching");
@@ -3054,6 +3092,7 @@
     var srcOk = !!srcPid && srcPid === want;
     var elChanged = !!(_sw && _sw.oldVideo && v !== _sw.oldVideo);
     var srcChanged = !!(_sw && _sw.oldSrc && srcNow && srcNow !== _sw.oldSrc);
+    var sameStream = !!(_sw && _sw.sameStream);
     // 新流开始加载时 readyState 会掉到 0/1 (或 MSE 重置); 记下来作为“确实在换流”的证据
     if (rs < 2 && _sw) _sw.sawLoading = true;
     var score = [10, 30, 62, 78, 90][Math.min(4, rs)];
@@ -3065,7 +3104,8 @@
       !!(_sw && _sw.sawStreamEvent && urlOk);
     // 切台期间官方播放器可能停在 paused (等用户手势): 在遮罩下先让它起播/解码,
     // 否则 readyState 一直停在 0 → 切换动画要挂到看门狗才收。
-    if (urlOk && v.paused && !v.__lptvSwPlay) {
+    if ((urlOk || srcOk || elChanged || srcChanged || sameStream) &&
+        v.paused && !v.__lptvSwPlay) {
       v.__lptvSwPlay = true;
       tryPlay();
     }
@@ -3087,7 +3127,7 @@
     // 提前淡出, 黑屏消失; "永远不出帧"的极端情况由看门狗 forceReady 兜底
     // (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS)。
     var ready = !!(_sw && _sw.forceReady) ||
-      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless));
+      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless || sameStream));
     if (ready) score = 100;
     return { score: score, ready: ready };
   }
@@ -3373,14 +3413,16 @@
     }
     var style = el("style", { id: "lptv-style" });
     style.textContent = CSS;
-    document.head.appendChild(style);
+    // 提前注入时 head 可能还没建; 挂到 documentElement 末尾, 文档序上仍在官方
+    // 样式之后, 覆盖优先级不受影响。
+    (document.head || document.documentElement).appendChild(style);
 
     var root = el("div", { id: "lptv-root" });
     root.setAttribute("data-state", "home");
     // 移动客户端：响应式布局/行为分支的根标记（仅 #lptv-root.mobile 生效）。
     if (IS_MOBILE) root.classList.add("mobile");
     // 本地桌面(有真实 WM): 顶栏原生 -webkit-app-region:drag (无边框窗口)
-    if (window.__LPTV_IS_CONTAINER === false) root.classList.add("lptv-native-drag");
+    if (IS_CONTAINER_ENV === false) root.classList.add("lptv-native-drag");
     // 不再一上来就强制 perf: 先按 full 档运行(玻璃/动效完整), 启动后采样真实帧时长,
     // 明显卡顿才降级到 lite(perf 关毛玻璃 + motionLite 缩短动效)。见 startupPerfProbe()。
     // 软件合成(__LPTV_SOFTWARE_GPU)只作为"更快判定/更低阈值"的权重, 同样先试 full。
@@ -3496,7 +3538,9 @@
     // z-index:50 盖住各视图(inset:0, z auto)、低于设置弹窗(60), 弹窗打开仍可点。
     // 40px 小于各视图顶边最小留白(左右面板 44px / home·切换 48px), 不遮任何按钮。
     root.appendChild(el("div", { class: "lv-drag-strip", "aria-hidden": "true" }));
-    document.body.appendChild(root);
+    // <body> 还没解析出来时先挂 <html>: 固定定位 + 高 z-index 一样铺满视口,
+    // 官方页随后建 body/SPA 重渲染也不会把它清掉。
+    (document.body || document.documentElement).appendChild(root);
 
     lptv.ui = { root: root,
               home: homeView, playing: playView, left: leftView, right: rightView, switching: switchView,
@@ -4428,11 +4472,12 @@
   function startupPerfProbe() {
     var root = lptv.ui && lptv.ui.root;
     if (!root) return;
-    var soft = (window.__LPTV_SOFTWARE_GPU === true);
-    // 已知远程/软件合成环境(xpra 智慧屏 / CDE 容器 / 软合成): 直接进入 lite,
-    // 不再先跑 full 采样窗口。这类环境下换台/起播时毛玻璃逐帧重采样会把主线程
-    // 打满 → UI 与看门狗一起冻结(表现为启动/换台卡死无画面)。稳定性优先。
-    var remote = soft || window.__LPTV_IS_CONTAINER === true || isTv();
+    var soft = (IS_SOFTWARE_GPU === true);
+    // 智慧屏/CDE 桌面模式默认 lite（用户要求：这两类模式优先保证流畅度）：
+    // 它们都跑在远程投屏链路上（xpra 软编/客户端合成），毛玻璃逐帧重采样会把
+    // 主线程打满 → 启动/换台时 UI 与看门狗一起冻结。不再先跑 full 采样窗口。
+    var cde = !!(window.__LPTV_ENV && window.__LPTV_ENV.desktop === true);
+    var remote = soft || IS_CONTAINER_ENV === true || isTv() || cde;
     if (remote) { degradePerf("remote/software container"); return; }
     var limitMs = soft ? 1400 : 2800;
     var frames = 0, bad = 0, sum = 0, t0 = performance.now(), last = t0;
@@ -5198,13 +5243,16 @@
     return c;
   }
 
-  function boot() {
+  function bootImpl() {
+    // 提前注入(document-start)时 <body> 可能还没解析出来: 黑幕/底衬/root 都优先挂
+    // <html>, 等 body 出现后也不用搬家。所有 body 访问都加空值守卫。
+    bootmask();
     // 页面深色底: 拖动/缩放时新暴露区域若未被视频即时重绘, 显示深色而非白底,
     // 消除"白线/白块"(xpra 软件合成重绘延迟下, 白底在深色视频旁极显眼)。
     // !important: 官方页 CSS 可能设白底, 用 important 压住, 防启动淡出露白闪。
     try {
       document.documentElement.style.setProperty("background", "#04070d", "important");
-      document.body.style.setProperty("background", "#04070d", "important");
+      if (document.body) document.body.style.setProperty("background", "#04070d", "important");
     } catch (e) {}
     ensureCover();
     // 启动首页 = splash 动画(logo 上下跳动)里加载央视频网站进 iframe, 就绪后露首页。
@@ -5312,11 +5360,33 @@
     setTimeout(removeBootmask, 15000);
   }
 
-  if (document.readyState === "complete" || document.readyState === "interactive") {
-    setTimeout(boot, 100);
-  } else {
-    document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 100); });
+  function boot() {
+    // bootImpl 里任何一步抛异常都会中断后续步骤, 此前会让启动黑幕永久停留
+    // ("LPTV正在路上"卡死)。这里统一兜住: 记录错误并强制撤黑幕, 至少能露出
+    // 官方页/后续重试, 不再无限停在启动动画。
+    try {
+      console.log('[LPTV-boot] start rs=' + document.readyState +
+        ' body=' + !!document.body + ' html=' + !!document.documentElement);
+    } catch (e) {}
+    try {
+      bootImpl();
+    } catch (e) {
+      try {
+        console.log('[LPTV-boot] error: ' + (e && (e.stack || e.message || e)));
+      } catch (e2) {}
+      try { removeBootmask(); } catch (e3) {}
+    }
   }
+
+  // 启动: inject.js 由 preload 在 document-start 提前注入。不能只等 DOMContentLoaded
+  // ——央视频 <head> 的阻塞脚本会把 dom-ready 拖到 20~30s。这里 <html> 一出现就建
+  // UI(首页频道来自本地 channels.json, 不依赖官方页资源), 启动不再被 CDN 拖住。
+  (function startBoot() {
+    try {
+      if (document.documentElement) { setTimeout(boot, 0); return; }
+    } catch (e) {}
+    try { requestAnimationFrame(startBoot); } catch (e) { setTimeout(startBoot, 30); }
+  })();
 
   /* 运行时切换客户端模式：主进程检测到智慧屏/CDE 模式变化时调用，避免整页
      reload（reload 会重播启动动画、清空首页状态，表现为"打开后又刷新一次"）。
@@ -5346,7 +5416,7 @@
       styleOfficial();
       applyDesignScale();
       if (root) {
-        if (window.__LPTV_IS_CONTAINER === false) root.classList.add('lptv-native-drag');
+        if (IS_CONTAINER_ENV === false) root.classList.add('lptv-native-drag');
         else root.classList.remove('lptv-native-drag');
       }
       console.log('[LPTV-mode] applied smart=' + smart + ' mobile=' + (env.mobile === true) +

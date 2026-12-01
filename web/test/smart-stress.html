@@ -140,6 +140,18 @@
   (async function () {
     await waitFor(function () { return root() && q('.lv-card[data-pid]'); }, 6000);
     if (!root()) return finish(false, 'boot');
+    // 预置今天各频道的空 EPG 缓存: file:// 测试页对 capi.yangshipin.cn 的跨域
+    // XHR 会长时间 pending, Chrome 虚拟时间会因此暂停 → waitFor 的 setTimeout
+    // 不推进, 20 轮压力测试会卡住。空数组让 epgFetch 直接命中缓存、不发请求。
+    (function () {
+      var d = new Date();
+      var ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') +
+        String(d.getDate()).padStart(2, '0');
+      ['600001802', '600001803', '600001804', '600001859'].forEach(function (pid) {
+        var k = pid + '|' + ymd;
+        if (!window.__lptv.epg.cache[k]) window.__lptv.epg.cache[k] = [];
+      });
+    })();
     var rounds = parseInt((location.search.match(/[?&]rounds=(\d+)/) || [])[1] || '20', 10);
     if (!(rounds > 0)) rounds = 20;
     for (var i = 0; i < rounds; i++) {
