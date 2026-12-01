@@ -412,7 +412,7 @@ let win = null;
 // 该环境默认保持全屏：容器内由客户端模式在启动时决定（智慧屏=true；CDE 也=true，
 // 但 CDE 的"全屏"是铺满客户端画布，外层客户端窗口本身保持普通窗口）。启动/尺寸
 // 变化/周期断言在 fsDefault && !fsUserExit 时保持全屏，避免智慧屏被一次误判或事件
-// 压回 75% 窗口。CDE 用户按 F11 退出全屏后才进入 75% 窗口模式（可拖动）。
+// 压回固定 1280×720 窗口。CDE 用户按 F11 退出全屏后才进入固定窗口模式（可拖动）。
 // 本地真桌面 fsDefault=false，行为不变。窗口模式恢复几何走 fsSaved。
 const st = { max: false, fs: false, fsUserExit: false, fsDefault: !!IS_CONTAINER, fsAuto: false, float: false, pin: false, floatSaved: null, maxSaved: null, fsSaved: null, fsSeed: null };
 // winOrigin：窗口初始位置，仅留作 fsDiag 诊断记录（不再参与 setPos 换算）。
@@ -734,7 +734,7 @@ function applyDesktopWindowLock(full) {
 }
 
 // 退出全屏的窗口恢复几何：优先用保存的窗口几何；若保存值等于整屏（启动即全屏、
-// 无真实窗口几何，如 st.fsSeed 为空），退到当前屏幕居中的 75% 窗口（CDE 可拖）。
+// 无真实窗口几何，如 st.fsSeed 为空），退到当前屏幕居中的固定窗口（CDE 可拖）。
 function windowRestoreRect() {
   const d = displayBounds();
   const saved = st.fsSaved;
@@ -1229,7 +1229,7 @@ function createWindow() {
         }
         // 全屏意图（st.fs，或该环境默认保持全屏且用户尚未显式退出）→ 一律按
         // 整屏重新铺满。CDE 桌面客户端放大/缩小画布时，即使中途被误清 st.fs，
-        // 也不会停在 75% 窗口模式。
+        // 也不会停在固定窗口模式。
         if (st.fs || (st.fsDefault && !st.fsUserExit)) {
           const d = displayBounds();
           st.fs = true;
@@ -1244,7 +1244,7 @@ function createWindow() {
           setPos(d.x, d.y, d.w, d.h);
         } else if (IS_XPRA_DESKTOP) {
           // CDE 窗口模式（容器无 WM / 盒子真 WM 通用）：虚拟屏随客户端变化后
-          // 按新的 75% 目标校正尺寸，保留用户当前窗口位置；画布缩小导致越界时
+          // 按新的固定 1280×720 目标校正尺寸，保留用户当前窗口位置；画布缩小导致越界时
           // 钳回屏内，保证窗口完整可见、可拖动。
           const d = containerWinRect();
           const f = displayBounds();
@@ -1442,8 +1442,27 @@ function createWindow() {
   // 入口=首页且不带 pid：官方页不自动播任何频道；自动播放由渲染层按设置处理。
   win.loadURL(HOME_URL_BASE);
 
+  // 启动看门狗: 15s 后若启动遮罩/黑幕仍在, 由主进程强制撤掉。渲染层计时器可能被
+  // 央视频阻塞脚本/隐藏窗口饿死; 主进程定时器独立, 保证不会无限停在"LPTV正在路上"。
+  // 遮罩已正常淡出时这里是无害的空操作。
+  setTimeout(() => {
+    try {
+      if (!win || win.isDestroyed()) return;
+      win.webContents.executeJavaScript(
+        '(function(){' +
+        'var s=document.getElementById("lptv-splash");' +
+        'if(s&&getComputedStyle(s).display!=="none"){s.style.display="none";return "splash";}' +
+        'var b=document.getElementById("lptv-bootmask");' +
+        'if(b&&getComputedStyle(b).display!=="none"){b.style.display="none";return "bootmask";}' +
+        'return "";})()'
+      ).then(function (r) {
+        if (r) console.log('[LPTV] startup watchdog hid ' + r);
+      }).catch(() => {});
+    } catch (e) {}
+  }, 15000);
+
   // 容器（xpra）：按客户端模式定启动几何——智慧屏/移动端整屏（保持原实现），
-  // CDE 桌面窗口模式（75% 16:9 居中、鼠标可拖动）。客户端未连接时按画布尺寸
+  // CDE 桌面窗口模式（固定 1280×720、16:9 居中、鼠标可拖动）。客户端未连接时按画布尺寸
   // 兜底，连上后由轮询按真实模式重算。
   if (IS_CONTAINER) {
     setTimeout(function () {
@@ -1499,7 +1518,7 @@ function createWindow() {
             }
             if (st.max) return;   // 用户已最大化：不要用 75% 恢复几何覆盖
             if (st.float) return; // 浮窗：尺寸由 float_toggle/set_float_height 管，别覆盖
-            // 窗口模式：只校尺寸（16:9 75% 目标）、保留用户当前位置（不抢拖动）。
+            // 窗口模式：只校尺寸（固定 1280×720）、保留用户当前位置（不抢拖动）。
             const d2 = containerWinRect(f2);
             const b = win.getBounds();
             const r2 = clampRectPos({ x: b.x, y: b.y, w: d2.w, h: d2.h }, f2);
@@ -1677,7 +1696,14 @@ function registerIpc() {
         ' ua=' + String(c.ua || '').slice(0, 90)) : 'none';
       console.log('[LPTV-env] client=' + desc + ' mobile=' + mobile + ' smart=' + smart + ' mode=' + pageEnvMode);
     } catch (e) {}
-    e.returnValue = { smart: smart, mobile: mobile, container: !!IS_CONTAINER, isTv: smart };
+    e.returnValue = { smart: smart, mobile: mobile, container: !!IS_CONTAINER,
+                      // CDE 桌面模式：远程桌面链路，前端据此默认 lite 保流畅
+                      desktop: !!IS_XPRA_DESKTOP && clientMode(c) === 'desktop',
+                      // 软件合成标记：inject.js 现在由 preload 提前注入(document-start),
+                      // 那时主进程的 __LPTV_SOFTWARE_GPU 还没写进页面 → 通过 env 同步
+                      // 带给前端, 启动性能探针才能正确降级 lite。
+                      softwareGpu: !!softwareGpu,
+                      isTv: smart };
   });
 
   ipcMain.on('lptv:claim-splash', (e, href) => {

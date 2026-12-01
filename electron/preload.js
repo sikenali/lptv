@@ -5,7 +5,7 @@
  * 每个方法 = ipcRenderer.invoke('lptv:xxx', ...)，返回 Promise（与 pywebview
  * 的 JS API 返回 Promise 契约一致，inject.js 的 .then() 用法零改动）。
  * ------------------------------------------------------------------------- */
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -76,17 +76,24 @@ try {
   const smart = envOk ? env.smart : (process.argv.indexOf('--lptv-smart=1') >= 0);
   const mobile = envOk ? (env.mobile === true) : (process.argv.indexOf('--lptv-mobile=1') >= 0);
   const container = envOk ? (env.container === true) : (smart || mobile);
+  // CDE 桌面模式（远程桌面链路）：前端据此默认 lite（关毛玻璃/缩动效）保流畅。
+  const desktop = envOk ? (env.desktop === true) : false;
+  // 软件合成标记：提前注入的 inject.js 在 document-start 读不到主进程随后写入的
+  // __LPTV_SOFTWARE_GPU，经 env 同步给前端。
+  const softwareGpu = envOk ? (env.softwareGpu === true) : false;
   try {
     console.log('[LPTV-env] smart=' + smart + ' mobile=' + mobile + ' container=' + container +
-      ' src=' + (envOk ? 'env' : 'argv') + (err ? ' err=' + err : ''));
+      ' desktop=' + desktop + ' src=' + (envOk ? 'env' : 'argv') + (err ? ' err=' + err : ''));
   } catch (e) {}
   // splash.js 在 preload 的隔离世界执行（(0,eval)），读不到 exposeInMainWorld 的
   // 主世界对象，所以隔离世界另存一份；主世界那份给 inject.js 用。
-  try { window.__LPTV_ENV = { smart: smart, mobile: mobile, container: container }; } catch (e) {}
+  try { window.__LPTV_ENV = { smart: smart, mobile: mobile, container: container, desktop: desktop, softwareGpu: softwareGpu }; } catch (e) {}
   contextBridge.exposeInMainWorld('__LPTV_ENV', {
     smart: smart,
     mobile: mobile,
     container: container,
+    desktop: desktop,
+    softwareGpu: softwareGpu,
   });
 } catch (e) {
   try { console.log('[LPTV-env] expose ERR ' + (e && e.message)); } catch (_) {}
@@ -145,6 +152,36 @@ function showSplash() {
 }
 
 /* ---------------------------------------------------------------------------
+ * 提前注入 UI（document-start，主世界）
+ *
+ * inject.js 原先由主进程在 dom-ready 时 executeJavaScript 注入。央视频 TV 页的
+ * <head> 里有一串阻塞脚本（zepto/cctvh5/yspLogin/hls.cmg…），任一 CDN 慢都会把
+ * dom-ready 拖到 20~30s；这段时间里 splash 已按兜底淡出，用户只能看到启动黑幕，
+ * 表现就是"一直停在 LPTV正在路上"。
+ *
+ * 这里在 preload(document-start) 直接把 inject.js 投到页面主世界：inject.js 自身
+ * 会在 <html> 一出现时建 UI（不等阻塞脚本/dom-ready），首页频道来自本地
+ * channels.json，所以主界面可以立即出现，不再被央视频的脚本加载拖住。
+ *
+ * 只在真实 http(s) 页执行（与 splash/底衬一致）；主进程 dom-ready 的注入保留作
+ * 兜底，inject.js 用 window.__lptv 守卫，重复注入不会重建。
+ * ------------------------------------------------------------------------- */
+function showUiEarly() {
+  try {
+    if (!/^https?:/i.test(String(location.href))) return;
+    const js = fs.readFileSync(path.join(frontendDir(), 'inject.js'), 'utf8');
+    if (!js) return;
+    // webFrame.executeJavaScript 在页面主世界执行；失败时主进程 dom-ready 注入兜底。
+    const p = webFrame.executeJavaScript(js);
+    if (p && p.catch) p.catch((e) => {
+      try { console.log('[LPTV-preload] early inject failed: ' + (e && e.message)); } catch (_) {}
+    });
+  } catch (e) {
+    try { console.log('[LPTV-preload] early inject ERR ' + (e && e.message)); } catch (_) {}
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * 启动底衬（防官方页裸闪）—— 任何真实 http(s) 导航（含客户端模式切换 /
  * GPU 崩溃 / 移动端重连触发的 reload，以及切台整页导航）都在 document-start
  * 建深色底衬，盖住官方页首帧，直到 inject.js 的 #lptv-cover / #lptv-root 就位。
@@ -192,3 +229,7 @@ function earlyCover() {
 }
 earlyCover();
 showSplash();
+// 提前注入暂不启用: document-start 时 <body> 还没解析出来, boot 在 body=false 下建 UI,
+// 在部分 AppImage/桌面环境(窗口 ready-to-show 前隐藏)会卡住启动。回到主进程 dom-ready
+// 注入(下方兜底), 启动稍慢但稳定; 启动遮罩有独立超时/主进程看门狗兜底。
+// showUiEarly();
