@@ -59,6 +59,8 @@ function runWrapper(ua) {
   };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx, { filename: 'catlink-wrap.html' });
+  // 全屏手势只在 reveal 后生效; 测试里没有真实画布, 手动标记已露出再模拟点击。
+  if (typeof doc.__lptvWrapReveal === 'function') doc.__lptvWrapReveal();
   // 模拟用户在页面内首次点击：fsGesture 会调用 tryFullscreen。
   (handlers.pointerdown || []).forEach((fn) => fn({ type: 'pointerdown' }));
   return calls;

@@ -413,6 +413,9 @@
   });
   function fsGesture(){
     if(fsDone) return;
+    // 启动等待期间不要抢全屏: 智慧屏上按键/触摸可能在远端首帧还没稳定时触发,
+    // 视口一改尺寸会重置刚建立的 xpra 会话 → 回到启动进度。露出后再允许。
+    if(!revealed) return;
     document.removeEventListener('pointerdown', fsGesture, true);
     document.removeEventListener('keydown', fsGesture, true);
     tryFullscreen();
@@ -602,6 +605,8 @@
   // 正是"智慧屏首次打开显示 xpra"的漏点。revealed 只由 ready() 的"画布已出
   // LPTV 内容"判定置真；40s 后由下方 800ms 轮询 showReconnect() 接管。
   setTimeout(function(){ if(!revealed) showReconnect(); }, 40000);
+  // 供测试/诊断手动标记"已露出", 以便在无真实画布的环境验证露出后的全屏策略。
+  try{ document.__lptvWrapReveal = reveal; }catch(e){}
 })();
 </script>
 </body>
