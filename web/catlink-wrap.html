@@ -178,7 +178,7 @@
       if(d && d.documentElement) installTvCursor(d);
     }catch(e){}
   }
-  f.addEventListener('load', function(){ patchCursor(); hideXpraUI(); autoConnect(); });
+  f.addEventListener('load', function(){ patchCursor(); hideXpraUI(); autoConnect(); watchXpraDoc(); if(revealed) showWait(); syncShieldSoon(); });
 
   // 永久隐藏 xpra 客户端自身的界面元素: 连接进度/悬浮菜单/登录遮罩/通知/窗口预览,
   // 以及远端窗口的标题栏(.windowhead)与窗口边框/阴影(.window.border) —— 目标是只留
@@ -256,6 +256,36 @@
       out.push(el);
     }
     return out;
+  }
+
+  // 即时遮蔽：xpra 文档任何导航/窗口增删都立刻切回等待遮罩，不等 800ms 轮询。
+  // 这是"任何动作都不露出 xpra 画面"的关键：reload/升级/会话被冲掉时，先盖住
+  // 再等内容回来，而不是先露空白/连接页。观察的是 iframe 的 contentDocument
+  // （同源可读）；跨域读不到时退化为 load 事件 + 轮询兜底。
+  var _shieldT=null;
+  function syncShieldSoon(){
+    if(_shieldT) return;
+    _shieldT=setTimeout(function(){ _shieldT=null; syncShieldNow(); },80);
+  }
+  function syncShieldNow(){
+    if(!revealed) return;
+    try{
+      var d=f.contentDocument;
+      if(!d){ showWait(); return; }
+      hideXpraUI();
+      var wins=screenWindows(d);
+      if(wins.length){ hideWait(); hideReconnect(); }
+      else { showWait(); hideReconnect(); }
+    }catch(e){ showWait(); }
+  }
+  function watchXpraDoc(){
+    try{
+      var d=f.contentDocument;
+      if(!d || !d.documentElement || d.__lptvShieldObs) return;
+      d.__lptvShieldObs=true;
+      var mo=new MutationObserver(function(){ syncShieldSoon(); });
+      mo.observe(d.documentElement,{childList:true,subtree:true});
+    }catch(e){}
   }
 
   // 采样窗口画布, 判断远端是否已真正绘出画面。只读 24x24 缩略图(几 KB),
@@ -347,7 +377,10 @@
     try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms splash='+splashSeen); }catch(e){}
     hideWait();
     hideReconnect();
-    tryFullscreen();
+    // 智慧屏: 全屏请求会改浏览器视口 → xpra 虚拟屏/远端窗口尺寸跟着变。刚露出
+    // 远端首帧时立刻改尺寸容易把刚建立的会话重置(表现为又回到等待)。延后一拍,
+    // 让远端画面先稳定; 失败仍由首次点击/按键手势重试。
+    setTimeout(tryFullscreen, 900);
   }
   // 只有智慧屏（TV）才自动进入浏览器全屏：智慧屏本身就是整屏电视，标题栏没有意义。
   // CDE 桌面客户端保持普通窗口（用户要求：只显示 LPTV 窗口内容，不铺满整块屏幕，
@@ -405,6 +438,7 @@
   // 快速启动(遮罩还没被采样到就已经出首页)时, 内容连续命中且跨度很大也直接露出。
   // 读不到画布/长时间透明则按时间兜底, 绝不卡死。
   var t0=Date.now();
+  var lastWindowAt=0;
   var splashSeen=false, splashId=null, splashAt=0, contentHits=0, readFails=0, blankTicks=0;
   function byId(wins,id){
     for(var i=0;i<wins.length;i++){ if((wins[i].id||'')===id) return wins[i]; }
@@ -417,9 +451,11 @@
       hideXpraUI();
       patchCursor();
       bindIframeGesture();
+      watchXpraDoc();
       var wins=screenWindows(d);
       if(!wins.length) return false;
       everHadWindow=true;
+      lastWindowAt=Date.now();
 
       // 1) 还没认出启动遮罩: 逐窗口采样。远端 LPTV 窗口一映射, 首帧就是窗口
       //    底色/启动遮罩(整屏均匀深色) —— 这个信号只在"该窗口已真正出帧"时出现,
@@ -504,7 +540,7 @@
         try{
           var d0=f.contentDocument;
           var wins0=d0?screenWindows(d0):[];
-          if(wins0.length) setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候');
+          if(wins0.length){ lastWindowAt=Date.now(); setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候'); }
           else setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
         }catch(e){}
         hideWait();
@@ -517,9 +553,14 @@
       if(!d) return;
       hideXpraUI();
       var wins=screenWindows(d);
-      if(wins.length){ hideWait(); hideReconnect(); }
-      else if(everHadWindow){ showWait(); hideReconnect(); }      // 已连上又掉线: 重新盖上
-      else { showWait(); hideReconnect(); }                        // 仍在等首个窗口: 保持等待
+      if(wins.length){ lastWindowAt=Date.now(); hideWait(); hideReconnect(); }
+      // 已连上后窗口消失: 先盖回等待动画; 15s 仍不回来就转明确的"正在重连",
+      // 不再让等待动画无限转(智慧屏全屏改尺寸/会话被冲掉后容易走到这里)。
+      else if(everHadWindow && Date.now()-lastWindowAt<15000){ showWait(); hideReconnect(); }
+      else {
+        setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
+        hideWait(); showReconnect();
+      }
     }catch(e){}
   }, 800);
   // 首次打开时容器 CDE/xpra 可能还在启动: 反向代理 /catlink/→cde:7890 在 xpra
@@ -535,7 +576,6 @@
   //     2/4/8/14/22/32s: 冷启动 xpra 就绪后 2s 内就连上, 不必干等 8s。
   // 40s 后才兜底露出, 期间一直显示等待动画 (连接表单已隐藏, 不会闪 xpra UI)。
   function retryConnect(){
-    if(revealed) return;
     try{
       var d=f.contentDocument;
       if(!d) return;
