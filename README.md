@@ -91,6 +91,11 @@ bash release.sh
 cd android && bash build.sh
 ```
 
+> **直接运行 Linux AppImage** 建议用 `bash run-appimage.sh`（或自行设置
+> `APPIMAGE_EXTRACT_AND_RUN=1`）：AppImage 默认经 FUSE 按需解压运行时文件，实测
+> 启动到出窗约 6.3s；解包到磁盘后约 3.3s。懒猫容器/LPK 路径（`launch_chrome.sh`）
+> 本就解包到磁盘并预热，不受此影响。
+
 ### 测试
 
 ```bash
