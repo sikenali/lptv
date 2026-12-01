@@ -3838,14 +3838,26 @@
     ymd = ymd || ymdStr(new Date());
     var key = pid + "|" + ymd;
     // 防污染: 数据 s0 明显不属于该 ymd (>半天偏差) 时, 以 s0 推断真实日期重建键,
-    // 避免调用方传错 ymd 把未来节目写进"今天" (历史 bug 的双保险)
+    // 避免调用方传错 ymd 把未来节目写进"今天" (历史 bug 的双保险)。
+    // 但不能只看首条+12h: 官方对"今天"可能只返回从当前时刻起的剩余节目, 首条
+    // 在下午/晚上, +12h 会跨到明天 → 被误改键到明天, 今天的键永远 undefined,
+    // renderRightList 就会反复"节目单加载中…"。只要有任何一条节目的 s0 落在
+    // 请求的 ymd 内, 就以请求日期为准。
     if (programs.length && programs[0].s0) {
       var mid = programs[0].s0 + 12 * 3600;  // 首条开播+12h 约等于节目单所属日的中点
       var dReal = new Date(mid * 1000);
       var realYmd = ymdStr(dReal);
       if (realYmd !== ymd) {
-        ymd = realYmd;
-        key = pid + "|" + ymd;
+        var anyOnYmd = false;
+        for (var kk = 0; kk < programs.length; kk++) {
+          if (programs[kk].s0 && ymdStr(new Date(programs[kk].s0 * 1000)) === ymd) {
+            anyOnYmd = true; break;
+          }
+        }
+        if (!anyOnYmd) {
+          ymd = realYmd;
+          key = pid + "|" + ymd;
+        }
       }
     }
     lptv.epg.cache[key] = programs;
