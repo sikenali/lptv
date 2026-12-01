@@ -3072,7 +3072,9 @@
     var swRef = _sw;
     console.log("[LPTV-switchdone] pid=" + _sw.pid + " el=" + (Date.now() - _sw.t0)
       + " rs=" + (lptv.video ? lptv.video.readyState : -1)
-      + " urlOk=" + (String(lptv._loadedPid) === String(_sw.pid)));
+      + " urlOk=" + (String(lptv._loadedPid) === String(_sw.pid))
+      + " force=" + !!swRef.forceReady
+      + " relief=" + (!!(lptv.video && (lptv.video.readyState || 0) < 2)));
     // 注水动画淡出 → 播放界面 (先淡出再切视图, 避免生硬跳变)
     var sw = lptv.ui && lptv.ui.switching;
     if (sw) { sw.style.transition = "opacity .22s ease"; sw.style.opacity = "0"; }
@@ -3125,9 +3127,20 @@
     // 开发态 __LPTV_ICON_SRC 为空则回退相对路径 icon.png。
     var iconImg = v.querySelector("#lv-sw-icon");
     if (iconImg) iconImg.src = (window.__LPTV_ICON_SRC || 'icon.png');
-    var fake = 8, shown = 8;
+    var fake = 8, shown = 8, lastTick = Date.now(), tickWarned = 0;
     var timer = setInterval(function () {
       if (!_sw || _sw.done || _sw.pid !== pid) { clearInterval(timer); return; }
+      // 主线程卡顿检测: 换台软解+软编峰值若饿死渲染主线程, setInterval 实际间隔
+      // 会远大于 180ms → 转圈动画停住 + 看门狗也跑不动。记录最大间隔以定位根因。
+      var now = Date.now(), gap = now - lastTick; lastTick = now;
+      if (gap > 500) {   // 正常 ~180ms, >500ms 即异常卡顿
+        tickWarned++;
+        console.log("[LPTV-switchtick] pid=" + pid + " gap=" + gap + "ms warn#" + tickWarned
+          + " t=" + (now - _sw.t0) + "ms rs=" + (lptv.video ? lptv.video.readyState : -1));
+        // 主线程被打满(软件合成+换台解码峰值): 立即降级 lite, 释放毛玻璃重采样,
+        // 让转圈/看门狗恢复响应, 避免整屏冻结。
+        degradePerf("switch stall gap=" + gap + "ms");
+      }
       acquireOfficial();
       var st = swState(pid);
       fake = Math.min(90, fake + Math.random() * 6);   // 等待期缓慢逼近 90%
@@ -4269,6 +4282,15 @@
     var n = _mp.frames.length || 1;
     window.__lptvPerf = { frames: _mp.frames, worst: Math.round(_mp.worst), avg: Math.round(_mp.sum / n) };
   }
+  function degradePerf(reason) {
+    var root = lptv.ui && lptv.ui.root;
+    if (!root) return;
+    if (root.classList.contains("perf") && root.classList.contains("lptv-lite")) return;
+    cfg.motionLite = true;   // 仅本次会话降级, 不持久化
+    root.classList.add("lptv-lite");
+    root.classList.add("perf");
+    console.log("[LPTV] perf degrade→lite (" + reason + ")");
+  }
   /* 启动性能自适应: 先按 full 档运行(玻璃/动效完整), 采样启动渲染期的真实帧时长;
      只有明显卡顿(软件合成/低帧率)才降级到 lite(perf 关毛玻璃 + motionLite 缩短动效),
      满足"先考虑 full, 不行再切过去"。软件合成(__LPTV_SOFTWARE_GPU)用更短窗口/更低阈值
@@ -4277,6 +4299,11 @@
     var root = lptv.ui && lptv.ui.root;
     if (!root) return;
     var soft = (window.__LPTV_SOFTWARE_GPU === true);
+    // 已知远程/软件合成环境(xpra 智慧屏 / CDE 容器 / 软合成): 直接进入 lite,
+    // 不再先跑 full 采样窗口。这类环境下换台/起播时毛玻璃逐帧重采样会把主线程
+    // 打满 → UI 与看门狗一起冻结(表现为启动/换台卡死无画面)。稳定性优先。
+    var remote = soft || window.__LPTV_IS_CONTAINER === true || isTv();
+    if (remote) { degradePerf("remote/software container"); return; }
     var limitMs = soft ? 1400 : 2800;
     var frames = 0, bad = 0, sum = 0, t0 = performance.now(), last = t0;
     function tick() {
@@ -4286,14 +4313,8 @@
       if (now - t0 < limitMs) { requestAnimationFrame(tick); return; }
       var avg = sum / Math.max(1, frames);
       var degrade = (avg > 40) || (bad >= Math.max(6, Math.round(frames * 0.15)));
-      if (degrade) {
-        cfg.motionLite = true;   // 仅本次会话降级, 不持久化 → 下次启动仍先试 full
-        root.classList.add("lptv-lite");
-        root.classList.add("perf");
-        console.log("[LPTV] perf degrade→lite avg=" + Math.round(avg) + "ms bad=" + bad + "/" + frames);
-      } else {
-        console.log("[LPTV] perf keep full avg=" + Math.round(avg) + "ms bad=" + bad + "/" + frames);
-      }
+      if (degrade) degradePerf("slow startup avg=" + Math.round(avg) + "ms bad=" + bad + "/" + frames);
+      else console.log("[LPTV] perf keep full avg=" + Math.round(avg) + "ms bad=" + bad + "/" + frames);
     }
     requestAnimationFrame(tick);
   }
