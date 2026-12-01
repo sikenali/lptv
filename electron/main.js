@@ -357,9 +357,21 @@ function clearGpuBrokenMarker() {
 app.on('child-process-gone', (e, details) => {
   try {
     if (details && details.type === 'GPU') {
+      // 只有真正崩溃才写 gpu.broken。正常退出(clean-exit)/被杀(killed, 如 SIGTERM、
+      // 用户关窗、超时终止)也会触发本事件，此前一律写标记 → 每次正常退出都误记一次
+      // 崩溃 → 下次启动被强制软解，且(旧逻辑)再也清不掉。用 reason 区分，不用 exit_code
+      // (15=SIGTERM 属正常终止, 133=SIGTRAP 才是崩溃)。
+      const reason = String(details.reason || '');
+      const benign = reason === 'clean-exit' || reason === 'killed';
+      if (benign) {
+        console.log('[LPTV] GPU 进程正常退出 reason=' + reason +
+          ' exit_code=' + (details.exitCode != null ? details.exitCode : '-') +
+          ' → 不写 gpu.broken');
+        return;
+      }
       fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.writeFileSync(GPU_BROKEN_MARKER, String(details.exitCode != null ? details.exitCode : details.reason));
-      console.log('[LPTV] GPU 进程退出 type=' + details.type +
+      console.log('[LPTV] GPU 进程异常退出 reason=' + reason + ' type=' + details.type +
         ' exit_code=' + (details.exitCode != null ? details.exitCode : details.reason) +
         ' → 写 gpu.broken, 下次启动禁用 GPU');
       // 尽力当前次自恢复：GPU 崩后软件回退, 重载一次页面(首次运行不再白屏)
@@ -481,6 +493,13 @@ function clientMode(c) {
   if (cls.smart) return 'smart';
   return 'desktop';
 }
+// CDE 桌面客户端（xpra 原生投射/盒子直启）是否已确认：用于两态窗口
+// （固定窗口/全屏）与智慧屏（单态全屏）的边界。未确认客户端时不启用两态，
+// 避免把智慧屏自动拉起阶段误锁成窗口。
+function isDesktopXpra() {
+  if (!IS_XPRA_DESKTOP) return false;
+  return clientMode(getXpraClient()) === 'desktop';
+}
 // 严格版：只认 Chromium HTML5 客户端。桌面 CDE 客户端的窗口/画布在启动早期也可能
 // 恰好 ≤1280x720（默认小窗），用 isSmartClient 的尺寸兜底会把它误判成智慧屏 →
 // 几何处理把 st.fs 清掉，之后客户端放大窗口，应用就永久停在 75% 窗口模式。
@@ -596,21 +615,11 @@ function containerWinRect(d0) {
   // 保持智慧屏启动行为；大画布（CDE 桌面）按窗口模式。客户端连上后按真实
   // 模式重算（智慧屏 → 整屏，CDE → 75% 窗口）。
   if (!c && d.w <= 1280 && d.h <= 720) return { x: d.x, y: d.y, w: d.w, h: d.h };
-  // 桌面 cde 客户端（含画布 ≤1280x720 的小窗口）：一律窗口模式，绝不因为
-  // 画布小就误判成全屏。窗口按客户端 WM 的"75% 屏"规则建（避免和它抢尺寸）。
-  // 但窗口必须是 16:9：超宽屏（如 3372x1308 → 75% = 2529x981）若按 75% 宽高
-  // 建窗，1920x1080 设计画布只能按高度缩放，左右各留数百像素黑边，看起来
-  // "窗口太宽"。故以 75% 高度定高、按 16:9 算宽并居中；宽度仍不超过 75% 屏宽。
-  // 这样应用视口=设计画布比例，UI 铺满窗口；xpra 每帧编码区域也控制在 ~1.7M。
-  let h = Math.min(Math.round(d.h * 0.75), 1080);
-  let w = Math.round(h * 16 / 9);
-  const maxW = Math.round(d.w * 0.75);
-  if (w > maxW) {
-    w = maxW;
-    h = Math.round(w * 9 / 16);
-  }
-  return { x: d.x + Math.round((d.w - w) / 2),
-           y: d.y + Math.round((d.h - h) / 2), w: w, h: h };
+  // 桌面 cde 客户端（含画布 ≤1280x720 的小窗口）：一律固定窗口模式。用户已拍板：
+  // 固定尺寸但可拖动，初始化固定尺寸，可全屏。固定 1280×720（视频原生尺寸，
+  // 编码区域 0.92M，与智慧屏一致 → 换台/播放最稳），居中并钳在屏内；画布更小
+  // 时等比缩到画布内。CDE 不再使用 75% 大窗口（最大化/浮窗在该模式下也被禁用）。
+  return fixedDesktopRect(d);
 }
 
 // 窗口模式下把目标位置钳进当前虚拟屏，避免客户端画布缩小/漂移后窗口跑到
@@ -623,7 +632,36 @@ function clampRectPos(rect, screenRect) {
            w: rect.w, h: rect.h };
 }
 
-// CDE 桌面窗口模式的初始/重算几何：75% 屏、16:9、居中并钳在屏内。
+// CDE 桌面窗口模式的初始/重算几何：固定 1280×720、16:9、居中并钳在屏内。
+// 用户已拍板：固定尺寸但可拖动，初始化固定尺寸，可全屏。1280×720 是视频原生
+// 尺寸，xpra 编码区域恒定 0.92M（与智慧屏一致），避免大窗口 1.6M+ 软编跟不上。
+// 画布小于 1280×720 时等比缩到画布内，保证窗口完整可见。
+function fixedDesktopRect(d0) {
+  const d = d0 || displayBounds();
+  let w = Math.min(1280, Math.max(360, Math.round(d.w || 1280)));
+  let h = Math.round(w * 9 / 16);
+  if (h > (d.h || 720)) {
+    h = Math.max(220, Math.round(d.h || 720));
+    w = Math.round(h * 16 / 9);
+  }
+  return clampRectPos({ x: d.x + Math.round((d.w - w) / 2),
+                        y: d.y + Math.round((d.h - h) / 2), w: w, h: h }, d);
+}
+
+// 容器首窗几何：智慧屏/移动端整屏；CDE 固定窗口；客户端未连接时按画布兜底
+// （小画布=智慧屏自动拉起 → 整屏；大画布=CDE → 固定窗口）。客户端连上后由
+// 轮询按真实模式重算。仅用于启动首帧，避免首页先按错误尺寸画出来再跳。
+function containerStartRect() {
+  const d = displayBounds();
+  const c = getXpraClient(true);
+  const mode = clientMode(c);
+  if (mode === 'smart' || mode === 'mobile') return { x: d.x, y: d.y, w: d.w, h: d.h };
+  if (!c && d.w <= 1280 && d.h <= 720) return { x: d.x, y: d.y, w: d.w, h: d.h };
+  return fixedDesktopRect(d);
+}
+
+// CDE 桌面窗口模式的初始/重算几何：75% 屏、16:9、居中并钳在屏内（历史几何，
+// 保留给未知客户端/兼容路径；CDE 已知桌面时用 fixedDesktopRect）。
 function desktopWindowRect(full) {
   const f = full || displayBounds();
   return clampRectPos(containerWinRect(f), f);
@@ -671,6 +709,26 @@ function setPos(x, y, w, h) {
   if (!win) return;
   win.setBounds({ x: Math.round(x), y: Math.round(y),
                   width: Math.max(Math.round(w), 1), height: Math.max(Math.round(h), 1) });
+}
+
+// CDE 桌面两态窗口锁：固定窗口模式下锁定尺寸（可拖动、不可缩放），全屏模式解除
+// 限制。无 WM 时 Electron 的 resizable 可能不落 WM_NORMAL_HINTS，但配合 main 侧
+// 忽略 maximize/float，仍是"两态"的唯一入口。
+function applyDesktopWindowLock(full) {
+  if (!win || win.isDestroyed()) return;
+  if (!isDesktopXpra()) return;
+  try {
+    if (full) {
+      win.setResizable(true);
+      try { win.setMinimumSize(1, 1); } catch (e) {}
+      try { win.setMaximumSize(0, 0); } catch (e) {}   // 0 = 不限制
+    } else {
+      const b = win.getBounds();
+      win.setResizable(false);
+      try { win.setMinimumSize(b.width, b.height); } catch (e) {}
+      try { win.setMaximumSize(b.width, b.height); } catch (e) {}
+    }
+  } catch (e) {}
 }
 
 // 退出全屏的窗口恢复几何：优先用保存的窗口几何；若保存值等于整屏（启动即全屏、
@@ -770,7 +828,10 @@ function createWindow() {
   // 四周留壁纸/黑边（用户看到"没铺满"）。CDE 桌面默认全屏，75% 窗口只在
   // F11 退出全屏时作为恢复几何（st.fsSeed）。建窗即给全尺寸比事后 setBounds
   // 可靠（xpra 映射后再 resize 常被忽略）。
-  const cb = IS_CONTAINER ? displayBounds() : null;
+  // 容器（xpra）：建窗即按客户端身份给目标几何（智慧屏/移动端整屏；CDE 固定
+  // 1280×720 窗口）。xpra 映射后再 resize 常被忽略，所以首帧就给对尺寸比事后
+  // setBounds 可靠；客户端未连接时 containerStartRect 按画布兜底。
+  const cb = IS_CONTAINER ? containerStartRect() : null;
   const sw = (disp.workAreaSize && disp.workAreaSize.width) || 1920;
   const sh = (disp.workAreaSize && disp.workAreaSize.height) || 1080;
   const scale = Math.min(sw / 1280, sh / 720, 1.0); // 上限 1.0x：不超过 1280x720
@@ -962,18 +1023,32 @@ function createWindow() {
       if (!win || win.isDestroyed()) return;
       writeNetWmIcon(win);
       stripDecorations(win);
-      if (n < 5) setTimeout(() => _iconRetry(n + 1), 800);   // ~4s 内共 5 次，覆盖重建/迟映射
+      // 重试 3 次（0.8/1.6/2.4s）覆盖迟映射/重建即可。此前 5 次 + show + 6s 共
+      // 12 次 python spawn，在容器启动期与页面加载抢 CPU；本地桌面不需要直写。
+      if (n < 2) setTimeout(() => _iconRetry(n + 1), 800);
     } catch (e) {}
   };
-  win.once('ready-to-show', () => _iconRetry(0));
-  win.on('show', () => {
-    try { writeNetWmIcon(win); stripDecorations(win); } catch (e) {}
-  });
-  setTimeout(() => {
-    try {
-      if (win && !win.isDestroyed()) { writeNetWmIcon(win); stripDecorations(win); }
-    } catch (e) {}
-  }, 6000);
+  // 直写 _NET_WM_ICON / _MOTIF_WM_HINTS 只对 xpra 无 WM 容器有意义；本地桌面
+  // frame:false + 真 WM 不需要，省掉启动期的 python 进程与磁盘临时文件。
+  if (IS_XPRA_DESKTOP) {
+    win.once('ready-to-show', () => _iconRetry(0));
+    win.on('show', () => {
+      try { writeNetWmIcon(win); stripDecorations(win); } catch (e) {}
+    });
+    // CDE 两态切换（窗口↔全屏）后重新写一次：xpra 可能按新窗口状态重建/重发
+    // decorations metadata，不补写会在客户端出现标题栏/边框。
+    win.on('enter-full-screen', () => {
+      try { writeNetWmIcon(win); stripDecorations(win); } catch (e) {}
+    });
+    win.on('leave-full-screen', () => {
+      try { writeNetWmIcon(win); stripDecorations(win); } catch (e) {}
+    });
+    setTimeout(() => {
+      try {
+        if (win && !win.isDestroyed()) { writeNetWmIcon(win); stripDecorations(win); }
+      } catch (e) {}
+    }, 3000);
+  }
 
   win.webContents.setUserAgent(CHROME_UA);
 
@@ -1091,13 +1166,15 @@ function createWindow() {
     // 先定最终几何再显示首帧: 容器建窗会被 WM 钳到工作区(比全屏矮 ~50px),
     // 若等 1.5s/UI toggle 再铺满, 首页已按矮尺寸画出来 → 随后整页上下跳动
     // (用户反馈"运行 AppImage 首页会上下跳动")。此刻 splash 还盖着, 调整不可见。
+    // 首帧几何按客户端身份：智慧屏/移动端整屏；CDE 固定 1280×720 窗口；客户端
+    // 未连接时按画布兜底（小画布=智慧屏自动拉起，大画布=CDE 固定窗口）。
     try {
       if (IS_CONTAINER) {
-        const d = displayBounds();
-        setPos(d.x, d.y, d.w, d.h);
+        const r = containerStartRect();
+        setPos(r.x, r.y, r.w, r.h);
       }
-      // 智慧屏默认整屏；CDE 桌面（catlink/lightos 盒子直启，真 WM）保持建窗时的
-      // 1280x720 普通窗口，不强制全屏（用户可自行最大化/F11）。
+      // 智慧屏默认整屏；CDE 桌面（catlink/lightos 盒子直启，真 WM）保持固定窗口，
+      // 不强制全屏（用户可 F11 切全屏）。
       if (IS_XPRA_DESKTOP && !IS_CONTAINER && isSmartClient()) enterXpraDesktopFullscreen();
     } catch (e) {}
     try { if (!win.isDestroyed()) win.show(); } catch (e) {}
@@ -1127,24 +1204,25 @@ function createWindow() {
       try {
         if (!win || win.isDestroyed()) return;
         // 启动时因"客户端未连接+小画布"兜底成全屏（fsAuto），客户端连上后
-        // 若确认是 CDE 桌面 → 保持铺满客户端画布（外层客户端窗口已是普通窗口，
-        // 不再露出远程桌面黑边）；智慧屏/移动端仍保持整屏。75% 几何仅作为
-        // F11 退出全屏时的恢复窗口，不再作为启动默认几何。
+        // 若确认是 CDE 桌面 → 降回固定窗口模式（用户已拍板：固定尺寸但可拖动，
+        // 初始化固定尺寸，可全屏）；智慧屏/移动端仍保持整屏。
         if (st.fsAuto && !st.fsUserExit) {
           const mode = clientMode(getXpraClient());
           if (mode === 'desktop') {
             st.fsAuto = false;
-            st.fs = true;
-            st.fsDefault = true;
-            if (!st.fsSaved) st.fsSaved = desktopWindowRect();
+            st.fs = false;
+            st.fsDefault = false;
             const d0 = displayBounds();
-            fsDiag('display_changed_' + why, { disp: d0, fullscreen: true, desktopFill: true });
-            setPos(d0.x, d0.y, d0.w, d0.h);
+            const r0 = fixedDesktopRect(d0);
+            st.fsSaved = { x: r0.x, y: r0.y, width: r0.w, height: r0.h };
+            fsDiag('display_changed_' + why, { disp: d0, windowed: true, fixed: r0 });
+            setPos(r0.x, r0.y, r0.w, r0.h);
             return;
           }
           if (mode === 'smart' || mode === 'mobile') {
             st.fsAuto = false;
             st.fs = true;
+            st.fsDefault = true;
           }
         }
         // 全屏意图（st.fs，或该环境默认保持全屏且用户尚未显式退出）→ 一律按
@@ -1172,6 +1250,7 @@ function createWindow() {
           const r = clampRectPos({ x: b.x, y: b.y, w: d.w, h: d.h }, f);
           if (b.width !== r.w || b.height !== r.h || b.x !== r.x || b.y !== r.y) {
             setPos(r.x, r.y, r.w, r.h);
+            applyDesktopWindowLock(false);
           }
         }
       } catch (e) {}
@@ -1187,8 +1266,22 @@ function createWindow() {
     // 客户端尚未在 xpra info 注册而返回 null（bootMode=''），若轮询仍拿 bootMode 对比，
     // 客户端一连上就会被判成"模式变化"→ 整页重载（首页已显示又刷新+重播启动动画）。
     // 故以"页面 document-start 真正读到的环境"为准：只有页面环境与当前客户端模式
-    // 真不符才 reload（该环境由下方 lptv:env handler 同步更新）。
+    // 真不符才处理（该环境由下方 lptv:env handler 同步更新）。
+    // 智慧屏↔CDE 的模式差异用运行时 applyClientMode 切换（不 reload），只有移动端
+    // 布局差异大才整页 reload。
     let pageEnvMode = bootMode;
+    const applyClientModeRuntime = (mode) => {
+      try {
+        if (!win || win.isDestroyed()) return;
+        const ov = JSON.stringify({ smart: mode === 'smart', mobile: mode === 'mobile' });
+        win.webContents.executeJavaScript(
+          '(function(){try{window.__LPTV_MODE_OVERRIDE=' + ov +
+          ';if(window.__lptv&&window.__lptv.applyClientMode)window.__lptv.applyClientMode();' +
+          '}catch(e){}})()'
+        ).catch(() => {});
+        console.log('[LPTV] runtime client mode → ' + mode + ' (no reload)');
+      } catch (e) {}
+    };
     if (IS_CONTAINER || IS_XPRA_DESKTOP) {
       let following = false;
       let lastSize = '';
@@ -1227,17 +1320,22 @@ function createWindow() {
           lastClientSeenAt = Date.now();
           const mode = clientMode(c);
           if (mode !== pageEnvMode) {
-            // 客户端模式与"页面实际读到的环境"不符：页面只在 document-start 读
-            // __LPTV_ENV，reload 让新客户端重新走启动流程（仅当页面环境确实需要纠正时）。
+            // 客户端模式与"页面实际读到的环境"不符。智慧屏↔CDE 用运行时切换
+            // （不 reload，避免首页刷新+重播启动动画）；移动端布局差异大才 reload。
             const from = pageEnvMode;
             pageEnvMode = mode;
-            // '' → desktop 不重载：CDE 客户端首次连上前，页面已经是桌面环境
-            // （smart=false），重载只会让首页刷新、再播一次启动动画。智慧屏/
-            // 移动端/desktop↔smart 等真实模式变化仍重载以纠正 UI。
+            // '' → desktop 不处理：CDE 客户端首次连上前，页面已经是桌面环境
+            // （smart=false），切换只会让首页刷新。
             if (!(from === '' && mode === 'desktop')) {
               fsDiag('client_mode', { mode: mode });
-              splashReloadPending = true;   // reload 期间重新授予 splash，避免官方页裸闪
-              try { win.reload(); } catch (e) {}
+              if (mode === 'mobile' || from === 'mobile') {
+                splashReloadPending = true;   // reload 期间重新授予 splash，避免官方页裸闪
+                try { win.reload(); } catch (e) {}
+                reapplyGeometry('modechange');
+                return;
+              }
+              // 智慧屏↔CDE：运行时应用模式策略（光标/设计缩放/fit），保留首页状态。
+              applyClientModeRuntime(mode);
               reapplyGeometry('modechange');
               return;
             }
@@ -1336,10 +1434,10 @@ function createWindow() {
         const full = displayBounds();
         const capped = containerWinRect(full);
         const isFull = (capped.w === full.w && capped.h === full.h);
-        // 客户端模式决定启动几何：智慧屏/移动端整屏（保持原实现不变）；CDE
-        // 桌面窗口模式（75% 16:9 居中、鼠标可拖动）。客户端尚未连接时按画布
-        // 尺寸兜底：小画布（智慧屏自动拉起）全屏，大画布（CDE）窗口；客户端
-        // 连上后由下方轮询按真实模式重算。
+        // 客户端模式决定启动几何：智慧屏/移动端整屏；CDE 桌面固定 1280×720
+        // 窗口（用户已拍板：固定尺寸但可拖动，初始化固定尺寸，可全屏）。
+        // 客户端尚未连接时按画布尺寸兜底：小画布（智慧屏自动拉起）全屏，大画布
+        // （CDE）固定窗口；客户端连上后由下方轮询按真实模式重算。
         const wantFull = (bootModeNow === 'smart' || bootModeNow === 'mobile' ||
                           (bootModeNow === '' && isFull));
         if (wantFull) {
@@ -1347,23 +1445,24 @@ function createWindow() {
           st.fsSaved = { x: full.x, y: full.y, width: full.w, height: full.h };
           st.fs = true;
           // 客户端未连接时按小画布兜底成全屏：标记 fsAuto，客户端连上若是
-          // CDE 桌面则自动降回窗口模式（智慧屏/移动端仍保持整屏）。
+          // CDE 桌面则自动降回固定窗口（智慧屏/移动端仍保持整屏）。
           st.fsAuto = (bootModeNow === '');
           st.fsDefault = true;
           st.fsUserExit = false;
           setPos(full.x, full.y, full.w, full.h);
         } else {
           // CDE 桌面：外层客户端窗口保持普通窗口（catlink-wrap 不再自动全屏），
-          // 应用窗口铺满客户端画布 → 用户只看到 LPTV 内容，不露出远程桌面的黑边。
-          // 75% 几何仅记录为恢复窗口：F11/控制栏退出全屏时可回到可拖的 75% 窗口。
-          const r0 = desktopWindowRect(full);
+          // 应用窗口固定 1280×720（视频原生/编码 0.92M），用户可拖动，F11 进全屏。
+          // 固定几何同时作为退出全屏的恢复窗口。
+          const r0 = fixedDesktopRect(full);
           st.fsSeed = null;
           st.fsSaved = { x: r0.x, y: r0.y, width: r0.w, height: r0.h };
-          st.fs = true;
-          st.fsDefault = true;
+          st.fs = false;
+          st.fsDefault = false;
           st.fsAuto = false;
           st.fsUserExit = false;
-          setPos(full.x, full.y, full.w, full.h);
+          setPos(r0.x, r0.y, r0.w, r0.h);
+          applyDesktopWindowLock(false);
         }
         // 常驻断言：全屏意图（智慧屏/用户显式全屏；CDE 默认铺满客户端画布）钉整屏；
         // CDE 用户 F11 退出全屏后的窗口模式只校尺寸并保留拖动位置（越界时钳回屏内）。
@@ -1385,6 +1484,7 @@ function createWindow() {
             const r2 = clampRectPos({ x: b.x, y: b.y, w: d2.w, h: d2.h }, f2);
             if (b.width !== r2.w || b.height !== r2.h || b.x !== r2.x || b.y !== r2.y) {
               setPos(r2.x, r2.y, r2.w, r2.h);
+              applyDesktopWindowLock(false);
             }
           } catch (e) { clearInterval(fix); }
         }, 3000);
@@ -1410,14 +1510,15 @@ function createWindow() {
                 return;
               }
               // 启动时按"未连接+小画布"兜底的全屏，客户端确认是 CDE 桌面后
-              // 保持铺满客户端画布（外层客户端窗口是普通窗口，不再露出桌面黑边）；
-              // 75% 几何留给 F11 退出全屏时恢复。
+              // 降回固定 1280×720 窗口（用户已拍板：固定尺寸但可拖动，可全屏）。
               if (st.fsAuto && !st.fsUserExit && clientMode(c) === 'desktop') {
                 st.fsAuto = false;
-                st.fs = true;
-                st.fsDefault = true;
-                if (!st.fsSaved) st.fsSaved = desktopWindowRect(full3);
-                setPos(full3.x, full3.y, full3.w, full3.h);
+                st.fs = false;
+                st.fsDefault = false;
+                const r0 = fixedDesktopRect(full3);
+                st.fsSaved = { x: r0.x, y: r0.y, width: r0.w, height: r0.h };
+                setPos(r0.x, r0.y, r0.w, r0.h);
+                applyDesktopWindowLock(false);
                 return;
               }
               if (st.fs || (st.fsDefault && !st.fsUserExit)) {  // 全屏意图：按新虚拟屏重新铺满
@@ -1431,6 +1532,7 @@ function createWindow() {
               const r3 = clampRectPos({ x: b.x, y: b.y, w: d3.w, h: d3.h }, full3);
               if (b.width !== r3.w || b.height !== r3.h || b.x !== r3.x || b.y !== r3.y) {
                 setPos(r3.x, r3.y, r3.w, r3.h);
+                applyDesktopWindowLock(false);
               }
             } catch (e) {}
           });
@@ -1579,6 +1681,12 @@ function registerIpc() {
 
   h('maximize_toggle', () => {
     if (!win) return { ok: false, maximized: st.max };
+    // CDE 桌面只有两态（固定窗口/全屏）：最大化不是独立模式，直接忽略，避免
+    // 出现第三种几何（浮窗/最大化）破坏"固定尺寸但可拖动"的约定。
+    if (isDesktopXpra()) {
+      st.max = false;
+      return { ok: true, maximized: false };
+    }
     if (st.max) {
       const b = st.maxSaved;
       if (b) setPos(b.x, b.y, b.width, b.height);
@@ -1612,15 +1720,16 @@ function registerIpc() {
       try { win.setFullScreen(false); } catch (e) {}
       st.fs = false;
       if (b) setTimeout(function () {
-        try { if (!st.fs && win && !win.isDestroyed()) setPos(b.x, b.y, bw, bh); } catch (e) {}
+        try { if (!st.fs && win && !win.isDestroyed()) { setPos(b.x, b.y, bw, bh); applyDesktopWindowLock(false); } } catch (e) {}
       }, 300);
       return b;
     }
     // 容器(无 WM)：直接用 setBounds 恢复窗口几何；启动即全屏（无真实窗口几何）
-    // 时退到当前屏幕居中的 75% 窗口，避免退出全屏得到一个"伪全屏"大窗口。
+    // 时退到当前屏幕居中的固定窗口，避免退出全屏得到一个"伪全屏"大窗口。
     const r = windowRestoreRect();
     st.fsSaved = r;
     setPos(r.x, r.y, r.width, r.height);
+    applyDesktopWindowLock(false);
     st.fs = false;
     return r;
   }
@@ -1655,11 +1764,13 @@ function registerIpc() {
         fsDiag('fullscreen_before', { target: raw, saved: st.fsSaved });
         st.fs = true;
         win.setFullScreen(true);
+        applyDesktopWindowLock(true);
         if (st.pin) win.setAlwaysOnTop(true);
         fsDiag('fullscreen_after');
       } else {
         const d = IS_CONTAINER ? raw : fitTvRect(raw);
         fsDiag('fullscreen_before', { target: d, saved: st.fsSaved });
+        applyDesktopWindowLock(true);
         setPos(d.x, d.y, d.w, d.h);
         if (st.pin) win.setAlwaysOnTop(true);
         st.fs = true;
@@ -1673,6 +1784,11 @@ function registerIpc() {
 
   h('float_toggle', () => {
     if (!win) return { ok: false, floating: st.float, float: st.float };
+    // CDE 桌面只有两态（固定窗口/全屏）：浮窗不是独立模式，忽略。
+    if (isDesktopXpra()) {
+      if (st.float) exitFloat();
+      return { ok: true, floating: false, float: false };
+    }
     if (st.float) {
       exitFloat();
     } else {
