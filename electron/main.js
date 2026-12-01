@@ -282,10 +282,22 @@ const GPU_BROKEN_MARKER = path.join(DATA_DIR, 'gpu.broken');
 let gpuDisabled = false;
 let softwareGpu = false;   // 本次是否走软件合成 (用于前端关闭毛玻璃)
 if (fs.existsSync(GPU_BROKEN_MARKER)) {
-  app.commandLine.appendSwitch('disable-gpu');
-  console.log('[LPTV] 检测到 gpu.broken 标记 → 本次禁用 GPU(软件合成)');
-  gpuDisabled = true;
-  softwareGpu = true;
+  // 自愈：标记过旧(>1h)视为历史一次性崩溃，清掉后重新尝试硬件加速。
+  // 否则存在死锁——标记存在 → 本次强制软件合成(gpuDisabled=true)，而下方
+  // did-finish-load 只在"本次硬件运行成功"时才清标记 → 标记永远清不掉，一次
+  // 瞬时 GPU 崩溃即永久软解，硬件/驱动修好后也无法恢复。1h 阈值避免崩溃驱动
+  // 每次启动都重试(每次重试都会因崩溃触发一次 reload)。
+  let stale = false;
+  try { stale = (Date.now() - fs.statSync(GPU_BROKEN_MARKER).mtimeMs) > 60 * 60 * 1000; } catch (e) {}
+  if (stale) {
+    try { fs.unlinkSync(GPU_BROKEN_MARKER); } catch (e) {}
+    console.log('[LPTV] gpu.broken 标记已超过 1h → 视为历史崩溃，清除并重新尝试硬件加速');
+  } else {
+    app.commandLine.appendSwitch('disable-gpu');
+    console.log('[LPTV] 检测到 gpu.broken 标记 → 本次禁用 GPU(软件合成)');
+    gpuDisabled = true;
+    softwareGpu = true;
+  }
 }
 // cde/catlink 容器：Xdummy 环境下 use-gl=egl 触发 ANGLE Passthrough FATAL crash，
 // 且 Xdummy 无 DRI/EGL context 可绑定，任何 enable-gpu-rasterization 都会崩。
@@ -316,11 +328,16 @@ if (IS_CONTAINER) {
 } else if (DRI_RENDER) {
   // 本地桌面有 DRI 节点 → 保持硬件加速（含 VAAPI 硬解视频）
   console.log('[LPTV] 检测到 DRI 节点 ' + DRI_RENDER + ' → 硬件加速保持启用');
-} else {
+} else if (process.platform === 'linux') {
   // 无 DRI 节点 → 软件渲染（普通 Linux 桌面/无 GPU 环境）
   app.commandLine.appendSwitch('disable-gpu');
   softwareGpu = true;
   console.log('[LPTV] 无 DRI 节点 → 强制软件合成');
+} else {
+  // Windows/macOS：/dev/dri 是 Linux 专有路径，缺失属正常现象，不能当作"无 GPU"。
+  // 此前这里无条件 disable-gpu，导致 exe/dmg 也被强制软件合成，并把前端误切到
+  // lite 降级(关毛玻璃/缩动效)。非 Linux 平台保持 Electron 默认硬件加速。
+  console.log('[LPTV] ' + process.platform + ' → 保持默认硬件加速(/dev/dri 仅 Linux 有意义)');
 }
 let gpuCrashReloaded = false;
 // reload 时重新授予 splash：客户端模式切换 / GPU 崩溃 / 移动端重连会 win.reload()，
