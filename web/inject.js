@@ -5087,6 +5087,7 @@
     retries = retries || 0;
     if (window.lptv && window.lptv.get_channels) {
       window.lptv.get_channels().then(function (chs) {
+        try { console.log('[LPTV-boot] channels=' + (chs ? chs.length : -1)); } catch (e) {}
         lptv.setChannels(chs);
         renderHome();
         // 首页已渲染: 撤掉启动黑幕, 让 splash 的 quick 判定看到首页卡片后淡出。
@@ -5179,7 +5180,10 @@
             clearInterval(h);
           }
         }, 1500);
-      }).catch(function () { setTimeout(function () { initChannels(retries + 1); }, 500); });
+      }).catch(function (e) {
+        try { console.log('[LPTV-boot] channels error: ' + (e && (e.message || e))); } catch (e2) {}
+        setTimeout(function () { initChannels(retries + 1); }, 500);
+      });
     } else if (retries < 30) {
       setTimeout(function () { initChannels(retries + 1); }, 400);
     }
@@ -5421,6 +5425,7 @@
     // 兜底: 卡在加载(黑屏)时也淡出启动黑幕, 露出 OSD/提示
     ensureCover();  // 淡出前确保深色底衬在场(防白闪)
     setTimeout(removeBootmask, 15000);
+    try { console.log('[LPTV-boot] done'); } catch (e) {}
   }
 
   function boot() {

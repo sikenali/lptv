@@ -262,6 +262,7 @@
     }
     if (mask && fadeNow) {
       clearInterval(timer);
+      try { console.log('[LPTV-splash] fade t=' + el + 'ms'); } catch (e) {}
       var m = mask;
       mask = null;
       var beginFade = function () {
