@@ -103,16 +103,34 @@
 
   function bootmask() {
     if (document.getElementById("lptv-bootmask")) return;
+    var icon = window.__LPTV_ICON_SRC || "";
     var st = el("style", { id: "lptv-bootmask-style" });
+    // 与 splash.js 同一套品牌等待视觉(图标跳动 + 渐变横线), 避免"品牌 splash →
+    // 纯黑转圈 → 首页"的视觉断层; splash 兜底淡出或 reload 无 splash 时都无缝。
     st.textContent =
-      "#lptv-bootmask{position:fixed;inset:0;background:#000;z-index:2147483003;}\n" +
-      "#lptv-bootmask .lptv-bmask-spin{position:absolute;left:50%;top:50%;width:46px;height:46px;" +
-      "margin:-29px 0 0 -29px;border-radius:50%;border:3px solid rgba(255,255,255,.15);" +
-      "border-top-color:#4f7cff;animation:lptvbmaskspin .8s linear infinite}\n" +
-      "@keyframes lptvbmaskspin{to{transform:rotate(360deg)}}";
+      "#lptv-bootmask{position:fixed;inset:0;background:#04070d;z-index:2147483003;" +
+      "display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}\n" +
+      "#lptv-bootmask .lptv-bmask-ico{width:clamp(84px,20vw,132px);height:clamp(84px,20vw,132px);" +
+      "object-fit:contain;filter:drop-shadow(0 0 24px rgba(120,160,255,.28));" +
+      "animation:lptvbmaskbounce 1.5s infinite}\n" +
+      "#lptv-bootmask .lptv-bmask-bar{width:min(340px,64vw);height:4px;border-radius:2px;" +
+      "position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(255,77,66,.4)," +
+      "rgba(247,201,72,.4),rgba(42,212,137,.4),rgba(79,168,255,.4))}\n" +
+      "#lptv-bootmask .lptv-bmask-bar::after{content:\"\";position:absolute;top:0;left:0;" +
+      "height:100%;width:42%;border-radius:2px;background:linear-gradient(90deg,#FF4D42," +
+      "#F7C948,#2AD489,#4FA8FF);animation:lptvbmaskbar 1.4s ease-in-out infinite}\n" +
+      "#lptv-bootmask .lptv-bmask-tip{font-size:15px;font-family:sans-serif;" +
+      "color:rgba(255,255,255,.55);letter-spacing:.5px}\n" +
+      "@keyframes lptvbmaskbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}\n" +
+      "@keyframes lptvbmaskbar{0%{transform:translateX(0)}50%{transform:translateX(138%)}" +
+      "100%{transform:translateX(0)}}\n" +
+      "@media (prefers-reduced-motion:reduce){#lptv-bootmask .lptv-bmask-ico," +
+      "#lptv-bootmask .lptv-bmask-bar::after{animation:none}}";
     (document.head || document.documentElement).appendChild(st);
     var m = el("div", { id: "lptv-bootmask" });
-    m.appendChild(el("div", { class: "lptv-bmask-spin" }));
+    if (icon) m.appendChild(el("img", { class: "lptv-bmask-ico", src: icon, alt: "LPTV" }));
+    m.appendChild(el("div", { class: "lptv-bmask-bar" }));
+    m.appendChild(el("div", { class: "lptv-bmask-tip", text: "LPTV正在路上..." }));
     (document.body || document.documentElement).appendChild(m);
   }
   function removeBootmask() {
@@ -736,6 +754,12 @@
       return;
     }
     if (lptv.channelDown === "delisted") { setChannelDown(""); return; }
+    // 换台超时无帧时挂的测试卡: 画面后来真正出帧/在播, 自动收起, 恢复正常播放。
+    if (lptv.channelDown === "unavailable") {
+      var uv = lptv.video;
+      if (uv && !uv.paused && uv.readyState >= 2 && uv.videoWidth > 0) setChannelDown("");
+      return;
+    }
     if (lptv.channelDown === "changed") {
       // 地址变更提示至少展示 6s；视频健康（在播、有帧、非黑屏）后才收起，
       // 旧地址死流则保留测试卡，提示用户重新选台。
@@ -1703,8 +1727,9 @@
   #lptv-view-switching .lv-sw-to{color:var(--tx)}
   #lptv-view-switching .lv-sw-track{margin-top:4px;height:5px;border-radius:3px;
     background:var(--glass-2-active-fill);overflow:hidden}
-  #lptv-view-switching .lv-sw-fill{height:100%;border-radius:3px;background:#4d7cfe;
-    transition:width .3s linear}
+  #lptv-view-switching .lv-sw-fill{height:100%;width:100%;border-radius:3px;background:#4d7cfe;
+    transform-origin:left center;transform:scaleX(.08);transition:transform .4s linear;
+    will-change:transform}
   #lptv-view-switching .lv-sw-info{margin-top:10px;display:flex;align-items:center;
     justify-content:space-between;font-size:12px;line-height:1.33}
   #lptv-view-switching .lv-sw-info .hint{color:var(--tx3)}
@@ -2918,7 +2943,8 @@
   var _sw = null;
   var SW_MIN_MS = 700;    // 动画最短展示, 防止秒切时一闪而过 (旧版收起遮罩更快)
   var SW_MAX_MS = 12000;  // 看门狗单轮: 超时重试一次
-  var SW_HARD_MAX_MS = 18000; // 总时长硬上限: 防止慢流/无事件时切换页长时间卡住
+  var SW_SOFT_MAX_MS = 18000; // 18s: 有帧则收尾; 无帧转入"信号加载中"等待态
+  var SW_HARD_MAX_MS = 30000; // 30s: 无帧则收尾进播放态并挂测试卡提示换台(不露黑屏)
 
   // 无缝切换宽限: 官方播放器复用同一 <video>/同一 blob URL 换台时, 长时间播放后
   // MSE 缓冲大, 可能无缝过渡 (readyState 不掉、无 seeking/emptied/waiting 事件) →
@@ -3128,12 +3154,16 @@
     var iconImg = v.querySelector("#lv-sw-icon");
     if (iconImg) iconImg.src = (window.__LPTV_ICON_SRC || 'icon.png');
     var fake = 8, shown = 8, lastTick = Date.now(), tickWarned = 0;
+    // 进度 DOM 写入节流: 主线程在软解/软编下会被官方换流工作占满(实测 tick 间隔
+    // 500-1200ms), 每 tick 改 width/百分比只会加重重排。改为最多 ~450ms 写一次,
+    // 进度条用 transform(合成层)过渡, 视觉更顺、主线程负担更小。
+    var lastUiAt = 0, shownPct = -1;
     var timer = setInterval(function () {
       if (!_sw || _sw.done || _sw.pid !== pid) { clearInterval(timer); return; }
       // 主线程卡顿检测: 换台软解+软编峰值若饿死渲染主线程, setInterval 实际间隔
-      // 会远大于 180ms → 转圈动画停住 + 看门狗也跑不动。记录最大间隔以定位根因。
+      // 会远大于 240ms → 转圈动画停住 + 看门狗也跑不动。记录最大间隔以定位根因。
       var now = Date.now(), gap = now - lastTick; lastTick = now;
-      if (gap > 500) {   // 正常 ~180ms, >500ms 即异常卡顿
+      if (gap > 500) {   // 正常 ~240ms, >500ms 即异常卡顿
         tickWarned++;
         console.log("[LPTV-switchtick] pid=" + pid + " gap=" + gap + "ms warn#" + tickWarned
           + " t=" + (now - _sw.t0) + "ms rs=" + (lptv.video ? lptv.video.readyState : -1));
@@ -3146,40 +3176,109 @@
       fake = Math.min(90, fake + Math.random() * 6);   // 等待期缓慢逼近 90%
       var target = Math.max(fake, st.score);
       shown = Math.min(100, Math.max(shown, Math.min(target, shown + 18)));
-      if (fill) fill.style.width = shown + "%";
-      if (pctEl) pctEl.textContent = Math.round(shown) + "%";
-      if (numEl) numEl.classList.toggle("ready", !!st.ready);
+      var pct = Math.round(shown);
+      if (now - lastUiAt >= 450 || pct >= 100) {
+        lastUiAt = now;
+        if (fill && pct !== shownPct) fill.style.transform = "scaleX(" + (shown / 100) + ")";
+        if (pctEl && pct !== shownPct) pctEl.textContent = pct + "%";
+        shownPct = pct;
+      }
+      if (numEl) {
+        var wantReady = !!st.ready;
+        if (numEl.classList.contains("ready") !== wantReady) numEl.classList.toggle("ready", wantReady);
+      }
       if (st.ready) finishSwitching();
       else {
         var ref = _sw;
+        var lv = lptv.video;
+        var hasFrame = !!(lv && lv.readyState >= 2 && lv.videoWidth > 0);
         var totalMs = Date.now() - (ref.startedAt || ref.t0);
         var hard = totalMs > SW_HARD_MAX_MS;
-        if (hard || Date.now() - ref.t0 > SW_MAX_MS) {
-          // 看门狗: 单轮超时先重试一次官方切台 (给慢流第二次机会); 总时长到
-          // 硬上限则强行收尾, 由播放态恢复看门狗继续兜底。此前重试 2 次会在
-          // 慢流/无事件时让切换页卡到 36s, 用户感知为“切换卡住”。
-          if (!hard && !ref.forceReady && (ref.retries || 0) < 1) {
-            ref.retries = (ref.retries || 0) + 1;
-            ref.t0 = Date.now();   // 重新计时, 本轮重试有完整窗口
-            console.log("[LPTV-switchretry] pid=" + ref.pid + " retry=" + ref.retries
-              + " rs=" + (lptv.video ? lptv.video.readyState : -1)
-              + " urlOk=" + (String(lptv._loadedPid) === String(ref.pid)));
-            clearTimeout(ref.attemptT);
-            ref.attemptT = setTimeout(function () { attemptOfficialSwitch(ref.pid); }, 120);
-          } else {
+        var soft = totalMs > SW_SOFT_MAX_MS;
+        // 单轮超时重试: 只在"还没拿到帧"时重试一次官方切台。已有帧还点一次会把
+        // 正在加载/已就绪的新流重开, 反而拖慢。
+        if (!hard && !ref.forceReady && (ref.retries || 0) < 1 && !hasFrame &&
+            Date.now() - ref.t0 > SW_MAX_MS) {
+          ref.retries = (ref.retries || 0) + 1;
+          ref.t0 = Date.now();   // 重新计时, 本轮重试有完整窗口
+          console.log("[LPTV-switchretry] pid=" + ref.pid + " retry=" + ref.retries
+            + " rs=" + (lv ? lv.readyState : -1)
+            + " urlOk=" + (String(lptv._loadedPid) === String(ref.pid)));
+          clearTimeout(ref.attemptT);
+          ref.attemptT = setTimeout(function () { attemptOfficialSwitch(ref.pid); }, 120);
+        } else if (soft || hard) {
+          if (hasFrame) {
+            // 有帧但缺少 loadedNew 证据: 认定已就绪并收尾(不会露黑屏)。
             ref.forceReady = true;
             finishSwitching();
+          } else {
+            // 无帧: 18s 内保留切换页提示"信号加载中"; 到硬上限仍无帧则收尾进播放态,
+            // 但用 PM5544 测试卡盖住黑画面并提示换台 —— 既不露黑屏, 也不把用户
+            // 无限锁在切换页。帧后来到了由 checkChannelHealth 清掉测试卡。
+            var hint = hard ? "频道暂时无法播放 · 请换台" : "信号加载中，请稍候…";
+            if (hard) {
+              setChannelDown("unavailable", hint);
+              ref.forceReady = true;
+              finishSwitching();
+            } else if (ref.hint !== hint) {
+              ref.hint = hint;
+              var hintEl = v.querySelector("#lv-sw-pct");
+              if (hintEl) hintEl.textContent = hint;
+            }
           }
         }
       }
-    }, 180);
+    }, 240);
     v._timer = timer;
     if (_sw) _sw.timer = timer;
+  }
+  /* 退出换台等待: 返回键/Esc 时调用。清掉状态机与所有定时器, 把频道身份/记忆
+     恢复到切台前, 再回到能显示画面的视图 —— 慢流/无帧时用户不必被锁在切换页。 */
+  function abortSwitching() {
+    var sw = _sw;
+    if (!sw || sw.done) return;
+    sw.done = true;
+    if (sw.timer) clearInterval(sw.timer);
+    if (sw.finishT) clearTimeout(sw.finishT);
+    if (sw.fadeT) clearTimeout(sw.fadeT);
+    if (sw.attemptT) clearTimeout(sw.attemptT);
+    _sw = null;
+    var sv = lptv.ui && lptv.ui.switching;
+    if (sv) { sv.style.opacity = ""; sv.style.transition = ""; }
+    var prevPid = lptv._pidBefore || "";
+    if (prevPid && /^\d+$/.test(String(prevPid))) {
+      lptv.currentPid = prevPid;
+      lptv._switchChannelPid = prevPid;
+      cfg.lastPid = prevPid;
+      saveCfg();
+      pyStatePush({ lastPid: prevPid });
+    }
+    lptv._forceSwitch = false;
+    // 旧流还在且有帧: 恢复旧视频源继续播放 (官方换台未替换元素时)
+    var oldV = sw.oldVideo;
+    if (oldV && oldV.parentNode && oldV.readyState >= 2 && oldV.videoWidth > 0) {
+      lptv.video = oldV;
+      try { oldV.style.setProperty("visibility", "visible", "important"); } catch (e) {}
+      styleOfficial();
+      if (oldV.paused) { lptv._autoplayPending = true; tryPlay(); }
+      enterPlaying(prevPid || lptv.currentPid);
+      return;
+    }
+    // 新流还没出帧: 回首页, 不把黑画面当成播放态
+    var v = lptv.video;
+    if (v && v.readyState >= 2 && v.videoWidth > 0) {
+      if (v.paused) { lptv._autoplayPending = true; tryPlay(); }
+      enterPlaying(prevPid || lptv.currentPid);
+    } else {
+      goHome();
+    }
   }
   function closeOverlay() {
     // 设置弹窗开着时按 Esc: 只关弹窗, 不误关左/右面板
     var s = lptv.ui && lptv.ui.settings;
     if (s && s.classList.contains("open")) { closeSettings(); return; }
+    // 换台等待中按返回: 退出换台, 回到切台前画面/首页 (慢流时不再只能干等)
+    if (uiState === "switching") { abortSwitching(); return; }
     if (uiState === "leftPanel" || uiState === "rightPanel") {
       var v = uiState === "leftPanel" ? lptv.ui.left : lptv.ui.right;
       var back = lptv._panelFrom === "home" ? "home" : "playing";
@@ -3339,7 +3438,7 @@
               '<span class="lv-sw-arrow">' + RI.arrow + '</span>' +
               '<span class="lv-sw-to" id="lv-sw-to">--</span></div></div></div>' +
           '<div class="lv-sw-pct-row"><span class="pct" id="lv-sw-pct">8%</span></div>' +
-          '<div class="lv-sw-track"><div class="lv-sw-fill" id="lv-sw-fill" style="width:8%"></div></div>' +
+          '<div class="lv-sw-track"><div class="lv-sw-fill" id="lv-sw-fill" style="transform:scaleX(.08)"></div></div>' +
           '</div></div></div>' });
     root.appendChild(switchView);
     // 设置弹窗 (首页右上角齿轮): 右侧栏直接纵向排列 3 个 section (播放设置/快捷键/关于),
@@ -4826,6 +4925,7 @@
   }
 
   lptv.switchChannel = function (pid) { switchChannel(pid); };
+  lptv.abortSwitching = abortSwitching;
   // 客户端掉线再快速重连时，主进程不整页 reload（避免移动端 WebView 频繁重连
   // 形成 reload 风暴），而是调用本方法：页面若已被 client-gone 暂停，按上次频道
   // 恢复播放；仍在播则什么都不做。

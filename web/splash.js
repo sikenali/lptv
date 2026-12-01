@@ -231,7 +231,9 @@
       var root = document.getElementById('lptv-root');
       var homeReady = !!(root && root.getAttribute('data-state') === 'home' &&
         document.querySelector('#lptv-view-home .lv-card'));
-      fadeNow = homeReady || el >= 6000;   // 兜底 6s, 防接口异常时永远黑屏
+      // 兜底 12s: 首页/频道接口慢时保持品牌 splash, 不要 6s 就淡出露 inject 的
+      // 启动黑幕(纯黑+转圈)或官方页, 让启动视觉从 splash 直接接到首页。
+      fadeNow = homeReady || el >= 12000;
     } else if (window.__lptvBridge) {
       // 网页播放器 (__lptvBridge, iframe 模型): 视频在 #lptv-iframe 内, videoReady()
       // 查不到父页 <video>, 恒 false。启动首页 = 动画(logo 上下跳动)里加载央视频网站,

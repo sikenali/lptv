@@ -802,6 +802,11 @@ function createWindow() {
   win.webContents.on('console-message', (e, level, message) => {
     if (typeof message === 'string' && message.indexOf('[LPTV-') === 0) {
       console.log('[LPTV-renderer] ' + message);
+      // 落盘：换台/卡死诊断（容器 stdout 走 pipe 链难实时抓，落盘可直接读文件）
+      try {
+        fs.appendFileSync(path.join(DATA_DIR, 'lptv.console.log'),
+          '[' + new Date().toISOString() + '] ' + message + '\n');
+      } catch (e2) {}
     }
   });
 

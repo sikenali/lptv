@@ -71,6 +71,10 @@
 (function(){
   var f=document.getElementById('lptv-xpra'), w=document.getElementById('lptv-wait');
   var revealed=false, t=null, uiHidden=false;
+  // 502/错误页重试计数。此前只写 `retryN++` 而没有声明: `++` 先读值, 未声明变量
+  // 读取抛 ReferenceError → 被外层 try 吞掉 → 502 时一次都没重载, 首载永远等不到
+  // xpra 就绪 (智慧屏/CDE 首次打开卡 splash 的另一条根因)。
+  var retryN=0;
   // 是否曾见过远端窗口(哪怕一帧): 区分"首载还没等到窗口"(转正在重连)与
   // "已连上后又掉线"(重新盖上等待动画, 窗口回来再淡出)。
   var everHadWindow=false;
