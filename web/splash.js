@@ -74,7 +74,7 @@
    * document-start 时连 <html> 都还没有，所以用 rAF 轮询，<html> 一出现就挂上，
    * 赶在窗口图标被定格之前。等 DOMContentLoaded 才挂就太晚了。 */
   function pumpIcon() {
-    if (!brandIcon()) requestAnimationFrame(pumpIcon);
+    if (!brandIcon()) setTimeout(pumpIcon, 40);
   }
   brandTitle();
   pumpIcon();
@@ -197,7 +197,7 @@
    * document-start 时 <html> 可能还没建, 用 rAF 轮询, 一出现立即盖 (同 pumpIcon)。 */
   function pumpSplash() {
     if (document.documentElement) onReady();
-    else requestAnimationFrame(pumpSplash);
+    else setTimeout(pumpSplash, 30);
   }
   try {
     if (document.documentElement) onReady();

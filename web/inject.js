@@ -382,6 +382,7 @@
     v.__lptvBound = true;
     v.addEventListener("loadeddata", function () {
       if (v !== lptv.video) return;   // 旧元素迟到的事件不得推进切台
+      if (_streamLoadT) hideStreamLoading();   // 早交接后帧已到, 收起加载提示
       // 切换就绪 -> 播放态 (设计稿状态2/3)。只有确认事件来自新流才收切换页,
       // 避免旧流 loadeddata/playing 迟到把切换动画提前撤掉 (露黑屏)。
       if (uiState === "switching" && swStreamIsNew(_sw && _sw.pid)) {
@@ -426,6 +427,7 @@
     v.addEventListener("playing", function () {
       lptv._resumes = 0;
       if (v !== lptv.video) return;
+      if (_streamLoadT) hideStreamLoading();   // 早交接后新流已起播, 收起加载提示
       // 入口不自动播放: 官方首页自动起播默认频道 → 立刻暂停，保持首页无焦点。
       if (lptv._suppressAutoplay && uiState === "home") {
         lptv._autoplayPending = false;
@@ -798,6 +800,9 @@
     // 切台等待期 currentTime 本就可能长时间不动(缓冲/等首帧), 不能算卡死:
     // 否则重切当前台 → openSwitching 重置切换页 → 反复循环, 看起来永远卡在切换动画。
     if (uiState === "switching") { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
+    // 早交接后的"正在加载画面"提示期间: 还没出帧是预期状态, 由提示自己的超时兜底,
+    // 不能让无画面看门狗在这里重切(会重新进切换页 → 反复循环 = 卡死)。
+    if (_streamLoadT) { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
     // 版权受限台黑屏/无画面是正常状态, 不触发重切/重载 (否则会反复整页重载)。
     if (lptv.signalBlocked) { _stallN = 0; _stallCt = -1; _nrN = 0; return; }
     // 频道下架/地址变更测试卡期间: 旧地址死流不再自动重切, 保持测试卡。
@@ -1042,22 +1047,11 @@
     var wasSelected = false;
     try { wasSelected = !!(pick && pick.classList && pick.classList.contains("tvSelect")); } catch (e) {}
     if (pick) {
-      // 先让切换页真正画出一帧, 再跑官方换台 handler: 该 handler 同步占满主线程
-      // 1-2s (实测 tick gap 1.9s), 直接点会让用户先看到旧频道画面冻住, 切换动画
-      // 要等卡顿结束才出现。rAF 后再 setTimeout(0): 前者保证本帧提交, 后者把点击
-      // 排到绘制之后。
-      var _clicked = false;
-      var _doClick = function () {
-        if (_clicked) return;
-        _clicked = true;
-        if (uiState !== "switching" || !_sw || _sw.done || _sw.pid !== pid) return;
-        try { pick.click(); } catch (e) {}
-      };
-      requestAnimationFrame(function () { setTimeout(_doClick, 0); });
-      // rAF 在某些环境(无帧/后台/虚拟时间/遮挡)可能长时间不触发, 会让切换页一直
-      // 等不到官方换台点击 → 卡在切换动画(测试无头环境实测 rAF 延迟 18s)。加一个
-      // 不依赖帧的兜底, 300ms 后仍未点击则直接点。
-      setTimeout(_doClick, 300);
+      // 立即点官方换台, 不再 rAF/300ms 延迟。官方 handler 会同步占满主线程 1-2s,
+      // 这段冻结无法避免; 关键是让它在切换一开始就发生(此时切换页刚出现/画面还是
+      // 上一台), 而不是动画已经转起来后再冻住。冻结结束后由下面的"早交接"立刻
+      // 进入播放态, 不再把用户锁在切换动画里等解码出帧。
+      try { pick.click(); } catch (e) {}
     } else if (officialNameOf(pid) !== "") {
       // 官方侧栏可能尚未渲染 (冷启动/移动端立即切台): 先等侧栏出现再点, 而不是
       // 立刻 pushState 空路由 (官方 SPA 不响应 → 流不启动 → 8s 整页重载循环)。
@@ -1412,6 +1406,20 @@
     pointer-events:none}
   #lptv-view-playing .lv-play-mask-bottom{position:absolute;left:0;right:0;bottom:0;height:300px;
     background:linear-gradient(0deg,rgba(5,7,14,.78),transparent);pointer-events:none}
+  /* 早交接后的加载胶囊: 轻量、无毛玻璃, 只占画面底部一条; 帧到即隐藏。 */
+  #lptv-view-playing .lv-stream-loading{position:absolute;left:50%;bottom:120px;
+    transform:translateX(-50%);display:none;align-items:center;gap:10px;height:42px;
+    padding:0 18px;border-radius:21px;background:rgba(0,0,0,.6);
+    border:1px solid var(--glass-2-stroke);color:var(--tx);font-size:14px;line-height:1;
+    pointer-events:none;z-index:4}
+  #lptv-view-playing .lv-stream-loading.on{display:flex}
+  #lptv-view-playing .lv-stream-loading .lv-stream-spin{width:16px;height:16px;
+    border-radius:50%;border:2px solid rgba(255,255,255,.22);border-top-color:#6AA8FF;
+    animation:lvstreamspin .9s linear infinite}
+  @keyframes lvstreamspin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){
+    #lptv-view-playing .lv-stream-loading .lv-stream-spin{animation:none}
+  }
   #lptv-view-playing .lv-play-top{position:absolute;left:64px;right:64px;top:48px;height:68px;
     display:flex;align-items:flex-start;justify-content:space-between}
   #lptv-view-playing .lv-play-top-time{justify-content:flex-end}
@@ -2989,11 +2997,18 @@
   // (无缝切换下画面本就是新台, 无黑屏风险)。非无缝路径由 loadedNew 提前完成, 不受影响。
   var SW_SEAMLESS_GRACE_MS = 1200;
 
+  // 早交接(恢复最早实现的切换原理): 官方已受理换台(playurl 已指向目标台, 或目标台
+  // 本来就是官方选中项)后, 最多再等这么久就淡出切换页进入播放态, 由播放态的轻量
+  // "正在加载画面"提示继续等帧。软解/慢网下换流后 readyState 可能停在 0/1 长达
+  // 10s+, 死等出帧会把用户锁在切换动画里(进度/转圈一起停住)= 用户反馈的"卡死"。
+  var SW_HANDOVER_MS = 1200;
+
   function openSwitching(pid) {
     if (_sw && _sw.timer) clearInterval(_sw.timer);
     if (_sw && _sw.finishT) clearTimeout(_sw.finishT);
     if (_sw && _sw.fadeT) clearTimeout(_sw.fadeT);
     if (_sw && _sw.attemptT) clearTimeout(_sw.attemptT);
+    hideStreamLoading();
     // 切台一开始就降到 lite: 官方换台 handler 会在点击后同步占满主线程 ~1-2s
     // (auth/换流), 卡顿发生后再降级已经晚了。远程/软合成环境启动时通常已是 lite,
     // 此处对未降级环境提前降, 避免第一波卡顿把切换动画和看门狗一起饿死。
@@ -3126,7 +3141,14 @@
     // 过宽限即强行淡出、不要求有帧, 导致卡片消失后露出一段黑屏(用户反馈)。去掉该
     // 提前淡出, 黑屏消失; "永远不出帧"的极端情况由看门狗 forceReady 兜底
     // (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS)。
-    var ready = !!(_sw && _sw.forceReady) ||
+    // 早交接: 官方已受理换台(playurl/选中项已是目标台)且过了最短展示时间, 不再死等
+    // 出帧。此时进入播放态, 画面若还没出帧由播放态的 #lptv-stream-loading 轻量提示
+    // 盖住(不是裸黑屏), 帧一到自动收起。只有"官方还没受理"时才继续留在切换页等
+    // 看门狗重试 —— 避免把没换成功的台提前收尾。
+    var accepted = urlOk || sameStream;
+    var fastHand = !!(_sw && accepted && !_sw.forceReady) &&
+      (Date.now() - (_sw.t0 || 0) >= SW_HANDOVER_MS);
+    var ready = !!(_sw && _sw.forceReady) || fastHand ||
       ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless || sameStream));
     if (ready) score = 100;
     return { score: score, ready: ready };
@@ -3163,7 +3185,44 @@
       // 官方播放器有时停在 paused (等用户手势): 画面就绪后补一次 play
       var v = lptv.video;
       if (v && v.paused) { lptv._autoplayPending = true; tryPlay(); }
+      // 早交接进入播放态时可能还没出帧: 用轻量加载提示盖住, 避免裸黑屏被当成卡死。
+      if (!(v && v.readyState >= 2 && v.videoWidth > 0)) showStreamLoading(lptv.currentPid);
+      else hideStreamLoading();
     }, 220);
+  }
+
+  /* 早交接后的轻量"正在加载画面"提示。只在播放态显示, 不做全屏动画/毛玻璃,
+     主线程再忙也只更新一条文本; 帧一到立即收起。超时仍无帧则挂测试卡提示换台,
+     避免用户盯着黑屏无限等。 */
+  var _streamLoadT = null, _streamLoadPid = "";
+  function showStreamLoading(pid) {
+    var box = document.getElementById("lptv-stream-loading");
+    if (!box) return;
+    _streamLoadPid = String(pid || "");
+    var txt = document.getElementById("lptv-stream-loading-txt");
+    if (txt) txt.textContent = "正在加载 " + chNameOf(pid) + " …";
+    box.classList.add("on");
+    clearInterval(_streamLoadT);
+    var t0 = Date.now();
+    _streamLoadT = setInterval(function () {
+      var v = lptv.video;
+      var frames = !!(v && v.readyState >= 2 && v.videoWidth > 0);
+      if (uiState !== "playing" || String(lptv.currentPid) !== _streamLoadPid) {
+        hideStreamLoading(); return;
+      }
+      if (frames) { hideStreamLoading(); return; }
+      if (v && v.paused && v.readyState >= 2) { lptv._autoplayPending = true; tryPlay(); }
+      if (Date.now() - t0 >= SW_SOFT_MAX_MS) {
+        hideStreamLoading();
+        setChannelDown("unavailable", "信号加载中，请稍候…");
+      }
+    }, 500);
+  }
+  function hideStreamLoading() {
+    if (_streamLoadT) { clearInterval(_streamLoadT); _streamLoadT = null; }
+    _streamLoadPid = "";
+    var box = document.getElementById("lptv-stream-loading");
+    if (box) box.classList.remove("on");
   }
 
   /* 设计稿切换台加载 (状态6) */
@@ -3438,6 +3497,10 @@
       '<div id="lptv-testcard" class="lv-testcard">' +
         '<img id="lptv-testcard-img" alt="PM5544">' +
         '<div class="lv-testcard-msg" id="lptv-testcard-msg"></div></div>' +
+      // 早交接后的轻量加载提示: 只一条胶囊, 不做全屏动画/毛玻璃 (软合成下也便宜)。
+      '<div id="lptv-stream-loading" class="lv-stream-loading">' +
+        '<span class="lv-stream-spin"></span>' +
+        '<span id="lptv-stream-loading-txt">正在加载画面…</span></div>' +
       '<div class="lv-play-mask-top"></div><div class="lv-play-mask-bottom"></div>' +
       // 播放界面不再显示右上角 hover 时间胶囊（只保留顶部渐变遮罩与控制栏）
       '<div class="lv-vol-hint" id="lv-vol-hint"><span class="lv-vol-ico" id="lv-vol-ico"></span>' +
@@ -5381,11 +5444,20 @@
   // 启动: inject.js 由 preload 在 document-start 提前注入。不能只等 DOMContentLoaded
   // ——央视频 <head> 的阻塞脚本会把 dom-ready 拖到 20~30s。这里 <html> 一出现就建
   // UI(首页频道来自本地 channels.json, 不依赖官方页资源), 启动不再被 CDN 拖住。
+  // 用 setTimeout 轮询而不是 rAF: AppImage/桌面窗口在 ready-to-show 前是隐藏的,
+  // 隐藏窗口的 rAF 会被节流甚至完全不触发 → boot 永不执行, 表现"卡在 LPTV正在路上"。
+  // 定时器在 disable-background-timer-throttling 下仍会跑; 3s 后无论如何都尝试 boot
+  // (bootImpl 内所有 DOM 访问都有空值守卫)。
   (function startBoot() {
-    try {
-      if (document.documentElement) { setTimeout(boot, 0); return; }
-    } catch (e) {}
-    try { requestAnimationFrame(startBoot); } catch (e) { setTimeout(startBoot, 30); }
+    var tries = 0;
+    function tick() {
+      tries++;
+      var hasHtml = false;
+      try { hasHtml = !!document.documentElement; } catch (e) {}
+      if (hasHtml || tries > 100) { setTimeout(boot, 0); return; }
+      setTimeout(tick, 30);
+    }
+    tick();
   })();
 
   /* 运行时切换客户端模式：主进程检测到智慧屏/CDE 模式变化时调用，避免整页
