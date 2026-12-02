@@ -25,7 +25,11 @@ run_node() {
 run_browser() {
   local name="$1" file="$2" size="$3" budget="$4"
   local out p trace
+  # 测试页的频道首页会触发 EPG 请求(capi.yangshipin.cn)。无头 Chrome 的
+  # --virtual-time-budget 遇到未完成网络请求会暂停虚拟时间, 页面断言早已通过却
+  # 迟迟不退出(实测 120s 超时)。把 EPG 域名指到本机, 让请求立即失败, 测试不受网络影响。
   out="$(timeout 120s "$CHROME" --headless=new --disable-gpu --no-sandbox \
+    --host-resolver-rules="MAP capi.yangshipin.cn 127.0.0.1" \
     --window-size="$size" --virtual-time-budget="$budget" \
     --dump-dom "file://$ROOT/web/test/$file" 2>/dev/null)"
   rc=$?
@@ -63,7 +67,9 @@ run_browser "当前频道下架/地址变更测试卡" channel-health.html 1280,
 
 say ""
 say "== 性能/稳定性 =="
-run_browser "智慧屏 20 次换台压力" smart-stress.html 1280,720 50000
+# 20 轮压测约 30s 虚拟时间完成; 预算超过 ~45s 时无头 Chrome 会因页面上仍有
+# 常驻定时器而卡住不退出(实测 50000/60000 均 120s 超时, 30000~45000 正常)。
+run_browser "智慧屏 20 次换台压力" smart-stress.html 1280,720 45000
 run_browser "卡死/无画面恢复" stalled-test.html 1280,720 50000
 
 say ""

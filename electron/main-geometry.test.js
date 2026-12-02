@@ -1,9 +1,8 @@
 'use strict';
 
-// Electron 主进程窗口几何回归：CDE 桌面客户端必须按 75% 屏 16:9 窗口几何
-// （这是 F11 退出全屏后的恢复窗口；默认启动窗口铺满客户端画布，由启动分支
-// setPos(full) 处理）。智慧屏/移动端仍按整屏。用 vm 抽取几何函数，避免启动
-// Electron 进程。
+// Electron 主进程窗口几何回归：CDE 桌面窗口模式必须是固定 1280×720、16:9、
+// 居中并钳在屏内（用户已拍板：固定尺寸、不可缩放、可拖动；全屏由 F11 切）。
+// 智慧屏/移动端仍按整屏。用 vm 抽取几何函数，避免启动 Electron 进程。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,19 +32,19 @@ function loadGeometry(opts) {
 const full = { x: 0, y: 0, w: 1920, h: 1200 };
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
-test('CDE 桌面：75% 高度、16:9、居中，且宽度不超过 75% 屏宽', () => {
+test('CDE 桌面：固定 1280×720、16:9、居中（固定尺寸但可拖动）', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
   const r = g.containerWinRect(full);
-  assert.equal(r.h, 810);          // 1200*0.75=900 → 16:9 宽 1600 > 1440 → 高度回算 810
-  assert.equal(r.w, 1440);
-  assert.equal(r.x, 240);
-  assert.equal(r.y, 195);
+  assert.equal(r.h, 720);
+  assert.equal(r.w, 1280);
+  assert.equal(r.x, 320);
+  assert.equal(r.y, 240);
 });
 
-test('CDE 桌面：小画布（1280x720）仍是窗口几何，不被误判成全屏', () => {
+test('CDE 桌面：小画布（1280x720）固定窗口=整屏，不被缩到 75%', () => {
   const g = loadGeometry({ bounds: { x: 0, y: 0, w: 1280, h: 720 }, client: {}, mode: 'desktop' });
   const r = g.containerWinRect({ x: 0, y: 0, w: 1280, h: 720 });
-  assert.deepEqual(plain(r), { x: 160, y: 90, w: 960, h: 540 });
+  assert.deepEqual(plain(r), { x: 0, y: 0, w: 1280, h: 720 });
 });
 
 test('智慧屏：无论画布多大都整屏', () => {
@@ -63,21 +62,21 @@ test('客户端未连接 + 小画布：按整屏兜底（智慧屏首开行为�
   assert.deepEqual(plain(g.containerWinRect({ x: 0, y: 0, w: 1280, h: 720 })), { x: 0, y: 0, w: 1280, h: 720 });
 });
 
-test('客户端未连接 + 大画布：按桌面窗口几何兜底', () => {
+test('客户端未连接 + 大画布：按固定 1280×720 窗口几何兜底', () => {
   const g = loadGeometry({ bounds: full, client: null, mode: '' });
   const r = g.containerWinRect(full);
-  assert.equal(r.w, 1440);
-  assert.equal(r.h, 810);
+  assert.equal(r.w, 1280);
+  assert.equal(r.h, 720);
 });
 
-test('超宽屏：按 75% 高度定高、16:9 算宽，不超出 75% 屏宽', () => {
+test('超宽屏：固定 1280×720 居中（不再按 75% 放大编码区域）', () => {
   const b = { x: 0, y: 0, w: 3372, h: 1308 };
   const g = loadGeometry({ bounds: b, client: {}, mode: 'desktop' });
   const r = g.containerWinRect(b);
-  assert.equal(r.h, 981);
-  assert.equal(r.w, 1744);
-  assert.equal(r.x, 814);
-  assert.equal(r.y, 164);
+  assert.equal(r.h, 720);
+  assert.equal(r.w, 1280);
+  assert.equal(r.x, 1046);
+  assert.equal(r.y, 294);
 });
 
 test('窗口位置钳制：越界左上回到屏内', () => {
@@ -92,8 +91,8 @@ test('窗口位置钳制：越界右下回到屏内', () => {
   assert.deepEqual(plain(r), { x: 920, y: 600, w: 1000, h: 600 });
 });
 
-test('desktopWindowRect 返回钳制后的 75% 窗口', () => {
+test('desktopWindowRect 返回钳制后的固定 1280×720 窗口', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
   const r = g.desktopWindowRect(full);
-  assert.deepEqual(plain(r), { x: 240, y: 195, w: 1440, h: 810 });
+  assert.deepEqual(plain(r), { x: 320, y: 240, w: 1280, h: 720 });
 });
