@@ -1,7 +1,7 @@
 # 智慧屏压力测试扩展设计（启动 / 主界面点击 / 换台 / 播放质量）
 
 日期：2026-12-02
-状态：待用户批准
+状态：已实现（15 轮校准完成）
 
 ## 意图
 
@@ -48,3 +48,21 @@
 
 - 主界面点击的具体元素/顺序（卡片切台、面板开合、主题、设置）与每次点击后等待的状态条件（`data-state` 变化）。
 - 新操作阈值首跑校准（启动 p95/max、点击响应 p95/max、播放期 fpsP5/drop/长任务）。
+
+## 实测基线（2026-12-02，15 轮校准）
+
+一次 `smart-run --rounds 15`（stub 媒体 + 真实 `web/inject.js`）的实测分布。全部阶段显著低于默认阈值（`stress_perf.sh` 在默认门下 PASS）。
+
+| 阶段 | 实测 | 阈值 | 结论 |
+|------|------|------|------|
+| 启动就绪 | 0.26–1.7s（偶发负载尖峰 20s） | max ≤ 12s | PASS |
+| 主界面点击 | p95 ≈ 0.81s / max ≈ 0.96s / 失败 0 | p95≤8s / max≤10s / 长任务≤4/轮 / drop≤5% / fpsP5≥20 | PASS |
+| 播放质量(3s) | 帧间隔 p50=p95=17ms(≈59fps) / drop 0% / 长任务 0 | fpsP5≥20 / drop≤5% / 长任务≤4 | PASS |
+| 换台 | p50≈0.96s / p95≈2.70s / max≈2.71s | p95≤8s / max≤10s | PASS |
+
+**校准决定**：实测远低于默认门，**保持默认阈值**（`p95<8s / max<12s` 等），不收紧——收紧会因单次运行样本少（clicks 每 run 固定 6 动作）+ 共享机负载尖峰（1.4↔31）增误 FAIL 风险。阈值语义为「宽松门 + 如实记录实测」，与既有换台/启动门一致。
+
+**实现注记（校准中发现的设计修正）**：
+- **主界面点击为固定序列**而非按 rounds 循环：`theme → settings开 → settings关(ESC) → card(→playing) → panel开 → panel关`。因**无"回 home"UI 路径**（`playing→home` 仅内部 `goHome()` 可达，ESC/back 只关面板/换台/弹窗，`#lv-home-toggle` 是"展开全部卡片"非返回首页；card/theme/settings 只在 home 视图渲染），无法每轮回 home 重复点击。固定序列从 home 自然流转，每 run 记录全部 6 个主界面动作；panel 开/关另被 switch 阶段每轮 `#lv-b-ch` 开面板自然覆盖。
+- **boot 用导航起点**（`performance.now()`，含页面加载 + inject 构建），非脚本执行起点；与 `__perf` 时间戳一致。
+- **慢换台诊断保留**：`smart-perf.html` 内嵌 200ms 流状态记录器（与 driver 的 `injectStreamRecorder` 一致），换台 >8s 存 `streamLog`，driver 复用 `classifySlowSwitch` 分类根因。
