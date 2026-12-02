@@ -66,3 +66,6 @@
 - **主界面点击为固定序列**而非按 rounds 循环：`theme → settings开 → settings关(ESC) → card(→playing) → panel开 → panel关`。因**无"回 home"UI 路径**（`playing→home` 仅内部 `goHome()` 可达，ESC/back 只关面板/换台/弹窗，`#lv-home-toggle` 是"展开全部卡片"非返回首页；card/theme/settings 只在 home 视图渲染），无法每轮回 home 重复点击。固定序列从 home 自然流转，每 run 记录全部 6 个主界面动作；panel 开/关另被 switch 阶段每轮 `#lv-b-ch` 开面板自然覆盖。
 - **boot 用导航起点**（`performance.now()`，含页面加载 + inject 构建），非脚本执行起点；与 `__perf` 时间戳一致。
 - **慢换台诊断保留**：`smart-perf.html` 内嵌 200ms 流状态记录器（与 driver 的 `injectStreamRecorder` 一致），换台 >8s 存 `streamLog`，driver 复用 `classifySlowSwitch` 分类根因。
+- **每阶段独立量化**（审查修正）：clicks 与 switch 段用**各自窗口帧/长任务**（每动作/每轮记录 `winFrames/winLong` 窗口数组，driver 合并算 fpsP5/drop），不跨阶段耦合到整轮帧（否则 switch 掉帧被 clicks/playback 干净帧稀释、clicks fpsP5 被 switch 抖动拖累）。playback 段本就独立切片。
+- **长任务口径统一**（审查修正）：clicks/switch/playback 均数 **>200ms** 长任务（与 `long200PerMax` 阈值一致；clicks 不把 50-200ms 任务计入）。
+- **clicks fpsP5/drop 样本门槛**（审查修正）：clicks 窗口帧 <40 时 fpsP5/drop 不参与判定（同步动作窗口近乎 0 帧，单帧即大占比且负载波动时帧数缩水），仅如实显示；clicks 核心门 = 响应时延 p95/max + 失败数 + 长任务均值。流畅性硬指标由 playback 段（59fps）量化。
