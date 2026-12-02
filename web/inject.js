@@ -458,6 +458,13 @@
         if (_sw) _sw.forceReady = true;
         finishSwitching();
       }
+      // 软解环境延迟锁最高画质: 首帧已起播, 稍后切到最高档(不影响换台首帧速度)
+      if (cfg.maxQuality && lptv._maxQInst) {
+        var mq = lptv._maxQInst;
+        lptv._maxQInst = null;
+        clearTimeout(lptv._maxQT);
+        lptv._maxQT = setTimeout(function () { applyMaxQuality(mq); }, 800);
+      }
     });
     v.addEventListener("pause", function () { dbg("vpause t=" + Math.floor(v.currentTime)); handleExternalPause(); });
     v.addEventListener("error", function () {
@@ -548,7 +555,16 @@
           c.liveMaxLatencyDurationCount = 30;
         }
       } catch (e) {}
-      if (cfg.maxQuality) applyMaxQuality(this);
+      // 软件解码/软合成环境: 不在 loadSource 立刻锁最高码率档, 让 ABR 先用较低
+      // 码率把首帧/首段解出来(换台更快); 画面真正起播后再锁最高档。硬件解码环境
+      // (Windows 客户端等)保持原来的立即锁最高档。
+      if (cfg.maxQuality) {
+        var softQ = (window.__LPTV_SOFTWARE_GPU === true) ||
+          (window.__LPTV_ENV && window.__LPTV_ENV.softwareGpu === true) ||
+          IS_CONTAINER_ENV === true || isTv();
+        if (softQ) lptv._maxQInst = this;
+        else applyMaxQuality(this);
+      }
       return origLoad.apply(this, arguments);
     };
   }
