@@ -165,22 +165,16 @@
         trace.maxWait = Math.max.apply(null, trace.switches.map(function (x) { return x.wait; }));
         return finish(false, 'switch ' + i + ' mode=' + mode);
       }
-      // 早交接回归: 官方已受理换台但一直不出帧时, 必须在很短时间内离开切换页进播放态;
-      // 加载提示改为延迟显示(切台超过 3s 仍无帧才出现), 所以这里再等提示出现。
-      var loadBox = document.getElementById('lptv-stream-loading');
+      // 不再提前交接: 无帧时切换页保留到看门狗硬上限(约 30s)才收尾, 并挂测试卡
+      // 提示换台(不露裸黑屏)。断言: 收尾时间不超过 35s 且测试卡已显示。
       rec.handoverMs = wait;
-      var chipOk = false;
       if (mode === 'stalled') {
-        chipOk = !!(await waitFor(function () {
-          var b = document.getElementById('lptv-stream-loading');
-          return b && b.classList.contains('on');
-        }, 6000));
-        rec.chipAt = Date.now() - tClick;
-      }
-      rec.loadingChip = chipOk || !!(loadBox && loadBox.classList.contains('on'));
-      if (mode === 'stalled' && (wait > 6000 || !rec.loadingChip)) {
-        trace.maxWait = Math.max.apply(null, trace.switches.map(function (x) { return x.wait; }));
-        return finish(false, 'handover ' + i + ' wait=' + wait + ' chip=' + rec.loadingChip);
+        var card = document.getElementById('lptv-testcard');
+        rec.testcard = !!(card && card.classList.contains('on'));
+        if (wait > 35000 || !rec.testcard) {
+          trace.maxWait = Math.max.apply(null, trace.switches.map(function (x) { return x.wait; }));
+          return finish(false, 'stalled wait=' + wait + ' testcard=' + rec.testcard);
+        }
       }
       // 恢复被移除的官方项，供后续轮次使用
       if (mode === 'missing' && off && !off.parentNode) {

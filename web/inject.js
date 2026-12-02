@@ -1151,21 +1151,24 @@
   html, body{overflow:hidden!important}
   #lptv-root ::-webkit-scrollbar{width:0;height:0;display:none}
   #lptv-root{--glass:rgba(18,20,28,.80);--glass-2:rgba(24,27,38,.96);
-    /* 液态玻璃材质令牌: 1 结构层(频道/节目单/设置) / 2 交互层(卡片/标签/行/按钮) / 3 胶囊层 */
-    --glass-1-fill:linear-gradient(160deg,rgba(30,34,46,.72),rgba(12,15,24,.86));
-    --glass-1-stroke:rgba(255,255,255,.14);
-    --glass-1-hi:rgba(255,255,255,.22);
-    --glass-1-hi-soft:rgba(255,255,255,.08);
-    --glass-1-shadow:0 18px 48px rgba(0,0,0,.45);
-    --glass-2-fill:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.07));
-    --glass-2-fill-weak:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.04));
-    --glass-2-hover-fill:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.12));
-    --glass-2-active-fill:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.16));
-    --glass-2-stroke:rgba(255,255,255,.18);
+    /* 液态玻璃材质令牌: 1 结构层(频道/节目单/设置) / 2 交互层(卡片/标签/行/按钮) / 3 胶囊层
+       数值直接取自 Calicat 设计稿 2080555577832132608：半透明实色 + 发丝描边 + 投影，
+       不使用 backdrop-filter 磨砂（设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"）。 */
+    --glass-1-fill:rgba(10,15,28,.85);
+    --glass-1-stroke:rgba(255,255,255,.20);
+    --glass-1-hi:rgba(255,255,255,.20);
+    --glass-1-hi-soft:rgba(255,255,255,.10);
+    --glass-1-shadow:0 24px 60px rgba(0,0,0,.50);
+    --glass-2-fill:rgba(255,255,255,.10);
+    --glass-2-fill-weak:rgba(255,255,255,.05);
+    --glass-2-hover-fill:rgba(255,255,255,.15);
+    --glass-2-active-fill:rgba(255,255,255,.20);
+    --glass-2-stroke:rgba(255,255,255,.20);
     --glass-2-stroke-weak:rgba(255,255,255,.10);
-    --glass-2-hi:rgba(255,255,255,.26);
+    --glass-2-hi:rgba(255,255,255,.25);
     --glass-3-fill:rgba(0,0,0,.35);
     --glass-3-stroke:rgba(255,255,255,.20);
+    --glass-sel-stroke:rgba(255,255,255,.40);
     --tab-ind-fill:#fff;
     --grain:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5Nic+PGZpbHRlciBpZD0nbic+PGZlVHVyYnVsZW5jZSB0eXBlPSdmcmFjdGFsTm9pc2UnIGJhc2VGcmVxdWVuY3k9Jy44NScgbnVtT2N0YXZlcz0nMicgc3RpdGNoVGlsZXM9J3N0aXRjaCcvPjxmZUNvbG9yTWF0cml4IHZhbHVlcz0nMCAwIDAgMCAxICAwIDAgMCAwIDEgIDAgMCAwIDAgMSAgMCAwIDAgLjMwIDAnLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWx0ZXI9J3VybCgjbiknLz48L3N2Zz4=");
     --sheen:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.10) 45%,transparent 60%);
@@ -1182,6 +1185,11 @@
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
     color:var(--tx);font-size:calc(13.0px * var(--fs-scale));line-height:1.6;
     overflow:hidden;user-select:none}
+  /* 深色主题严格按 Calicat 设计稿：液态玻璃 = 半透明实色 + 发丝描边 + 投影，
+     不做 backdrop-filter 磨砂。磨砂在软合成(xpra)下还会逐帧重采样、拖慢换台；
+     关掉后视觉与设计一致且更流畅。浅色主题(data-theme=light)保留自己的模糊。 */
+  #lptv-root:not([data-theme=light]) *{
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   #lptv-root.dev-hidden{display:none}
   /* 智慧屏光标统一为"浏览器默认光标" (远端兜底, 权威处理在 web/catlink-wrap.html 的
      installTvCursor —— xpra 客户端文档内 cursor:default 直接复用浏览器默认圆圈):
@@ -1544,7 +1552,7 @@
     border-radius:20px;background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);
     padding:0 14px;position:relative;cursor:pointer;transition:background .14s,border-color .14s}
   #lptv-view-left .lv-left-item:hover{background:var(--glass-2-fill)}
-  #lptv-view-left .lv-left-item.cur{background:var(--glass-2-active-fill);border-color:var(--tx3)}
+  #lptv-view-left .lv-left-item.cur{background:var(--glass-2-active-fill);border-color:var(--glass-sel-stroke)}
   #lptv-view-left .lv-left-num{width:26px;flex-shrink:0;font-family:Inter,sans-serif;font-size:15px;
     font-weight:600;color:var(--tx2);letter-spacing:.2px}
   #lptv-view-left .lv-left-logo{width:40px;height:40px;border-radius:12px;background:var(--logo);flex-shrink:0;
@@ -1592,7 +1600,7 @@
     padding:0 16px;cursor:pointer;transition:background .14s,border-color .14s}
   #lptv-view-right .lv-right-item:hover{background:var(--glass-2-fill)}
   #lptv-view-right .lv-right-item.now{height:80px;border-radius:22px;
-    background:var(--glass-2-active-fill);border-color:var(--tx3)}
+    background:var(--glass-2-active-fill);border-color:var(--glass-sel-stroke)}
   #lptv-view-right .lv-right-item.focus{border-color:var(--accent2);
     box-shadow:0 0 0 2px rgba(77,124,254,.55),0 12px 30px rgba(0,0,0,.4)}
   #lptv-view-right .lv-right-time{width:46px;flex-shrink:0;font-family:Inter,sans-serif;
@@ -1693,10 +1701,20 @@
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root.perf .lv-glass-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root.perf .lv-card::after,#lptv-root.perf .lv-left-item::after,#lptv-root.perf .lv-right-item::after,#lptv-root.perf .lv-set-row::after{transition:none}
-  /* 软件合成下切台信息卡关闭毛玻璃, 用深色实底保证叠在视频上仍清晰 */
+  /* 软件合成下切台信息卡也按设计稿用透色玻璃 (不再换成深色实底) */
   #lptv-root.perf .lv-sw-card{
     backdrop-filter:none;-webkit-backdrop-filter:none;
-    background:linear-gradient(180deg,rgba(22,26,38,.92),rgba(12,16,24,.86))}
+    background:var(--glass-2-fill)}
+
+  /* 数字键频道输入 OSD: 遥控/键盘按数字时, 右上角显示正在输入的数字,
+     输入完成(900ms/3 位)后自动隐藏并切台。 */
+  #lptv-digit-osd{position:absolute;top:48px;right:64px;z-index:2147483100;display:none;
+    align-items:center;justify-content:center;min-width:96px;height:72px;padding:0 20px;
+    border-radius:18px;background:rgba(8,12,20,.82);border:1px solid var(--glass-2-stroke);
+    color:var(--tx);font-family:Inter,sans-serif;font-size:38px;font-weight:800;
+    letter-spacing:.06em;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+  #lptv-digit-osd.on{display:flex}
+  #lptv-root.mobile #lptv-digit-osd{top:24px;right:24px;height:52px;font-size:26px}
 
   /* 切换台加载中 (状态6) — 全屏遮罩盖住上一频道 (不可见), 遮罩上显示
      中心光环/圆环/品牌图标 + 圆环下方信息卡。切台完成
@@ -1727,10 +1745,10 @@
   #lptv-view-switching .lv-sw-below{position:relative;left:auto;right:auto;top:auto;
     display:flex;justify-content:center;pointer-events:auto}
   #lptv-view-switching .lv-sw-card{width:460px;border-radius:28px;padding:20.67px 22.67px;
-    background:var(--glass-1-fill);
-    border:1px solid var(--glass-1-stroke);display:flex;flex-direction:column;
-    backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
-    box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 var(--glass-1-hi)}
+    /* 设计稿切换信息卡: 白色 0.1 透色玻璃 + 0.25 发丝边 + 50px/20px 投影 */
+    background:var(--glass-2-fill);
+    border:1px solid var(--glass-2-stroke);display:flex;flex-direction:column;
+    box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 var(--glass-2-hi)}
   /* 切台信息卡盖在不透明 .lv-sw-dim 之上: backdrop-filter 只采样到不透明深色 →
      视觉零贡献, 却是软件渲染(智慧屏 xpra)下每帧全区域重采样 → 转圈卡顿的元凶。
      直接关闭该卡毛玻璃 (视觉不变), 消除切台动画卡顿。用 !important 压过浅色主题规则。 */
@@ -1913,6 +1931,7 @@
     --glass-2-hi:rgba(255,255,255,.92);
     --glass-3-fill:rgba(255,255,255,.70);
     --glass-3-stroke:rgba(255,255,255,.78);
+    --glass-sel-stroke:rgba(20,35,60,.18);
     --tab-ind-fill:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
     --sheen:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 45%,transparent 60%);
     --line:rgba(20,35,60,.08);
@@ -2999,14 +3018,8 @@
   // (无缝切换下画面本就是新台, 无黑屏风险)。非无缝路径由 loadedNew 提前完成, 不受影响。
   var SW_SEAMLESS_GRACE_MS = 1200;
 
-  // 早交接(恢复最早实现的切换原理): 官方已受理换台(playurl 已指向目标台, 或目标台
-  // 本来就是官方选中项)后, 最多再等这么久就淡出切换页进入播放态, 由播放态的轻量
-  // "正在加载画面"提示继续等帧。软解/慢网下换流后 readyState 可能停在 0/1 长达
-  // 10s+, 死等出帧会把用户锁在切换动画里(进度/转圈一起停住)= 用户反馈的"卡死"。
-  var SW_HANDOVER_MS = 1200;
-  // 早交接后"正在加载 <频道>"提示的延迟: 只有切台超过这么久还没出帧才显示,
-  // 正常换台 1-2s 出帧时完全不出现, 减少日常换台的打扰。
-  var SW_LOAD_HINT_MS = 3000;
+  // 切换页保留到目标频道画面真正出帧才淡出(用户要求: 不要提前交接露黑屏/加载胶囊)。
+  // 慢流由看门狗在 18s 提示"信号加载中", 30s 仍无帧则挂测试卡提示换台。
 
   function openSwitching(pid) {
     if (_sw && _sw.timer) clearInterval(_sw.timer);
@@ -3142,18 +3155,10 @@
       (Date.now() - _sw.urlOkAt >= SW_SEAMLESS_GRACE_MS) &&
       rs >= 2 && v.videoWidth > 0 && !v.paused;
     // 就绪必须等新流真的出帧 (rs>=2 且有内在分辨率) 才收切换页, 卡片一直保留到
-    // 下一频道画面出来才消失 (原设计意图)。此前 reliefReady 在 urlOk+loadedNew 且
-    // 过宽限即强行淡出、不要求有帧, 导致卡片消失后露出一段黑屏(用户反馈)。去掉该
-    // 提前淡出, 黑屏消失; "永远不出帧"的极端情况由看门狗 forceReady 兜底
-    // (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS)。
-    // 早交接: 官方已受理换台(playurl/选中项已是目标台)且过了最短展示时间, 不再死等
-    // 出帧。此时进入播放态, 画面若还没出帧由播放态的 #lptv-stream-loading 轻量提示
-    // 盖住(不是裸黑屏), 帧一到自动收起。只有"官方还没受理"时才继续留在切换页等
-    // 看门狗重试 —— 避免把没换成功的台提前收尾。
-    var accepted = urlOk || sameStream;
-    var fastHand = !!(_sw && accepted && !_sw.forceReady) &&
-      (Date.now() - (_sw.t0 || 0) >= SW_HANDOVER_MS);
-    var ready = !!(_sw && _sw.forceReady) || fastHand ||
+    // 下一频道画面出来才消失 (用户明确要求: 等切换页消失时直接看到下个频道画面,
+    // 不要提前淡出露黑屏/加载胶囊)。"永远不出帧"的极端情况由看门狗 forceReady
+    // 兜底 (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS), 那时挂测试卡而不是黑屏。
+    var ready = !!(_sw && _sw.forceReady) ||
       ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless || sameStream));
     if (ready) score = 100;
     return { score: score, ready: ready };
@@ -3190,24 +3195,9 @@
       // 官方播放器有时停在 paused (等用户手势): 画面就绪后补一次 play
       var v = lptv.video;
       if (v && v.paused) { lptv._autoplayPending = true; tryPlay(); }
-      // 早交接进入播放态时可能还没出帧: 不立即显示提示, 等切台超过
-      // SW_LOAD_HINT_MS 仍无帧才显示(正常 1-2s 出帧的换台不会看到这条提示)。
-      clearStreamLoadDelay();
-      var v = lptv.video;
-      if (v && v.readyState >= 2 && v.videoWidth > 0) {
-        hideStreamLoading();
-      } else {
-        var hintPid = swRef.pid;
-        var hintStart = swRef.startedAt || swRef.t0 || Date.now();
-        var waitMs = Math.max(0, SW_LOAD_HINT_MS - (Date.now() - hintStart));
-        _streamLoadDelayT = setTimeout(function () {
-          _streamLoadDelayT = null;
-          var vv = lptv.video;
-          if (uiState !== "playing" || String(lptv.currentPid) !== String(hintPid)) return;
-          if (vv && vv.readyState >= 2 && vv.videoWidth > 0) return;
-          showStreamLoading(hintPid);
-        }, waitMs);
-      }
+      // 切换页只在画面真正出帧后才淡出, 所以这里不再需要"加载胶囊"; 仅看门狗
+      // forceReady(无帧)时收起残留提示, 由测试卡提示换台。
+      hideStreamLoading();
     }, 220);
   }
 
@@ -3585,6 +3575,8 @@
           '<div class="lv-sw-track"><div class="lv-sw-fill" id="lv-sw-fill" style="transform:scaleX(.08)"></div></div>' +
           '</div></div></div>' });
     root.appendChild(switchView);
+    // 数字键输入 OSD (右上角)
+    root.appendChild(el("div", { id: "lptv-digit-osd", html: '<span id="lptv-digit-val"></span>' }));
     // 设置弹窗 (首页右上角齿轮): 右侧栏直接纵向排列 3 个 section (播放设置/快捷键/关于),
     // 无标签切换; 每节标题居中, 下方内容居中, 三节同时可见。
     var settingsView = el("div", { id: "lptv-settings", html:
@@ -4206,8 +4198,18 @@
     }
   }
 
+  function showDigitOsd(v) {
+    var b = document.getElementById("lptv-digit-osd");
+    var t = document.getElementById("lptv-digit-val");
+    if (b) { if (t) t.textContent = v; b.classList.add("on"); }
+  }
+  function hideDigitOsd() {
+    var b = document.getElementById("lptv-digit-osd");
+    if (b) b.classList.remove("on");
+  }
   function handleDigit(d) {
     lptv.digits += d;
+    showDigitOsd(lptv.digits);
     clearTimeout(lptv._digitT);
     if (lptv.digits.length >= 3) commitDigits();
     else lptv._digitT = setTimeout(commitDigits, 900);
@@ -4215,6 +4217,7 @@
   function commitDigits() {
     var n = parseInt(lptv.digits, 10);
     lptv.digits = "";
+    hideDigitOsd();
     if (n >= 1 && n <= lptv.channels.length) switchChannel(lptv.channels[n - 1].pid);
   }
 

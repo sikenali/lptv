@@ -217,12 +217,17 @@
     trace.dblClickCalls = window.__stubCalls.fullscreen > fs1;
     if (!trace.f11Calls || !trace.dblClickCalls) return finish(false, 'fullscreen');
 
-    // 8) 数字键换台（1 → CCTV-1）
+    // 8) 数字键换台（1 → CCTV-1），并检查右上角数字 OSD 输入/隐藏
     key('1');
+    var osdEl = document.getElementById('lptv-digit-osd');
+    var osdVal = document.getElementById('lptv-digit-val');
+    trace.digitOsd = !!(osdEl && osdEl.classList.contains('on') && osdVal && osdVal.textContent === '1');
     await waitFor(function () { return window.__lptv.currentPid === '600001859' && state() === 'playing'; }, 5000);
     trace.digitPid = window.__lptv.currentPid;
     trace.digitState = state();
+    trace.digitOsdHidden = !(osdEl && osdEl.classList.contains('on'));
     if (trace.digitPid !== '600001859') return finish(false, 'digit');
+    if (!trace.digitOsd || !trace.digitOsdHidden) return finish(false, 'digit-osd');
 
     // 9) 版权受限提示：官方页出现提示语后，播放态应显示说明卡片
     q('#official-copyright').style.display = '';
