@@ -1183,7 +1183,7 @@
     /* 液态玻璃材质令牌: 1 结构层(频道/节目单/设置) / 2 交互层(卡片/标签/行/按钮) / 3 胶囊层
        数值直接取自 Calicat 设计稿 2080555577832132608：半透明实色 + 发丝描边 + 投影，
        不使用 backdrop-filter 磨砂（设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"）。 */
-    --glass-1-fill:rgba(10,15,28,.85);
+    --glass-1-fill:rgba(10,15,28,.62);
     --glass-1-stroke:rgba(255,255,255,.20);
     --glass-1-hi:rgba(255,255,255,.20);
     --glass-1-hi-soft:rgba(255,255,255,.10);
@@ -1195,7 +1195,7 @@
     --glass-2-stroke:rgba(255,255,255,.20);
     --glass-2-stroke-weak:rgba(255,255,255,.10);
     --glass-2-hi:rgba(255,255,255,.25);
-    --glass-3-fill:rgba(0,0,0,.35);
+    --glass-3-fill:rgba(0,0,0,.26);
     --glass-3-stroke:rgba(255,255,255,.20);
     --glass-sel-stroke:rgba(255,255,255,.40);
     --tab-ind-fill:#fff;
@@ -1299,7 +1299,7 @@
        液态玻璃必须有可透色的底色, 纯黑底会让白色半透明卡片看起来像磨砂灰块。
        --home-bg 由 loadHomeBg() 注入本地资源 data URI (远程页里相对路径会 404)。 */
     background-image:
-      linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%),
+      linear-gradient(180deg,rgba(5,7,14,.55) 0%,rgba(5,7,14,.88) 100%),
       var(--home-bg,none);
     background-size:cover,cover;
     background-position:center,center;
