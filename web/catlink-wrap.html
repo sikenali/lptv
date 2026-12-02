@@ -164,6 +164,58 @@
       d.__lptvTvCursor=true;
     }catch(e){}
   }
+  function installWrapRing(){
+    try{
+      if(!/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) return;
+      if(document.getElementById('lptv-wrap-ring-style')) return;
+      var s=document.createElement('style');
+      s.id='lptv-wrap-ring-style';
+      // 外层启动页也用与远端一致的圆环指针: 之前外层走浏览器默认白圈(热点在顶部、
+      // 颜色/大小与远端自绘圆环不同), 露出后远端换成蓝环 → 用户看到两套光标。
+      s.textContent='html,html *{cursor:none!important}'+
+        '#lptv-wrap-ring{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;'+
+        'pointer-events:none;z-index:2147483647;box-sizing:border-box;'+
+        'border:2.5px solid rgba(170,215,255,.95);'+
+        'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),inset 0 0 10px rgba(79,168,255,.55);'+
+        'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);'+
+        'transform:translate3d(-100px,-100px,0);opacity:0;transition:opacity .18s ease;will-change:transform}';
+      (document.head||document.documentElement).appendChild(s);
+      var ring=document.createElement('div');
+      ring.id='lptv-wrap-ring';
+      (document.body||document.documentElement).appendChild(ring);
+      var t=null;
+      function place(x,y){
+        try{
+          ring.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
+          ring.style.opacity='1';
+        }catch(e){}
+        clearTimeout(t);
+        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
+      }
+      function wake(){
+        try{ ring.style.opacity='1'; }catch(e){}
+        clearTimeout(t);
+        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
+      }
+      function onMove(e){
+        var x,y;
+        if(e.touches&&e.touches.length){ x=e.touches[0].clientX; y=e.touches[0].clientY; }
+        else { x=e.clientX; y=e.clientY; }
+        if(typeof x==='number'&&typeof y==='number') place(x,y);
+      }
+      document.addEventListener('pointermove',onMove,true);
+      document.addEventListener('mousemove',onMove,true);
+      document.addEventListener('touchmove',onMove,true);
+      document.addEventListener('pointerdown',onMove,true);
+      document.addEventListener('mousedown',onMove,true);
+      document.addEventListener('keydown',wake,true);
+    }catch(e){}
+  }
+  function hideWrapRing(){
+    try{ var r=document.getElementById('lptv-wrap-ring'); if(r) r.style.opacity='0'; }catch(e){}
+  }
+  installWrapRing();
+
   function patchCursor(){
     try{
       var cw=f.contentWindow;
@@ -414,6 +466,7 @@
     if(t){clearInterval(t);t=null;}
     try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms splash='+splashSeen); }catch(e){}
     try{ hideXpraUI(); }catch(e){}   // 露出前再压一次 xpra 自带 UI, 防连接/进度界面闪出
+    hideWrapRing();   // 露出后由远端圆环接管, 避免外层旧圆环残留
     noWindowSince=0;
     hideWait();
     hideReconnect();

@@ -3203,8 +3203,16 @@
     // 下一频道画面出来才消失 (用户明确要求: 等切换页消失时直接看到下个频道画面,
     // 不要提前淡出露黑屏/加载胶囊)。"永远不出帧"的极端情况由看门狗 forceReady
     // 兜底 (见 renderSwitching 的 SW_MAX_MS/SW_HARD_MAX_MS), 那时挂测试卡而不是黑屏。
+    // 出帧兜底(智慧屏/CDE 差异): 智慧屏下官方可能复用同一 <video>/同一 src 换流,
+    // playurl 钩子也可能没命中 → loadedNew/urlOk 证据缺失, 但画面其实已经是新台。
+    // 只要视频真的有帧且在播, 过了无缝宽限也认定就绪 —— 否则切换页会一直挂到
+    // 看门狗(用户看到"后面已经有画面了但仍卡在切换页")。
+    var framesPlaying = rs >= 2 && v.videoWidth > 0 && !v.paused && v.currentTime > 0;
+    var framesGrace = !!(_sw) &&
+      (Date.now() - (_sw.urlOkAt || _sw.t0 || 0) >= SW_SEAMLESS_GRACE_MS);
     var ready = !!(_sw && _sw.forceReady) ||
-      ((rs >= 2 && v.videoWidth > 0) && (loadedNew || seamless || sameStream));
+      ((rs >= 2 && v.videoWidth > 0) &&
+        (loadedNew || seamless || sameStream || (framesPlaying && framesGrace)));
     if (ready) score = 100;
     return { score: score, ready: ready };
   }
