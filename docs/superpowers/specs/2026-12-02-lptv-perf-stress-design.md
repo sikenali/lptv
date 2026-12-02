@@ -61,7 +61,7 @@
 - 长任务：换台窗口内 >200ms 长任务 **均值 ≤ 4/轮**（实测基线 ≈2.3/轮；绝对计数随轮数增长，用均值门控。这些长任务源自 YSP 视频解码——智慧屏模拟页 `long>200ms=0` 证明 LPTV 自身 UI 管线干净）。
 - 掉帧：掉帧占比 < 5%；帧率用 **fpsP5**（1000 / p95(帧间隔)）≥ 20（绝对 minFps 被单个卡顿帧主导，实测可低至 1-2，不适合作硬门；fpsP5 实测基线 24-30）。
 
-阈值全部可配置（环境变量 `LPTV_STARTUPP95`/`LPTV_SWITCHP95`/`LPTV_LONG200PERMAX`/`LPTV_DROPRATIOMAX`/`LPTV_MINFPSMIN` 等 / 参数），首跑输出实测分布供调阈值。
+阈值全部可配置（环境变量 `LPTV_STARTUPP95`/`LPTV_SWITCHP95`/`LPTV_LONG200PERMAX`/`LPTV_DROPRATIOMAX`/`LPTV_FPSP5MIN` 等 / 参数），首跑输出实测分布供调阈值。
 
 ## 结构
 
