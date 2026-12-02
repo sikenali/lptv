@@ -122,6 +122,16 @@ function frontendDir() {
   return path.join(__dirname, '..', 'web');
 }
 
+/* 频道表同步预载：inject.js 在 document-start 建首页时直接取这份数据，
+   不再等 IPC(get_channels) 排队 —— 央视频 <head> 的阻塞脚本会把渲染主线程
+   占住数秒，等 IPC 回来再 renderHome 时首页已经慢了。文件很小，同步读安全。 */
+try {
+  const channels = JSON.parse(fs.readFileSync(path.join(frontendDir(), 'channels.json'), 'utf8'));
+  contextBridge.exposeInMainWorld('__LPTV_CHANNELS', channels);
+} catch (e) {
+  try { contextBridge.exposeInMainWorld('__LPTV_CHANNELS', []); } catch (_) {}
+}
+
 /* 品牌图标 data URI：主窗口加载的是远程央视频页，inject.js 注入该页后
    <img src="icon.png"> 会相对远程站点解析 → 404（首页 logo 空白）。
    故 preload 读本地 icon.png 转 data URI，暴露给 inject.js 使用。 */
@@ -229,7 +239,7 @@ function earlyCover() {
 }
 earlyCover();
 showSplash();
-// 提前注入暂不启用: document-start 时 <body> 还没解析出来, boot 在 body=false 下建 UI,
-// 在部分 AppImage/桌面环境(窗口 ready-to-show 前隐藏)会卡住启动。回到主进程 dom-ready
-// 注入(下方兜底), 启动稍慢但稳定; 启动遮罩有独立超时/主进程看门狗兜底。
-// showUiEarly();
+// 提前注入(document-start)让首页不再等官方页 dom-ready(实测可省 5-7s)。
+// inject.js 自身在 documentElement 一出现时建 UI, 且所有 body 访问都有空值守卫;
+// 主进程 dom-ready 注入仍保留作兜底(__lptv 守卫防重复)。
+showUiEarly();

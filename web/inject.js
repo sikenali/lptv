@@ -1049,11 +1049,24 @@
     var wasSelected = false;
     try { wasSelected = !!(pick && pick.classList && pick.classList.contains("tvSelect")); } catch (e) {}
     if (pick) {
-      // 立即点官方换台, 不再 rAF/300ms 延迟。官方 handler 会同步占满主线程 1-2s,
-      // 这段冻结无法避免; 关键是让它在切换一开始就发生(此时切换页刚出现/画面还是
-      // 上一台), 而不是动画已经转起来后再冻住。冻结结束后由下面的"早交接"立刻
-      // 进入播放态, 不再把用户锁在切换动画里等解码出帧。
-      try { pick.click(); } catch (e) {}
+      // 先让切换遮罩完成一帧绘制, 再点官方换台。官方 handler 会同步占满主线程
+      // 1-2s; 若紧接着点, 用户会先看到首页/上一台冻结一两秒, 然后才突然切到切换页
+      // (感知为"点了没反应/卡顿")。延后 1-2 帧让遮罩先出帧, 冻结期间用户至少看到
+      // 明确的切换反馈。隐藏窗口/后台 rAF 可能被节流, 用 120ms 定时器兜底。
+      var _officialClicked = false;
+      var doOfficialClick = function () {
+        if (_officialClicked) return;
+        _officialClicked = true;
+        if (uiState !== "switching" || !_sw || _sw.done ||
+            String(_sw.pid) !== String(pid)) return;   // 期间又切了别的台: 别点旧目标
+        try { pick.click(); } catch (e) {}
+      };
+      try {
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { setTimeout(doOfficialClick, 0); });
+        });
+      } catch (e) {}
+      setTimeout(doOfficialClick, 120);
     } else if (officialNameOf(pid) !== "") {
       // 官方侧栏可能尚未渲染 (冷启动/移动端立即切台): 先等侧栏出现再点, 而不是
       // 立刻 pushState 空路由 (官方 SPA 不响应 → 流不启动 → 8s 整页重载循环)。
@@ -1467,7 +1480,8 @@
      (上下拖动/点击调节)。替代原来的横向小胶囊。 */
   #lptv-view-playing .lv-vol-hint{position:absolute;top:50%;right:64px;z-index:3;
     transform:translateY(-50%);width:56px;padding:12px 0 14px;border-radius:28px;
-    background:rgba(0,0,0,.45);border:1px solid var(--glass-2-stroke);
+    /* 设计稿音量提示: 黑 0.25 透色玻璃 + 白色 0.2 发丝边 */
+    background:rgba(0,0,0,.25);border:1px solid var(--glass-2-stroke);
     display:none;flex-direction:column;align-items:center;gap:12px;
     font-size:12px;font-weight:600;color:var(--tx);
     backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}
@@ -1501,20 +1515,23 @@
     font-family:Inter,sans-serif;font-weight:500;color:var(--tx);flex:0 0 auto}
   #lptv-view-playing .lv-prog-time .sep{color:var(--tx3);font-weight:400}
   #lptv-view-playing .lv-prog-time #lv-prog-end{color:var(--tx3)}
-  /* 控制栏: 4 个胶囊按钮直接浮在画面/进度条下方 —— 去掉后面那条透明玻璃底
-     (背景/描边/模糊/投影全去), 只保留按钮本身。高度收成按钮高, 进度条因此下移
-     贴近按钮(间距 gap 由 .lv-play-controls 控制)。 */
+  /* 控制栏: 不要那条玻璃底 (用户要求删除), 4 个胶囊按钮直接浮在画面/进度条下方;
+     只保留按钮本身的玻璃材质。高度收成按钮高。 */
   #lptv-view-playing .lv-glass-bar{height:68px;padding:0;
     display:flex;align-items:center;justify-content:space-between}
   #lptv-view-playing .lv-bar-col{width:572.89px;display:flex;align-items:center}
   #lptv-view-playing .lv-bar-col.center{justify-content:center;flex-direction:column;gap:8px}
   #lptv-view-playing .lv-bar-col.right{justify-content:flex-end}
   #lptv-view-playing .lv-bar-btn{height:68px;padding:0 26.67px;border-radius:34px;
-    border:1px solid var(--glass-2-stroke);background:var(--glass-2-fill);color:#fff;
+    /* 设计稿频道/节目单按钮: 白 0.15 透色玻璃 + 白 0.25 发丝边 */
+    border:1px solid var(--glass-2-hi);background:var(--glass-2-hover-fill);color:#fff;
     cursor:pointer;font-size:19px;font-weight:600;line-height:1.26;
     display:flex;align-items:center;gap:12px;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.28);transition:background .16s}
   #lptv-view-playing .lv-bar-btn:hover{background:var(--glass-2-active-fill)}
+  /* 设计稿首页按钮: 白色实底 + 深色文字 */
+  #lptv-view-playing .lv-bar-home{background:#fff;border-color:transparent;color:#0b1020}
+  #lptv-view-playing .lv-bar-home:hover{background:#f2f5fb}
   #lptv-view-playing .lv-bar-btn .ico{display:flex;align-items:center}
   /* 图标/文字子元素显式手型: 个别环境 hover 命中子元素时 cursor 不继承到
      按钮(表现为只有按钮下半部分变小手), 显式声明保证整个胶囊区域都是手型。 */
@@ -1710,7 +1727,7 @@
      输入完成(900ms/3 位)后自动隐藏并切台。 */
   #lptv-digit-osd{position:absolute;top:48px;right:64px;z-index:2147483100;display:none;
     align-items:center;justify-content:center;min-width:96px;height:72px;padding:0 20px;
-    border-radius:18px;background:rgba(8,12,20,.82);border:1px solid var(--glass-2-stroke);
+    border-radius:18px;background:var(--glass-3-fill);border:1px solid var(--glass-3-stroke);
     color:var(--tx);font-family:Inter,sans-serif;font-size:38px;font-weight:800;
     letter-spacing:.06em;box-shadow:0 14px 40px rgba(0,0,0,.45)}
   #lptv-digit-osd.on{display:flex}
@@ -2679,6 +2696,9 @@
     switchChannel(cur.getAttribute("data-pid"));
   }
   function enterPlaying(pid) {
+    // 进入播放界面前再认一次画面源并隐藏其它 <video>: 官方换台可能留下旧元素,
+    // 若保活还没跑到, 旧画面会和新画面同时可见 → 用户看到"两层画面"。
+    try { acquireOfficial(); } catch (e) {}
     // 解除首页静音模式: 点频道进入播放恢复声音 (cfg.muted 为用户手动静音, 保留)。
     lptv._homeMuted = false;
     var epv = lptv.video;
@@ -4354,7 +4374,36 @@
     document.addEventListener("fullscreenchange", function () {
       try { setFullIcon(!!document.fullscreenElement); } catch (e) {}
     });
-    document.addEventListener("keydown", function (e) {
+    function isVisibleTypingTarget(t) {
+      if (!t || !/INPUT|TEXTAREA|SELECT/.test(t.tagName || "")) return false;
+      var type = String(t.type || "").toLowerCase();
+      if (type === "checkbox" || type === "radio" || type === "button" ||
+          type === "range" || type === "file" || type === "submit") return false;
+      try {
+        var cs = getComputedStyle(t);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+        if (t.offsetWidth === 0 && t.offsetHeight === 0) return false;
+      } catch (e) {}
+      return true;
+    }
+    /* 遥控器/键盘可能给 e.key 为空/非标准值(xpra keysym、旧 keyCode), 数字键用
+       e.key/e.code/keyCode 三路兜底, 避免"按了数字没反应"。 */
+    function digitOfKey(e, k, c) {
+      if (/^[0-9]$/.test(k)) return k;
+      var m = /^(?:Digit|Numpad)([0-9])$/.exec(c || "");
+      if (m) return m[1];
+      var kc = e.keyCode || e.which || 0;
+      if (kc >= 48 && kc <= 57) return String(kc - 48);
+      if (kc >= 96 && kc <= 105) return String(kc - 96);
+      return "";
+    }
+    function keyHit(e, k, c, names, codes) {
+      if (rcIn(k, c, names)) return true;
+      var kc = e.keyCode || e.which || 0;
+      for (var i = 0; i < (codes || []).length; i++) if (kc === codes[i]) return true;
+      return false;
+    }
+    window.addEventListener("keydown", function (e) {
       // 键盘操作同样算"用户活动": 鼠标空闲隐藏光标后, 按数字键/方向键/OK 等
       // 必须把光标唤醒, 否则用户看不到指针落点(遥控/键盘操作时尤其明显)。
       wakeCursor();
@@ -4374,18 +4423,21 @@
         var _cv = uiState === "leftPanel" ? (lptv.ui && lptv.ui.left) : (lptv.ui && lptv.ui.right);
         if (_cv && _cv._closing) { e.preventDefault(); e.stopPropagation(); return; }
       }
-      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      // 只有可见的文字输入框才吞键: 官方页可能把焦点留在隐藏 input/checkbox 上,
+      // 之前用 tagName 一刀切会让方向键/数字键全部失效(智慧屏"按键没反应"候选根因)。
+      if (isVisibleTypingTarget(e.target)) return;
       if (navEnsurePanel() && navKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
       var k = e.key || "";
       var c = e.code || "";
+      var d = digitOfKey(e, k, c);
       // 全部消费掉: 阻止官方 SPA 收到 空格/方向键/数字 等触发其内部行为
-      if (/^[0-9]$/.test(k)) { e.preventDefault(); e.stopPropagation(); handleDigit(k); }
-      else if (k === "ArrowUp") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("up"); else chanKey(-1); }
-      else if (k === "ArrowDown") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }
-      else if (k === "PageUp") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("up"); else chanKey(-1); }
-      else if (k === "PageDown") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }
-      else if (k === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("left"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) - 0.05); }
-      else if (k === "ArrowRight") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("right"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) + 0.05); }
+      if (d) { e.preventDefault(); e.stopPropagation(); handleDigit(d); }
+      else if (keyHit(e, k, c, ["ArrowUp", "Up", "KP_Up"], [38])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("up"); else chanKey(-1); }
+      else if (keyHit(e, k, c, ["ArrowDown", "Down", "KP_Down"], [40])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }
+      else if (keyHit(e, k, c, ["PageUp"], [33])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("up"); else chanKey(-1); }
+      else if (keyHit(e, k, c, ["PageDown"], [34])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }
+      else if (keyHit(e, k, c, ["ArrowLeft", "Left", "KP_Left"], [37])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("left"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) - 0.05); }
+      else if (keyHit(e, k, c, ["ArrowRight", "Right", "KP_Right"], [39])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("right"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) + 0.05); }
       else if (k === "Enter") { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); playHomeFocused(); } }
       else if (rcIn(k, c, ["Select","Accept","OK"])) { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); playHomeFocused(); } }
       else if (k === " ") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") playHomeFocused(); else togglePlay(); }
@@ -4439,7 +4491,7 @@
 
   /* ================= 对外 API (多端壳层) ================= */
 
-  lptv.setChannels = function (channels) {
+  lptv.setChannels = function (channels, opts) {
     lptv.channels = channels.map(function (c) {
       // 保留已由摘要收割校正过的 official (官网按钮文字), 没有才从名称推导
       var official = c.official || c.name.split(" ")[0].replace("CCTV-", "CCTV");
@@ -4448,22 +4500,10 @@
       // VIP/限免/付费台不显示
       return c.category !== "付费" && !isPayChannel(c.official || "") && !isPayChannel(c.name || "");
     });
-    renderHome(); setChLabel();
-    // 预取所有台标, 填充 logoCache, 下一次 renderHome 即可直接展示
-    (function preloadLogos() {
-      var api = window.lptv;
-      if (!api || !api.get_asset_image) return;
-      lptv.channels.forEach(function (c) {
-        var lp = c.logoPid || c.pid;
-        if (lptv.logoCache[c.pid] || lptv.logoCache[lp]) return;
-        api.get_asset_image(lp + '.webp', 'logos').then(function (r) {
-          if (r && r.ok && r.src) {
-            lptv.logoCache[lp] = r.src;
-            lptv.logoCache[c.pid] = r.src;
-          }
-        }).catch(function () {});
-      });
-    })();
+    if (!opts || !opts.quiet) { renderHome(); setChLabel(); }
+    // 台标按需加载: renderHome 只为实际渲染出来的卡片请求台标(默认每组 12 张),
+    // 不再启动时一次性 IPC 拉全部 59 张。展开全部/打开频道面板时再补剩余台标,
+    // 避免智慧屏弱 CPU 上 59 次 IPC + base64 转换拖慢首页首帧。
   };
 
   /* 分组顺序 (设计稿: 央视/卫视, 实际含 CGTN/地方/其他) */
@@ -4662,6 +4702,7 @@
   }
 
   function renderHome() {
+    var _rht = performance.now();
     var view = lptv.ui && lptv.ui.home;
     if (!view) return;
     var groups = channelGroups();
@@ -4767,10 +4808,14 @@
       var c = view.querySelector("#lv-home-clock");
       if (c) c.innerHTML = _homeClock();
     }, 30000);
-    // 台标懒加载
-    lptv.channels.forEach(function (c) { getLogoDataUri(c.pid); });
+    // 台标懒加载: 只请求当前实际渲染的卡片(默认每组 12 张); 展开全部后再补其余。
+    view.querySelectorAll(".lv-card[data-pid]").forEach(function (card) {
+      getLogoDataUri(card.getAttribute("data-pid"));
+    });
     // 卡片焦点: 重渲染后保持上次焦点(用户导航/切台不丢); 无焦点时落到当前频道或首张。
     applyHomeFocus(lptv.homeFocusPid || lptv.currentPid || null);
+    try { console.log('[LPTV-home] render ' + Math.round(performance.now() - _rht) + 'ms cards=' +
+      view.querySelectorAll('.lv-card').length + ' logos=' + Object.keys(lptv.logoCache).length); } catch (e) {}
   }
 
   /* 设计稿播放界面 (状态2/3): 更新频道信息 + 绑定控制栏按钮 */
@@ -5110,13 +5155,38 @@
 
   /* ================= 启动 ================= */
 
+  function sameChannelPids(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (String(a[i].pid) !== String(b[i].pid)) return false;
+    }
+    return true;
+  }
+
   function initChannels(retries) {
     retries = retries || 0;
+    // 首页同步预载: preload 已把 channels.json 暴露为 __LPTV_CHANNELS。document-start
+    // 时先把首页画出来(不等 IPC), 避免央视频阻塞脚本占住主线程后 get_channels 的
+    // Promise 迟迟不回调 → 用户看到启动动画/黑幕多等数秒。
+    var seeded = window.__LPTV_CHANNELS ||
+      (window.__lptvPreload && window.__lptvPreload.channels) || null;
+    if (!retries && seeded && seeded.length) {
+      try {
+        lptv.setChannels(seeded);
+        renderHome();
+        lptv._homeReady = true;
+        lptv._channelsSeeded = true;
+        try { document.documentElement.setAttribute("data-lptv-home-ready", "1"); } catch (e) {}
+        removeBootmask();
+        try { console.log('[LPTV-boot] seeded channels=' + seeded.length); } catch (e) {}
+      } catch (e) {}
+    }
     if (window.lptv && window.lptv.get_channels) {
       window.lptv.get_channels().then(function (chs) {
         try { console.log('[LPTV-boot] channels=' + (chs ? chs.length : -1)); } catch (e) {}
-        lptv.setChannels(chs);
-        renderHome();
+        // 预载与 IPC 是同一份 channels.json: 已渲染过就不再重建首页(避免闪烁/重复绑定)。
+        var same = lptv._channelsSeeded && sameChannelPids(lptv.channels, chs);
+        lptv.setChannels(chs, { quiet: same });
         // 首页已渲染: 撤掉启动黑幕, 让 splash 的 quick 判定看到首页卡片后淡出。
         // 这一步是"启动直达首页、不露央视频原页"的关键时序点。
         lptv._homeReady = true;
@@ -5338,8 +5408,11 @@
   }
 
   function bootImpl() {
+    var _bt = performance.now();
+    function _bm(s) { try { console.log('[LPTV-bootstep] ' + s + ' +' + Math.round(performance.now() - _bt) + 'ms'); } catch (e) {} }
     // 提前注入(document-start)时 <body> 可能还没解析出来: 黑幕/底衬/root 都优先挂
     // <html>, 等 body 出现后也不用搬家。所有 body 访问都加空值守卫。
+    _bm('begin');
     bootmask();
     // 页面深色底: 拖动/缩放时新暴露区域若未被视频即时重绘, 显示深色而非白底,
     // 消除"白线/白块"(xpra 软件合成重绘延迟下, 白底在深色视频旁极显眼)。
@@ -5366,7 +5439,9 @@
     }
     applyFsScale();
     installHlsHooks();
+    _bm('before buildUI');
     buildUI();
+    _bm('after buildUI');
     // 启动性能自适应: 先 full, 采样启动渲染帧时长, 明显卡顿才降级 lite。
     startupPerfProbe();
     // 启动恢复持久化主题 (data-theme=light → 浅色)
@@ -5378,7 +5453,9 @@
     loadHomeBg();
     loadTestcard();
     applyFsScale();
+    _bm('before applyDesignScale');
     applyDesignScale();
+    _bm('after applyDesignScale');
     // 启动全屏状态同步：主进程可能已在启动时进入全屏（CDE 默认铺满），让控制栏
     // 图标与实际状态一致（否则首次点击/点频道会误退出全屏）。
     syncFullState();
@@ -5395,6 +5472,7 @@
       } catch (e) {}
     }
     renderPlaying();
+    _bm('after renderPlaying');
     // 入口默认不自动播放: 官方 TV 首页自身会起播默认频道(实测 CCTV-1)。置抑制标记,
     // 在 playing 事件/元素认领/playurl 钩子三处拦截, 保持首页无焦点; 用户点频道后解除。
     // 移动端是纯播放器：不抑制自动播放，由 resumeFlow 直达上次/首个频道。
@@ -5431,6 +5509,7 @@
     updateVolHint();     // 启动同步持久化音量提示
     updateQualityBadge();
     setQuality();
+    _bm('before initChannels');
     initChannels();
     // 智慧屏首开兜底（①）：官方播放器首次加载可能显示"网络未连接/解码页"需手动点重试。
     // 检测用户已发起的播放迟迟未就绪（网络/SW 未就绪）时自动重切当前频道一次。
