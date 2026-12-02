@@ -216,6 +216,49 @@
   }
   installWrapRing();
 
+  // ---- 手机侧横屏锁 ---------------------------------------------------------
+  // 关键：inject.js 里的 screen.orientation.lock 跑在远端 Electron（虚拟屏），
+  // 对手机方向无效。真正能锁手机方向的是本页（运行在手机 WebView）。
+  // Android WebView/Chrome 多数要求文档先进入全屏才允许 lock；启动时没有用户
+  // 手势，先直接试一次（部分 WebView 允许），首次触摸（可能在远端 iframe 内）
+  // 再 requestFullscreen + lock。失败不报错，远端竖屏提示继续兜底。
+  function isMobileWrapUA(){
+    var ua = String(navigator.userAgent || '');
+    return /Android|iOS|iPhone|iPad|iPod|Mobile/i.test(ua) &&
+      !/LazyCatTvOsClient|Lazycat_ContentView/i.test(ua);
+  }
+  function lockLandscape(){
+    if(!isMobileWrapUA()) return;
+    try{
+      if(typeof screen === 'undefined' || !screen.orientation ||
+         typeof screen.orientation.lock !== 'function') return;
+      var p = screen.orientation.lock('landscape');
+      if(p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+  function mobileLandscapeGesture(){
+    if(!isMobileWrapUA() || !revealed) return;
+    // 每次手势都补一次锁：全屏失败/锁被拒后，下次触摸还能重试（不永久放弃）。
+    try{
+      if(document.fullscreenElement){ lockLandscape(); return; }
+      var de = document.documentElement, p = null;
+      if(de.requestFullscreen) p = de.requestFullscreen({navigationUI:'hide'});
+      else if(de.webkitRequestFullscreen) p = de.webkitRequestFullscreen();
+      if(p && p.then) p.then(lockLandscape, lockLandscape);
+      else lockLandscape();
+    }catch(e){ lockLandscape(); }
+  }
+  function initMobileLandscape(){
+    if(!isMobileWrapUA()) return;
+    lockLandscape();   // 无手势也先试一次
+    document.addEventListener('pointerdown', mobileLandscapeGesture, true);
+    document.addEventListener('keydown', mobileLandscapeGesture, true);
+    document.addEventListener('touchstart', mobileLandscapeGesture, true);
+    document.addEventListener('orientationchange', lockLandscape);
+    try{ window.addEventListener('resize', lockLandscape); }catch(e){}
+  }
+  initMobileLandscape();
+
   function patchCursor(){
     try{
       var cw=f.contentWindow;
@@ -524,6 +567,11 @@
       d.__lptvFsBound=true;
       d.addEventListener('pointerdown', fsGesture, true);
       d.addEventListener('keydown', fsGesture, true);
+      // 用户触摸通常发生在远端 iframe 内（不冒泡到外层 document）：移动端横屏
+      // 手势也必须绑到 iframe 文档，否则首次点击永远收不到。
+      d.addEventListener('pointerdown', mobileLandscapeGesture, true);
+      d.addEventListener('keydown', mobileLandscapeGesture, true);
+      d.addEventListener('touchstart', mobileLandscapeGesture, true);
     }catch(e){}
   }
   f.addEventListener('load', bindIframeGesture);

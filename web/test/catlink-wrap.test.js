@@ -16,6 +16,7 @@ const SRC = HTML.match(/<script>([\s\S]*)<\/script>/)[1];
 
 function runWrapper(ua) {
   const calls = [];
+  const locks = [];
   const handlers = {};
   const f = {
     addEventListener() {},
@@ -49,6 +50,9 @@ function runWrapper(ua) {
   const ctx = {
     document: doc,
     navigator: { userAgent: ua },
+    // 手机侧横屏锁：记录 lock('landscape') 调用。桌面/智慧屏不应调用。
+    screen: { orientation: { lock(o) { locks.push(o); return Promise.resolve(); } } },
+    window: { addEventListener() {}, removeEventListener() {} },
     setInterval() { return 1; },
     clearInterval() {},
     setTimeout() { return 1; },
@@ -61,40 +65,55 @@ function runWrapper(ua) {
   vm.runInContext(SRC, ctx, { filename: 'catlink-wrap.html' });
   // 全屏手势只在 reveal 后生效; 测试里没有真实画布, 手动标记已露出再模拟点击。
   if (typeof doc.__lptvWrapReveal === 'function') doc.__lptvWrapReveal();
-  // 模拟用户在页面内首次点击：fsGesture 会调用 tryFullscreen。
+  // 模拟用户在页面内首次点击：fsGesture / mobileLandscapeGesture 会调用全屏。
   (handlers.pointerdown || []).forEach((fn) => fn({ type: 'pointerdown' }));
-  return calls;
+  return { calls, locks };
 }
 
 test('CDE/桌面 UA 不自动全屏（保持普通客户端窗口）', () => {
-  const calls = runWrapper(
+  const { calls, locks } = runWrapper(
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36'
   );
   assert.deepEqual(calls, []);
+  assert.deepEqual(locks, []);
 });
 
 test('LazyCatClientDesktop UA 不自动全屏', () => {
-  const calls = runWrapper(
+  const { calls, locks } = runWrapper(
     'Mozilla/5.0 LazyCatClientDesktop/1.0 AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36'
   );
   assert.deepEqual(calls, []);
+  assert.deepEqual(locks, []);
 });
 
 test('智慧屏 LazyCatTvOsClient UA 进入全屏', () => {
-  const calls = runWrapper('Mozilla/5.0 LazyCatTvOsClient/1.0 AppleWebKit/537.36');
+  const { calls, locks } = runWrapper('Mozilla/5.0 LazyCatTvOsClient/1.0 AppleWebKit/537.36');
   assert.deepEqual(calls, ['requestFullscreen']);
+  assert.deepEqual(locks, [], '智慧屏不锁手机方向');
 });
 
 test('智慧屏 Lazycat_ContentView UA 进入全屏', () => {
-  const calls = runWrapper('Mozilla/5.0 Lazycat_ContentView/1.0 AppleWebKit/537.36');
+  const { calls, locks } = runWrapper('Mozilla/5.0 Lazycat_ContentView/1.0 AppleWebKit/537.36');
   assert.deepEqual(calls, ['requestFullscreen']);
+  assert.deepEqual(locks, []);
 });
 
-test('移动端 Android UA 不自动全屏（移动端走自己的视口）', () => {
-  const calls = runWrapper(
+test('移动端 Android UA 启动先锁横屏，首次手势进全屏再锁', () => {
+  const { calls, locks } = runWrapper(
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36'
   );
-  assert.deepEqual(calls, []);
+  // 启动时无手势先试一次 lock；首次点击进全屏（iframe/外层手势）。
+  assert.deepEqual(calls, ['requestFullscreen']);
+  assert.ok(locks.length >= 1, '启动时应尝试锁横屏');
+  assert.ok(locks.every((x) => x === 'landscape'), '只锁 landscape');
+});
+
+test('移动端 iOS UA 也锁横屏', () => {
+  const { locks } = runWrapper(
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148'
+  );
+  assert.ok(locks.length >= 1);
+  assert.ok(locks.every((x) => x === 'landscape'));
 });
 
 // ---- 冷启动重试回归 ----

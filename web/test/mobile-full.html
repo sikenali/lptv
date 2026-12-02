@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LPTV mobile full-flow assertion</title>
+<!-- 用 --virtual-time-budget=20000 跑。预算 30000 时页面上 30s 定时器与 EPG
+     网络请求在预算边界重叠，无头 Chrome 会等请求而卡住（实测 120s 超时）。 -->
+<style>html,body{margin:0;height:100%;background:#04070d}</style>
+</head>
+<body>
+<!-- 官方频道侧栏 stub：两个频道都可点。点击后把“当前流”pid 切到目标台并补发
+     loadeddata，模拟官方播放器换流，覆盖 switchChannel→openSwitching→finishSwitching
+     的真实路径（非 bridge）。 -->
+<div class="tv-main-con-r-list-left">
+  <div data-official-pid="600001859">CCTV-1 综合</div>
+  <div data-official-pid="600001800">CCTV-2 财经</div>
+</div>
+<video id="test-video" muted playsinline></video>
+<script>
+  var _activePid = '600001859';
+  var _playing = true;
+  var _tv = document.getElementById('test-video');
+  Object.defineProperty(_tv, 'readyState', { get: function () { return 4; }, configurable: true });
+  Object.defineProperty(_tv, 'videoWidth', { get: function () { return 1280; }, configurable: true });
+  Object.defineProperty(_tv, 'videoHeight', { get: function () { return 720; }, configurable: true });
+  Object.defineProperty(_tv, 'currentSrc', {
+    get: function () { return 'https://ysp.local/tv?pid=' + _activePid; }, configurable: true
+  });
+  Object.defineProperty(_tv, 'paused', { get: function () { return !_playing; }, configurable: true });
+  _tv.play = function () { _playing = true; return Promise.resolve(); };
+  _tv.pause = function () { _playing = false; };
+  document.querySelectorAll('[data-official-pid]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      _activePid = el.getAttribute('data-official-pid');
+      _playing = true;
+      try { _tv.dispatchEvent(new Event('loadeddata')); } catch (e) {}
+      try { _tv.dispatchEvent(new Event('playing')); } catch (e) {}
+    });
+  });
+  window.__LPTV_ENV = { mobile: true, container: true, smart: false };
+  // 预置用户偏好音量 0.35/静音，验证移动端只做运行期覆盖、不改写 cfg。
+  try {
+    localStorage.setItem('lptv.cfg.v3', JSON.stringify({ _v: 4, volume: 0.35, muted: true, fit: 'cover' }));
+  } catch (e) {}
+  var fullCalls = 0;
+  var stub = {
+    get_channels: function () {
+      // 30 个频道：覆盖长列表拖动滚动（2 个频道时列表不可滚，scrollTop 恒 0）。
+      var list = [
+        { name: 'CCTV-1 综合', official: 'CCTV1', pid: '600001859' },
+        { name: 'CCTV-2 财经', official: 'CCTV2', pid: '600001800' }
+      ];
+      for (var i = 3; i <= 30; i++) {
+        list.push({ name: 'CCTV-' + i + ' 测试', official: 'CCTV' + i, pid: String(600001800 + i) });
+      }
+      return Promise.resolve(list);
+    },
+    get_ui_state: function () {
+      return Promise.resolve({ ok: true, lastPid: '600001859', fit: 'cover' });
+    },
+    play_channel: function () { return Promise.resolve({ ok: true }); },
+    fullscreen_toggle: function () { fullCalls++; return Promise.resolve({ ok: true, fullscreen: false }); },
+    is_fullscreen: function () { return Promise.resolve({ ok: true, fullscreen: true }); },
+    set_quality: function () { return Promise.resolve({ ok: true }); },
+    set_state: function () { return Promise.resolve({ ok: true }); }
+  };
+  window.lptv = new Proxy(stub, {
+    get: function (t, p) {
+      if (p in t) return t[p];
+      return function () { return Promise.resolve({ ok: true }); };
+    }
+  });
+  window.__fullCalls = function () { return fullCalls; };
+</script>
+<script src="../inject.js"></script>
+<script>
+(function () {
+  var started = Date.now();
+  var out = { steps: [] };
+  function rootEl() { return document.getElementById('lptv-root'); }
+  function state() { var r = rootEl(); return r ? r.getAttribute('data-state') : ''; }
+  function cfgVol() {
+    try { var c = JSON.parse(localStorage.getItem('lptv.cfg.v3') || '{}'); return { v: c.volume, m: c.muted }; }
+    catch (e) { return {}; }
+  }
+  function tapPlaying() {
+    var p = document.getElementById('lptv-view-playing');
+    try { if (p) p.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 12, clientY: 12 })); } catch (e) {}
+  }
+  function waitFor(fn, cb, limit) {
+    var t0 = Date.now();
+    (function poll() {
+      var ok = false;
+      try { ok = fn(); } catch (e) {}
+      if (ok) return cb(true);
+      if (Date.now() - t0 > (limit || 6000)) return cb(false);
+      setTimeout(poll, 100);
+    })();
+  }
+  function record(name, v) { out.steps.push({ name: name, v: v }); }
+
+  function measure() {
+    var root = rootEl();
+    var play = document.getElementById('lptv-view-playing');
+    var leftView = document.getElementById('lptv-view-left');
+    var rightView = document.getElementById('lptv-view-right');
+    var center = document.querySelector('#lptv-view-playing .lv-bar-col.center');
+    var leftPanel = document.querySelector('#lptv-view-left .lv-left-panel');
+    var rightPanel = document.querySelector('#lptv-view-right .lv-right-panel');
+    var barBtn = document.querySelector('#lptv-view-playing .lv-bar-btn');
+    var leftScene = document.querySelector('#lptv-view-left .lv-left-scene .lv-scene-bottom');
+    var rightScene = document.querySelector('#lptv-view-right .lv-right-scene .lv-scene-bottom');
+    var barVol = document.getElementById('lv-b-vol');
+    var barHome = document.getElementById('lv-b-home');
+    var list = document.getElementById('lv-left-list');
+    var prompt = document.getElementById('lptv-rotate-prompt');
+    var video = window.__lptv ? window.__lptv.video : null;
+    var vw = window.innerWidth || 800;
+    var portrait = (window.innerHeight || 0) > vw;
+    var vol = video ? { v: video.volume, m: !!video.muted } : null;
+    var cfg = cfgVol();
+    try {
+      if (root) root.setAttribute('data-theme', 'light');
+      out.lightBg = leftView ? getComputedStyle(leftView).backgroundColor : '';
+      if (root) root.removeAttribute('data-theme');
+    } catch (e) { out.lightBg = ''; }
+    out.measure = {
+      mobileClass: !!(root && root.classList.contains('mobile')),
+      state: state(),
+      zoom: root ? root.style.zoom : '',
+      centerDisplay: center ? getComputedStyle(center).display : '',
+      leftBg: leftView ? getComputedStyle(leftView).backgroundColor : '',
+      leftBgLight: out.lightBg || '',
+      leftPanelW: leftPanel ? parseFloat(getComputedStyle(leftPanel).width) : 0,
+      rightPanelW: rightPanel ? parseFloat(getComputedStyle(rightPanel).width) : 0,
+      barBtnH: barBtn ? parseFloat(getComputedStyle(barBtn).height) : 0,
+      leftSceneDisplay: leftScene ? getComputedStyle(leftScene).display : 'none',
+      rightSceneDisplay: rightScene ? getComputedStyle(rightScene).display : 'none',
+      barVolDisplay: barVol ? getComputedStyle(barVol).display : '',
+      barHomeDisplay: barHome ? getComputedStyle(barHome).display : '',
+      scrollTop: list ? list.scrollTop : 0,
+      rotatePromptDisplay: prompt ? getComputedStyle(prompt).display : 'none',
+      portrait: portrait,
+      vol: vol,
+      cfgVol: cfg,
+      currentPid: window.__lptv ? window.__lptv.currentPid : '',
+      fullCalls: window.__fullCalls ? window.__fullCalls() : 0,
+      homeDisplay: document.getElementById('lptv-view-home') ? getComputedStyle(document.getElementById('lptv-view-home')).display : ''
+    };
+    var m = out.measure;
+    var rotateOk = m.portrait ? (m.rotatePromptDisplay === 'flex') : (m.rotatePromptDisplay === 'none');
+    m.pass = m.mobileClass && m.zoom === '1' && m.centerDisplay === 'none'
+      && (m.leftBg === 'rgba(0, 0, 0, 0)' || m.leftBg === 'transparent')
+      && (m.leftBgLight === 'rgba(0, 0, 0, 0)' || m.leftBgLight === 'transparent')
+      && Math.abs(m.leftPanelW - vw * 0.55) <= 4
+      && Math.abs(m.rightPanelW - vw * 0.60) <= 4
+      && m.barBtnH >= 44
+      && m.leftSceneDisplay === 'none' && m.rightSceneDisplay === 'none'
+      && m.barVolDisplay === 'none' && m.barHomeDisplay === 'none'
+      && m.homeDisplay === 'none'
+      && m.scrollTop > 0
+      && rotateOk
+      && m.vol && m.vol.v === 1 && m.vol.m === false
+      && m.cfgVol && Math.abs(Number(m.cfgVol.v) - 0.35) < 0.001 && m.cfgVol.m === true
+      && m.currentPid === '600001800'
+      && m.fullCalls >= 1;
+    // 步骤级断言（真实功能路径）
+    var s = {};
+    out.steps.forEach(function (x) { s[x.name] = x.v; });
+    m.steps = s;
+    m.passSteps = s.bootState === 'playing' && s.bootPid === '600001859'
+      && s.tapShowsControls === true
+      && s.leftPanelState === 'leftPanel'
+      && s.afterChannelSwitch === 'switching'
+      && s.channelSwitchDone === 'playing'
+      && s.rightPanelState === 'rightPanel'
+      && s.afterCloseOverlay === 'playing'
+      && s.autoHideWorked === true
+      && s.rotatePromptDisplay === (m.portrait ? 'flex' : 'none')
+      && s.reconnectState === 'playing'
+      && s.reconnectResume === 'switching'
+      && s.reconnectDone === 'playing';
+    m.pass = m.pass && m.passSteps;
+    document.body.dataset.test = JSON.stringify(out);
+    document.body.dataset.pass = m.pass ? '1' : '0';
+  }
+
+  function step5_autoHide() {
+    tapPlaying();
+    var shown = !!(rootEl() && rootEl().classList.contains('show-controls'));
+    setTimeout(function () {
+      var hidden = !(rootEl() && rootEl().classList.contains('show-controls'));
+      record('autoHideWorked', shown && hidden);
+      step6_doubleTap();
+    }, 3300);
+  }
+  function step6_doubleTap() {
+    tapPlaying(); setTimeout(tapPlaying, 60);
+    setTimeout(function () { record('doubleTapFullCalls', window.__fullCalls()); step7_reconnect(); }, 500);
+  }
+  function step7_reconnect() {
+    try { window.dispatchEvent(new CustomEvent('lptv:client-gone')); } catch (e) {}
+    setTimeout(function () {
+      record('reconnectState', state());
+      record('reconnectPidEmpty', (window.__lptv && window.__lptv.currentPid) === '');
+      try { window.__lptv.resumeLastChannel(); } catch (e) {}
+      record('reconnectResume', state());
+      waitFor(function () { return state() === 'playing' && window.__lptv.currentPid === '600001800'; }, function (ok) {
+        record('reconnectDone', ok ? 'playing' : state());
+        step8_dragScroll();
+      }, 6000);
+    }, 300);
+  }
+  function step8_dragScroll() {
+    var chBtn = document.getElementById('lv-b-ch');
+    try { if (chBtn) chBtn.click(); } catch (e) {}
+    setTimeout(function () {
+      var list = document.getElementById('lv-left-list');
+      try {
+        if (list) {
+          list.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientY: 300 }));
+          document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientY: 220 }));
+          document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientY: 220 }));
+        }
+      } catch (e) {}
+      setTimeout(function () {
+        try { var p = document.getElementById('lptv-view-left'); } catch (e) {}
+        measure();
+      }, 120);
+    }, 250);
+  }
+  function step4_epg() {
+    var epgBtn = document.getElementById('lv-b-epg');
+    try { if (epgBtn) epgBtn.click(); } catch (e) {}
+    setTimeout(function () {
+      record('rightPanelState', state());
+      var scene = document.querySelector('#lptv-view-right .lv-right-scene');
+      try { if (scene) scene.dispatchEvent(new MouseEvent('click', { bubbles: true })); } catch (e) {}
+      setTimeout(function () {
+        record('afterCloseOverlay', state());
+        step5_autoHide();
+      }, 120);
+    }, 250);
+  }
+  function step3_channelSwitch() {
+    var chBtn = document.getElementById('lv-b-ch');
+    try { if (chBtn) chBtn.click(); } catch (e) {}
+    setTimeout(function () {
+      record('leftPanelState', state());
+      var item = document.querySelector('#lv-left-list .lv-left-item[data-pid="600001800"]');
+      try { if (item) item.click(); } catch (e) {}
+      record('afterChannelSwitch', state());
+      waitFor(function () { return state() === 'playing' && window.__lptv.currentPid === '600001800'; }, function (ok) {
+        record('channelSwitchDone', ok ? 'playing' : state());
+        step4_epg();
+      }, 6000);
+    }, 300);
+  }
+  function step2_tap() {
+    tapPlaying();
+    record('tapShowsControls', !!(rootEl() && rootEl().classList.contains('show-controls')));
+    step3_channelSwitch();
+  }
+  function start() {
+    waitFor(function () { return state() === 'playing' && window.__lptv.currentPid === '600001859'; }, function (ok) {
+      record('bootState', ok ? 'playing' : state());
+      record('bootPid', window.__lptv ? window.__lptv.currentPid : '');
+      record('rotatePromptDisplay', (function () {
+        var p = document.getElementById('lptv-rotate-prompt');
+        return p ? getComputedStyle(p).display : 'none';
+      })());
+      setTimeout(step2_tap, 100);
+    }, 6000);
+  }
+  // 等 inject.js boot + 直达播放完成
+  setTimeout(start, 300);
+})();
+</script>
+</body>
+</html>

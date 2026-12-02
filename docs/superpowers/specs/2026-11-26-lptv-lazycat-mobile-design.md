@@ -50,7 +50,7 @@
 ## 约束
 
 - 移动端识别必须来自主进程对 xpra 客户端信息的解析（客户端 UA / 屏幕），不能靠渲染层媒体查询（服务端 Electron 看到的是虚拟鼠标，不是手机触摸）。
-- 横屏没有 Manifest 可用：只能 `screen.orientation.lock('landscape')` 尽力锁，失败时显示旋转提示兜底。
+- 横屏没有 Manifest 可用：`screen.orientation.lock('landscape')` 必须跑在手机侧包装页 `catlink-wrap.html`（远端 Electron 的 `screen` 是虚拟屏，锁了无效）；首次触摸先 `requestFullscreen()` 再锁，失败时显示旋转提示兜底。
 - 移动端触控是 xpra 转发的鼠标事件，不新增原生触摸 API 依赖。
 - 移动端布局使用 WebView 视口的 vw/vh，服务端窗口尺寸即手机画布尺寸。
 
