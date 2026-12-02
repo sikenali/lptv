@@ -152,7 +152,10 @@ if [ -z "$(gh release view "$TAG" --repo "$REPO" 2>/dev/null || true)" ]; then
   gh release create "$TAG" "${LOCAL_FILES[@]}" \
     --repo "$REPO" --title "LPTV v$VERSION" --generate-notes
 else
-  echo "  release $TAG 已存在，仅上传新产物（gh release upload）"
+  # 已存在 release: 也要上传本地 AppImage/LPK 并覆盖旧资产, 否则只替换 CI 产物,
+  # AppImage/LPK 仍是旧版本(用户要求"替换之前的")。
+  echo "  release $TAG 已存在，上传本地产物覆盖旧资产 ..."
+  gh release upload "$TAG" "${LOCAL_FILES[@]}" --repo "$REPO" --clobber
 fi
 
 # 上传 CI 产物（若有）
