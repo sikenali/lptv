@@ -1183,19 +1183,19 @@
     /* 液态玻璃材质令牌: 1 结构层(频道/节目单/设置) / 2 交互层(卡片/标签/行/按钮) / 3 胶囊层
        数值直接取自 Calicat 设计稿 2080555577832132608：半透明实色 + 发丝描边 + 投影，
        不使用 backdrop-filter 磨砂（设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"）。 */
-    --glass-1-fill:rgba(10,15,28,.62);
-    --glass-1-stroke:rgba(255,255,255,.20);
-    --glass-1-hi:rgba(255,255,255,.20);
+    --glass-1-fill:linear-gradient(160deg,rgba(30,34,46,.72),rgba(12,15,24,.86));
+    --glass-1-stroke:rgba(255,255,255,.14);
+    --glass-1-hi:rgba(255,255,255,.22);
     --glass-1-hi-soft:rgba(255,255,255,.10);
-    --glass-1-shadow:0 24px 60px rgba(0,0,0,.50);
-    --glass-2-fill:rgba(255,255,255,.10);
-    --glass-2-fill-weak:rgba(255,255,255,.05);
-    --glass-2-hover-fill:rgba(255,255,255,.15);
-    --glass-2-active-fill:rgba(255,255,255,.20);
-    --glass-2-stroke:rgba(255,255,255,.20);
+    --glass-1-shadow:0 18px 48px rgba(0,0,0,.45);
+    --glass-2-fill:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.07));
+    --glass-2-fill-weak:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.04));
+    --glass-2-hover-fill:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.10));
+    --glass-2-active-fill:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.12));
+    --glass-2-stroke:rgba(255,255,255,.18);
     --glass-2-stroke-weak:rgba(255,255,255,.10);
-    --glass-2-hi:rgba(255,255,255,.25);
-    --glass-3-fill:rgba(0,0,0,.26);
+    --glass-2-hi:rgba(255,255,255,.26);
+    --glass-3-fill:rgba(0,0,0,.35);
     --glass-3-stroke:rgba(255,255,255,.20);
     --glass-sel-stroke:rgba(255,255,255,.40);
     --tab-ind-fill:#fff;
@@ -1214,10 +1214,10 @@
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
     color:var(--tx);font-size:calc(13.0px * var(--fs-scale));line-height:1.6;
     overflow:hidden;user-select:none}
-  /* 深色主题严格按 Calicat 设计稿：液态玻璃 = 半透明实色 + 发丝描边 + 投影，
-     不做 backdrop-filter 磨砂。磨砂在软合成(xpra)下还会逐帧重采样、拖慢换台；
-     关掉后视觉与设计一致且更流畅。浅色主题(data-theme=light)保留自己的模糊。 */
-  #lptv-root:not([data-theme=light]) *{
+  /* 深色主题: 液态玻璃 = 渐变透色底 + 发丝描边 + 顶边高光 + 投影。硬件合成
+     保留静态 backdrop blur(设计稿质感); 软件合成(.perf, xpra/盒子)关掉 blur,
+     只保留静态渐变/高光/描边, 不影响换台/播放性能。 */
+  #lptv-root.perf *{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   #lptv-root.dev-hidden{display:none}
   /* 智慧屏光标统一为"浏览器默认光标" (远端兜底, 权威处理在 web/catlink-wrap.html 的
@@ -1299,7 +1299,7 @@
        液态玻璃必须有可透色的底色, 纯黑底会让白色半透明卡片看起来像磨砂灰块。
        --home-bg 由 loadHomeBg() 注入本地资源 data URI (远程页里相对路径会 404)。 */
     background-image:
-      linear-gradient(180deg,rgba(5,7,14,.55) 0%,rgba(5,7,14,.88) 100%),
+      linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%),
       var(--home-bg,none);
     background-size:cover,cover;
     background-position:center,center;
