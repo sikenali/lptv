@@ -1180,6 +1180,9 @@ function createWindow() {
       if (IS_XPRA_DESKTOP && !IS_CONTAINER && isSmartClient()) enterXpraDesktopFullscreen();
     } catch (e) {}
     try { if (!win.isDestroyed()) win.show(); } catch (e) {}
+    // 键盘/遥控按键要落到远端页面: 窗口映射后主动请求焦点(智慧屏/盒子无 WM 时
+    // 仅 show() 不一定把 X 输入焦点给到 LPTV, 表现为"按方向键/数字键没反应")。
+    try { if (!win.isDestroyed()) win.focus(); } catch (e) {}
     // 少数 WM 在窗口映射前忽略 setFullScreen: 映射后按实际 bounds 校验并补一次
     // (仍在 splash 遮罩下, 不可见)。
     try {

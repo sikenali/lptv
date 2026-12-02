@@ -111,8 +111,9 @@
     await waitFor(function () { return root() && q('.lv-card[data-pid]'); }, 6000);
     trace.bootState = state();
     trace.homeCards = document.querySelectorAll('.lv-card[data-pid]').length;
+    trace.homeFocus = !!q('.lv-card.focus');
     trace.settingsBtn = !!q('#lv-settings-btn');
-    if (trace.bootState !== 'home' || !trace.homeCards || !trace.settingsBtn) {
+    if (trace.bootState !== 'home' || !trace.homeCards || !trace.homeFocus || !trace.settingsBtn) {
       return finish(false, 'boot');
     }
 

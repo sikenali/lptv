@@ -1278,11 +1278,16 @@
   /* 频道首页 (状态1) — 设计稿 11b: 液态玻璃卡片 + 圆角 */
   #lptv-view-home{position:absolute;inset:0;flex-direction:column;background:var(--bg)}
   #lptv-view-home .lv-home-bg{position:absolute;inset:0;
-    /* 静态光斑: 给玻璃层一点可折射的底色 (不做动画) */
-    background:
-      radial-gradient(640px 320px at 10% 6%,rgba(77,124,254,.12),transparent 70%),
-      radial-gradient(760px 360px at 92% 94%,rgba(79,209,197,.09),transparent 72%),
-      linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%);
+    /* 首页背景 = 设计稿「客厅背景图」+「背景渐变遮罩」两层, 数值逐字取自
+       Calicat 11b-1: image fill(cover) 上叠 rgba(5,7,14,.75) → rgb(5,7,14)。
+       液态玻璃必须有可透色的底色, 纯黑底会让白色半透明卡片看起来像磨砂灰块。
+       --home-bg 由 loadHomeBg() 注入本地资源 data URI (远程页里相对路径会 404)。 */
+    background-image:
+      linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%),
+      var(--home-bg,none);
+    background-size:cover,cover;
+    background-position:center,center;
+    background-repeat:no-repeat;
     filter:none}
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
     padding:48px 80px 48px;overflow:hidden}
@@ -2645,7 +2650,7 @@
     var h = lptv.ui && lptv.ui.home;
     return h ? Array.prototype.slice.call(h.querySelectorAll(".lv-card[data-pid]")) : [];
   }
-  function applyHomeFocus(pid) {
+  function applyHomeFocus(pid, noScroll) {
     var cards = homeCardsList();
     if (!cards.length) { lptv.homeFocusPid = null; return null; }
     var target = null;
@@ -2657,7 +2662,11 @@
     if (!target) target = cards[0];
     cards.forEach(function (c) { c.classList.toggle("focus", c === target); });
     lptv.homeFocusPid = target.getAttribute("data-pid");
-    try { target.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+    // 首屏焦点落在第一张卡片时无需滚动(scrollIntoView 会强制一次整页布局,
+    // 软件合成/弱 CPU 上实测约 100ms+, 拖慢首页首帧)。
+    if (!noScroll || target !== cards[0]) {
+      try { target.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+    }
     return target;
   }
   function currentHomeFocus() {
@@ -4708,6 +4717,22 @@
     var groups = channelGroups();
     var gi = {};  // pid -> 全局序号
     (lptv.channels || []).forEach(function (c, i) { gi[c.pid] = i + 1; });
+    // 首屏焦点直接写进 HTML: 首次插入 DOM 后再 classList.toggle(.focus) 会触发一次
+    // 整页样式重算, 在 AppImage/软件合成冷启动下实测可达数秒, 拖慢首页首帧。
+    var firstPaint = !lptv._homeFirstPaint;
+    var focusPid = lptv.homeFocusPid || lptv.currentPid || "";
+    if (firstPaint) {
+      var renderedPid = {};
+      groups.forEach(function (g) {
+        g.channels.forEach(function (c, idx) {
+          if (view._expandedAll || idx < 12) renderedPid[c.pid] = 1;
+        });
+      });
+      if (!focusPid || !renderedPid[focusPid]) {
+        var g0 = groups[0] && groups[0].channels && groups[0].channels[0];
+        focusPid = g0 ? g0.pid : "";
+      }
+    }
     var html = '<div class="lv-home-bg"></div><div class="lv-home-content">';
     html += '<div class="lv-home-top">' +
       '<div class="lv-brand"><div class="lv-brand-icon"><img src="' +
@@ -4740,16 +4765,17 @@
         if (!expanded && idx >= 12) return;   // 默认仅 2 行 (6x2=12), 展开才显示全部
         var logoSrc = lptv.logoCache[c.pid] || '';
         var cur = c.pid === lptv.currentPid ? ' cur' : '';
+        var focus = (firstPaint && String(c.pid) === String(focusPid)) ? ' focus' : '';
         if (expanded) {
           // 展开态: 台标 + 频道号 + 频道名称 (数字/名称显示在台标下方)
-          html += '<div class="lv-card lv-card-icon' + cur + '" data-pid="' + c.pid + '">' +
+          html += '<div class="lv-card lv-card-icon' + cur + focus + '" data-pid="' + c.pid + '">' +
             '<span class="lv-card-logo">' +
               (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
             '<div class="lv-card-expanded-meta"><span class="lv-card-expanded-num">' +
               chNum(c, gi[c.pid]) + '</span><span class="lv-card-expanded-name">' + c.name +
               '</span></div></div>';
         } else {
-          html += '<div class="lv-card' + cur + '" data-pid="' + c.pid + '">' +
+          html += '<div class="lv-card' + cur + focus + '" data-pid="' + c.pid + '">' +
             '<div class="lv-card-top"><span class="lv-card-num">' + chNum(c, gi[c.pid]) + '</span>' +
               '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">' +
               (cur ? '正在播放' : '直播') + '</span></span></div>' +
@@ -4780,6 +4806,7 @@
         (lastCh ? '上次观看：' + lastCh.name + (lastProg ? ' · ' + lastProg : '') : '上次观看：--') +
       '</div></div></div>';
     view.innerHTML = html;
+    try { console.log('[LPTV-home] html ' + Math.round(performance.now() - _rht) + 'ms'); } catch (e) {}
     view.querySelectorAll(".lv-card").forEach(function (card) {
       // 点卡片 -> 切台 (状态6 加载 -> 就绪状态2/3), 而非直接显示播放界面
       card.addEventListener("click", function () {
@@ -4809,11 +4836,19 @@
       if (c) c.innerHTML = _homeClock();
     }, 30000);
     // 台标懒加载: 只请求当前实际渲染的卡片(默认每组 12 张); 展开全部后再补其余。
+    try { console.log('[LPTV-home] bind ' + Math.round(performance.now() - _rht) + 'ms'); } catch (e) {}
     view.querySelectorAll(".lv-card[data-pid]").forEach(function (card) {
       getLogoDataUri(card.getAttribute("data-pid"));
     });
+    try { console.log('[LPTV-home] logos ' + Math.round(performance.now() - _rht) + 'ms'); } catch (e) {}
     // 卡片焦点: 重渲染后保持上次焦点(用户导航/切台不丢); 无焦点时落到当前频道或首张。
-    applyHomeFocus(lptv.homeFocusPid || lptv.currentPid || null);
+    // 首屏焦点已在 HTML 里写好, 不再 toggle(省一次整页样式重算)。
+    if (firstPaint) {
+      lptv.homeFocusPid = focusPid || null;
+      lptv._homeFirstPaint = true;
+    } else {
+      applyHomeFocus(lptv.homeFocusPid || lptv.currentPid || null);
+    }
     try { console.log('[LPTV-home] render ' + Math.round(performance.now() - _rht) + 'ms cards=' +
       view.querySelectorAll('.lv-card').length + ' logos=' + Object.keys(lptv.logoCache).length); } catch (e) {}
   }
@@ -5173,7 +5208,6 @@
     if (!retries && seeded && seeded.length) {
       try {
         lptv.setChannels(seeded);
-        renderHome();
         lptv._homeReady = true;
         lptv._channelsSeeded = true;
         try { document.documentElement.setAttribute("data-lptv-home-ready", "1"); } catch (e) {}
@@ -5531,6 +5565,8 @@
     // 兜底: 卡在加载(黑屏)时也淡出启动黑幕, 露出 OSD/提示
     ensureCover();  // 淡出前确保深色底衬在场(防白闪)
     setTimeout(removeBootmask, 15000);
+    // 主动请求页面焦点, 兜住窗口未获得 X 输入焦点时键盘/遥控按键无效。
+    try { window.focus(); } catch (e) {}
     try { console.log('[LPTV-boot] done'); } catch (e) {}
   }
 
