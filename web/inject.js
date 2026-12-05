@@ -1869,6 +1869,24 @@
     justify-content:center}
   #lptv-view-switching .lv-sw-ring .num img{width:108px;height:108px;object-fit:contain;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
+  /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
+  #lptv-view-switching .lv-sw-info{position:absolute;top:48px;right:64px;display:flex;
+    flex-direction:column;align-items:flex-end;gap:10px;z-index:2}
+  #lptv-view-switching .lv-sw-num-row{display:flex;align-items:baseline;gap:8px}
+  #lptv-view-switching .lv-sw-num-big{font-family:Inter,sans-serif;font-size:40px;font-weight:800;
+    color:var(--tx);letter-spacing:.02em;line-height:1}
+  #lptv-view-switching .lv-sw-num-tag{font-size:14px;font-weight:500;color:var(--tx3)}
+  #lptv-view-switching .lv-sw-info-name-row{display:flex;align-items:center;gap:10px;
+    padding:8px 14px;border-radius:9999px;background:var(--glass-2-fill);
+    border:1px solid var(--glass-2-stroke)}
+  #lptv-view-switching .lv-sw-info-logo{width:32px;height:32px;border-radius:9px;background:var(--logo);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+  #lptv-view-switching .lv-sw-info-logo img{width:100%;height:100%;object-fit:contain}
+  #lptv-view-switching .lv-sw-info-name{font-size:16px;font-weight:600;color:var(--tx);
+    max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-info{top:16px;right:16px;gap:6px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-num-big{font-size:26px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-info-name{font-size:13px;max-width:180px}
   @media (prefers-reduced-motion: reduce){
     #lptv-view-switching .lv-sw-dot{animation:none;opacity:1}
     #lptv-view-switching .lv-sw-stack{animation:none}
@@ -3373,6 +3391,17 @@
     var chName = ch ? ch.name : "--";
     var nameEl = v.querySelector("#lv-sw-name");
     if (nameEl) nameEl.textContent = chName;
+    // 右上角频道信息 (设计稿 be42-8): 目标频道数字 + 名称 + 台标
+    var swNoInfo = ch ? (lptv.channels.indexOf(ch) + 1) : 0;
+    var numBigEl = v.querySelector("#lv-sw-num-big");
+    if (numBigEl) numBigEl.textContent = swNoInfo ? String(swNoInfo).padStart(2, "0") : "--";
+    var infoNameEl = v.querySelector("#lv-sw-info-name");
+    if (infoNameEl) infoNameEl.textContent = chName;
+    var infoLogoEl = v.querySelector("#lv-sw-info-logo");
+    if (infoLogoEl) {
+      var infoLogoSrc = (ch && lptv.logoCache[pid]) ? lptv.logoCache[pid] : '';
+      infoLogoEl.innerHTML = infoLogoSrc ? '<img src="' + infoLogoSrc + '" alt="">' : '';
+    }
     var logoEl = v.querySelector("#lv-sw-logo");
     if (logoEl) {
       var logoSrc = (ch && lptv.logoCache[pid]) ? lptv.logoCache[pid] : '';
@@ -3684,11 +3713,22 @@
     // 设计稿视图: 切换台加载中 (状态6)
     var switchView = el("div", { id: "lptv-view-switching", "data-view": "switching", html:
       '<div class="lv-sw-dim"></div>' +
+      // 右上角频道信息 (设计稿 be42-8: 频道数字行 + 频道名称行+台标, 数据=目标频道)
+      '<div class="lv-sw-info">' +
+        '<div class="lv-sw-num-row" id="lv-sw-num-row">' +
+          '<span class="lv-sw-num-big" id="lv-sw-num-big">--</span>' +
+          '<span class="lv-sw-num-tag">频道</span></div>' +
+        '<div class="lv-sw-info-name-row" id="lv-sw-name-row">' +
+          '<span class="lv-sw-info-logo" id="lv-sw-info-logo"></span>' +
+          '<span class="lv-sw-info-name" id="lv-sw-info-name">--</span></div>' +
+      '</div>' +
       '<div class="lv-sw-stack">' +
       '<div class="lv-sw-center">' +
         '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><div class="lv-sw-spin"><svg viewBox="0 0 264 264" width="264" height="264" fill="none">' +
           '<circle cx="132" cy="132" r="112" stroke="rgba(255,255,255,.12)" stroke-width="10"/>' +
-          '<circle class="lv-sw-arc" cx="132" cy="132" r="112" stroke="#6AA8FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="110 594"/>' +
+          '<circle class="lv-sw-arc arc-blue" cx="132" cy="132" r="112" stroke="#6AA8FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="110 594"/>' +
+          '<circle class="lv-sw-arc arc-purple" cx="132" cy="132" r="112" stroke="#A78BFA" stroke-width="10" stroke-linecap="round" stroke-dasharray="84 594" stroke-dashoffset="-150"/>' +
+          '<circle class="lv-sw-arc arc-cyan" cx="132" cy="132" r="112" stroke="#22D3EE" stroke-width="10" stroke-linecap="round" stroke-dasharray="64 594" stroke-dashoffset="-300"/>' +
         '</svg></div><div class="num" id="lv-sw-num"><img id="lv-sw-icon" src="" alt=""></div></div>' +
       '</div>' +
       // 切换信息卡: 与圆环/图标同属一个居中的 .lv-sw-stack 组合 (用户要求)

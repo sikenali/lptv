@@ -184,6 +184,10 @@
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
     trace.pidAfterChannel = window.__lptv ? window.__lptv.currentPid : '';
+    // Task 6: 切台页右上角目标频道信息 + 三色加载环
+    trace.swNumRow = !!q('#lv-sw-num-row');
+    trace.swName = (q('#lv-sw-name-row') || {}).textContent || '';
+    trace.swArcs = document.querySelectorAll('.lv-sw-ring .lv-sw-arc').length;
     // Task 3: 当前频道行 = 节目文字 + 正在播放标记 (设计稿 频道行-CCTV5当前)
     click(q('#lv-b-ch'));
     await waitFor(function () { return state() === 'leftPanel'; }, 2000);
@@ -193,6 +197,7 @@
     await waitFor(function () { return state() === 'playing'; }, 2000);
     if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.leftTabs !== 2 ||
         !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
+        !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
         trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');
     }
