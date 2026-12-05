@@ -1400,6 +1400,10 @@
   #lptv-view-home .lv-card.cur .lv-card-name{color:rgb(15,23,42)}
   #lptv-view-home .lv-card.cur .lv-card-prog{color:rgb(100,116,139)}
   #lptv-view-home .lv-card.cur .lv-card-num{color:rgb(100,116,139)}
+  /* 焦点蓝底卡片: 文字必须转浅色 (焦点优先于白色"正在播放"卡时, 深色文字不可读) */
+  #lptv-view-home .lv-card.focus .lv-card-name{color:var(--tx)}
+  #lptv-view-home .lv-card.focus .lv-card-prog{color:rgba(203,213,225,1)}
+  #lptv-view-home .lv-card.focus .lv-card-num{color:rgba(148,163,184,1)}
   /* 页码指示: 激活 22x5 白色胶囊, 其余 5x5 灰点 (设计稿) */
   #lptv-view-home .lv-home-pages{display:flex;align-items:center;gap:8px}
   #lptv-view-home .lv-home-page-dot{width:5px;height:5px;border-radius:9999px;
@@ -1894,6 +1898,8 @@
     font-size:15px;gap:8px}
   #lptv-root.mobile #lptv-view-playing .lv-bar-btn .ico svg{width:20px;height:20px}
   #lptv-root.mobile #lptv-view-playing .lv-vol-hint{display:none!important}
+  /* 设置面板: 手机宽度下铺满 (640px 固定宽会在窄屏被裁掉左侧) */
+  #lptv-root.mobile #lptv-settings .lv-set-card-wrap{width:100%;padding:24px 16px}
   /* 控制条只保留 频道/节目单：音量走手机系统媒体音量（无按钮），首页视图隐藏。 */
   #lptv-root.mobile #lptv-view-playing .lv-bar-home,
   #lptv-root.mobile #lptv-view-playing .lv-bar-vol{display:none}
@@ -2261,6 +2267,8 @@
     transition:background .16s,color .16s}
   #lptv-settings .lv-set-opt .ico{display:flex;align-items:center}
   #lptv-settings .lv-set-opt.on{background:#fff;color:#0b1020;border-color:transparent;font-weight:700}
+  #lptv-settings .lv-set-opt.focus{outline:2px solid var(--accent2);
+    box-shadow:0 0 0 3px rgba(77,124,254,.40)}
   /* 设置弹窗: 选项 tab 切换内容区 (播放设置/快捷键/关于) */
   #lptv-settings .lv-set-body{flex:1;min-height:0;overflow-y:auto;display:flex;
     flex-direction:column;align-items:center;padding:4px 0 12px}
@@ -2694,9 +2702,21 @@
       try { hv.muted = true; } catch (e) {}
       setTimeout(function () { lptv._volLock = false; }, 60);
     }
+    // 首页分组/页码跟随当前频道 (spec): 切台/深链后回首页时定位到当前频道所在组/页
+    if (lptv.currentPid) {
+      var gk = null, gidx = -1;
+      channelGroups().forEach(function (g) {
+        var idx = g.channels.indexOf(lptv.channels.find(function (c) { return c.pid === lptv.currentPid; }));
+        if (idx >= 0) { gk = g.key; gidx = idx; }
+      });
+      if (gk) {
+        lptv.homeGroup = gk;
+        lptv.homePage = Math.floor(gidx / 5);
+      }
+    }
     setView("home");
-    // 回到首页时把焦点放在"正在播放"的卡片上(若有), 否则落到首张卡片;
-    // 焦点只用于键盘/遥控导航, 不会自动播放。
+    // 重渲染后焦点落在"正在播放"的卡片上(若有), 否则落到首张卡片
+    renderHome();
     applyHomeFocus(lptv.currentPid || null);
   }
 
@@ -2747,6 +2767,18 @@
     return true;
   }
   /* 按方向找最近卡片 (基于真实布局几何, 适配分组网格); 只改焦点不播放。 */
+  /* 上下键切首页标签 (遥控/键盘可达 卫视/收藏; 页脚提示"上下键 切换标签") */
+  function switchHomeTab(delta) {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll("#lv-home-tabs .lv-home-tab"));
+    if (!tabs.length) return false;
+    var ci = -1;
+    tabs.forEach(function (t, i) { if (t.classList.contains("on")) ci = i; });
+    var ni = (ci + delta + tabs.length) % tabs.length;
+    var t = tabs[ni];
+    if (!t) return false;
+    t.click();   // tabSwitch 容器监听 → onChange 重建当前组
+    return true;
+  }
   function moveHomeFocus(dir) {
     var cards = homeCardsList();
     var cur = currentHomeFocus();
@@ -2762,6 +2794,8 @@
       }
       return;
     }
+    // 卡片上: 上/下切标签, 左/右在卡片间移动 (单行布局)
+    if (dir === "up" || dir === "down") { switchHomeTab(dir === "up" ? -1 : 1); return; }
     var cr = cur.getBoundingClientRect();
     var ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
     var best = null, bestScore = Infinity;
@@ -2779,6 +2813,38 @@
     });
     if (best) applyHomeFocus(best.getAttribute("data-pid"));
     else focusHomePageBtn(dir);   // 行边缘: 落翻页钮 (设计稿上一组/下一组)
+  }
+  /* 长按 OK 收藏 (设计稿: 长按OK收藏): 短按播放, 长按 >=650ms 切换收藏 */
+  var _homePressT = null;
+  function homePressStart() {
+    if (_homePressT) return;
+    _homePressT = setTimeout(function () {
+      _homePressT = "done";
+      var cur = currentHomeFocus();
+      if (cur && cur.classList && cur.classList.contains("lv-card")) {
+        toggleFav(cur.getAttribute("data-pid"));
+      }
+    }, 650);
+  }
+  function homePressEnd() {
+    if (_homePressT === "done") { _homePressT = null; return; }
+    if (_homePressT) {
+      clearTimeout(_homePressT);
+      _homePressT = null;
+      playHomeFocused();
+    }
+  }
+  /* 收藏频道: 写入 cfg.favs + 持久化 + 重渲染首页 */
+  function toggleFav(pid) {
+    pid = String(pid || "");
+    if (!pid) return;
+    if (!Array.isArray(cfg.favs)) cfg.favs = [];
+    var i = cfg.favs.indexOf(pid);
+    if (i >= 0) cfg.favs.splice(i, 1); else cfg.favs.push(pid);
+    saveCfg();
+    try { pyStatePush({ favs: cfg.favs }); } catch (e) {}
+    renderHome();
+    applyHomeFocus(pid);
   }
   function playHomeFocused() {
     var cur = currentHomeFocus();
@@ -2976,8 +3042,12 @@
     var s = lptv.ui && lptv.ui.settings;
     if (!s) return null;
     if (_nav && _nav.key === "settings") return _nav;
-    // 设置弹窗无标签切换: 三节同时可见, 只做行内焦点导航 (不切标签)。
-    return navEnter({ key: "settings", scope: s, itemSel: ".lv-set-row" });
+    // 设置弹窗: 选项 tab (播放/快捷键/关于) 左右键切换, 行内上下键导航
+    return navEnter({
+      key: "settings", scope: s, itemSel: ".lv-set-row",
+      tabs: s.querySelector("#lv-set-opts"), tabSel: ".lv-set-opt", tabAttr: "data-tab",
+      tabsSw: { select: setSettingsTab }
+    });
   }
   function navEnsurePanel() {
     var key = uiState;
@@ -4571,6 +4641,16 @@
       for (var i = 0; i < (codes || []).length; i++) if (kc === codes[i]) return true;
       return false;
     }
+    // 长按 OK 收藏: 松开时短按才播放 (长按已触发收藏)
+    window.addEventListener("keyup", function (e) {
+      var k = e.key || "", c = e.code || "";
+      if (k === "Enter" || k === " " || rcIn(k, c, ["Select", "Accept", "OK"])) {
+        if (uiState === "home") {
+          try { e.preventDefault(); e.stopPropagation(); } catch (e2) {}
+          homePressEnd();
+        }
+      }
+    });
     window.addEventListener("keydown", function (e) {
       // 键盘操作同样算"用户活动": 鼠标空闲隐藏光标后, 按数字键/方向键/OK 等
       // 必须把光标唤醒, 否则用户看不到指针落点(遥控/键盘操作时尤其明显)。
@@ -4606,9 +4686,9 @@
       else if (keyHit(e, k, c, ["PageDown"], [34])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }
       else if (keyHit(e, k, c, ["ArrowLeft", "Left", "KP_Left"], [37])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("left"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) - 0.05); }
       else if (keyHit(e, k, c, ["ArrowRight", "Right", "KP_Right"], [39])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("right"); else setVolume((lptv.video ? lptv.video.volume : cfg.volume) + 0.05); }
-      else if (k === "Enter") { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); playHomeFocused(); } }
-      else if (rcIn(k, c, ["Select","Accept","OK"])) { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); playHomeFocused(); } }
-      else if (k === " ") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") playHomeFocused(); else togglePlay(); }
+      else if (k === "Enter") { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) homePressStart(); } }
+      else if (rcIn(k, c, ["Select","Accept","OK"])) { if (uiState === "home") { e.preventDefault(); e.stopPropagation(); if (!e.repeat) homePressStart(); } }
+      else if (k === " ") { e.preventDefault(); e.stopPropagation(); if (uiState === "home") homePressStart(); else togglePlay(); }
       // 遥控器/媒体键: 播放/暂停、换台、音量、静音、返回
       else if (rcIn(k, c, ["MediaPlayPause","MediaPlay","MediaPause","Play","Pause","AudioPlay","AudioPause","MediaStop"])) { e.preventDefault(); e.stopPropagation(); togglePlay(); }
       else if (rcIn(k, c, ["MediaTrackNext","AudioNext","ChannelUp","MediaChannelUp"])) { e.preventDefault(); e.stopPropagation(); if (uiState === "home") moveHomeFocus("down"); else chanKey(1); }

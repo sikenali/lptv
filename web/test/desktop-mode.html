@@ -136,6 +136,13 @@
     var _ctab = q('#lv-home-tabs .lv-home-tab[data-group="央视"]');
     click(_ctab);
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
+    // Task 8 fix: 上下键切换标签 (遥控可达 卫视/收藏)
+    var _tb = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); } catch (e) {}
+    var _ta = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
+    trace.tabByKey = !!(_tb && _ta && _tb !== _ta);
+    click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
+    await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
     // Task 2: 天际线矢量背景 + 浅色主题 token
     trace.skyline = !!q('.lv-home-bg svg');
     try {
@@ -146,7 +153,7 @@
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
-        !trace.skyline || trace.lightTabColor === 'rgb(255, 255, 255)' ||
+        !trace.tabByKey || !trace.skyline || trace.lightTabColor === 'rgb(255, 255, 255)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
@@ -159,6 +166,11 @@
     trace.setOpts = document.querySelectorAll('.lv-set-opt').length;
     trace.setClose = !!q('#lv-set-close');
     trace.panePlay = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent !== null);
+    // Task 8 fix: 设置 tab 可用左右键切换 (遥控可达)
+    var _ob = q('.lv-set-opt.on') ? q('.lv-set-opt.on').getAttribute('data-tab') : '';
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
+    var _oa = q('.lv-set-opt.on') ? q('.lv-set-opt.on').getAttribute('data-tab') : '';
+    trace.setTabByKey = !!(_ob && _oa && _ob !== _oa);
     click(q('.lv-set-opt[data-tab="keys"]'));
     trace.paneKeys = !!(q('#lptv-sec-keys') && q('#lptv-sec-keys').offsetParent !== null);
     trace.panePlayHidden = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent === null);
@@ -168,6 +180,7 @@
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
+        !trace.setTabByKey ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed) {
       return finish(false, 'settings');
     }
@@ -217,6 +230,39 @@
       return finish(false, 'home/card');
     }
 
+    // 4a) 回首页: 分组/页码跟随当前频道 + 焦点卡文字可读 (Task 8 fix)
+    // 先把首页切到"卫视" tab (真实场景: 用户上次停在别的标签), 再回首页
+    click(q('#lv-home-tabs .lv-home-tab[data-group="卫视"]'));
+    await waitFor(function () { return q('#lv-home-tabs .lv-home-tab[data-group="卫视"]').classList.contains('on'); }, 1000);
+    click(q('#lv-b-home'));
+    await waitFor(function () { return state() === 'home'; }, 2000);
+    trace.homeSyncTab = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
+    trace.homeSyncCur = !!q('#lv-home-cards .lv-card.cur[data-pid="600001803"]');
+    trace.homeFocusText = q('#lv-home-cards .lv-card.focus .lv-card-name') ? getComputedStyle(q('#lv-home-cards .lv-card.focus .lv-card-name')).color : '';
+    if (trace.homeSyncTab !== '央视' || !trace.homeSyncCur || trace.homeFocusText === 'rgb(15, 23, 42)') {
+      return finish(false, 'home-sync');
+    }
+    // 焦点卡文字对比度: 当前频道卡(白底深字)叠加焦点蓝底后, 文字必须转浅色
+    click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
+    click(q('#lv-b-home'));
+    await waitFor(function () { return q('#lv-home-cards .lv-card.cur.focus'); }, 2000);
+    trace.curFocus = !!q('#lv-home-cards .lv-card.cur.focus');
+    trace.curFocusText = q('#lv-home-cards .lv-card.cur.focus .lv-card-name') ? getComputedStyle(q('#lv-home-cards .lv-card.cur.focus .lv-card-name')).color : '';
+    if (!trace.curFocus || trace.curFocusText === 'rgb(15, 23, 42)') {
+      return finish(false, 'focus-contrast');
+    }
+
+    // 4b2) 长按 OK 收藏 (Task 8 fix): 长按 800ms → 收藏且不切台
+    window.__lptv.cfg.favs = [];   // 测试独立于历史 localStorage
+    var _favPid = q('#lv-home-cards .lv-card.focus') ? q('#lv-home-cards .lv-card.focus').getAttribute('data-pid') : '';
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } catch (e) {}
+    await new Promise(function (res) { setTimeout(res, 800); });
+    try { document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true })); } catch (e) {}
+    trace.favPid = _favPid;
+    trace.favAdded = (window.__lptv.cfg.favs || []).indexOf(_favPid) >= 0;
+    trace.favStayHome = state() === 'home';
+    if (!trace.favAdded || !trace.favStayHome) return finish(false, 'favorite');
+
     // 4b) 节目单: 预约三态 + 空态 (Task 4)
     var _l = window.__lptv;
     function _ymdOf(d) {
@@ -255,6 +301,11 @@
     var ok = trace.playButtons.ch && trace.playButtons.home && trace.playButtons.epg && trace.playButtons.vol;
     if (!ok) return finish(false, 'play-buttons');
     // 5b) 左段频道信息 + TV 音量图标点击浮出设计款横向音量组件 (Task 5)
+    // 新增的 4a/4b2 步骤结束后停在首页; 音量浮出组件在播放视图内, 先回到播放态
+    if (state() !== 'playing') {
+      click(q('.lv-card[data-pid="600001803"]'));
+      await waitFor(function () { return state() === 'playing'; }, 3000);
+    }
     trace.playChInfo = !!(q('#lv-play-logo') && q('#lv-play-name'));
     click(q('#lv-b-vol'));
     trace.volPopup = q('#lv-vol-hint') ? getComputedStyle(q('#lv-vol-hint')).display : '';

@@ -105,6 +105,7 @@
       && tr.showControlsAfterTap === true
       && (tr.afterTap === 'playing' || tr.afterTap === 'switching')
       && tr.bootPid === '600001859'
+      && tr.mobileSetW > 0 && tr.mobileSetW <= vw + 2
       && vol.v === 1 && vol.m === false;
     document.body.dataset.test = JSON.stringify(out);
     document.body.dataset.pass = out.pass ? '1' : '0';
@@ -143,7 +144,15 @@
           document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientY: 220 }));
         }
       } catch (e) {}
-      measure();
+      // Task 8 fix: 手机宽度下设置面板必须铺满 (640px 固定宽会被裁掉)
+      var sb = document.getElementById('lv-settings-btn');
+      try { if (sb) sb.click(); } catch (e) {}
+      setTimeout(function () {
+        var sw = document.querySelector('#lptv-settings .lv-set-card-wrap');
+        window.__trace.mobileSetW = sw ? sw.getBoundingClientRect().width : 0;
+        try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
+        measure();
+      }, 400);
     }, 250);
   }
   // 等直达播放真正完成：state=playing 且 currentPid 已由 switchChannel 设为目标台。
