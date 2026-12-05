@@ -1294,17 +1294,17 @@
   /* 频道首页 (状态1) — 设计稿 11b: 液态玻璃卡片 + 圆角 */
   #lptv-view-home{position:absolute;inset:0;flex-direction:column;background:var(--bg)}
   #lptv-view-home .lv-home-bg{position:absolute;inset:0;
-    /* 首页背景 = 设计稿「客厅背景图」+「背景渐变遮罩」两层, 数值逐字取自
-       Calicat 11b-1: image fill(cover) 上叠 rgba(5,7,14,.75) → rgb(5,7,14)。
+    /* 首页背景 = 设计稿天际线矢量 + 底部渐变遮罩 (数值取自 8b01-8: rgba(5,7,14,.75)→rgb(5,7,14))。
        液态玻璃必须有可透色的底色, 纯黑底会让白色半透明卡片看起来像磨砂灰块。
-       --home-bg 由 loadHomeBg() 注入本地资源 data URI (远程页里相对路径会 404)。 */
-    background-image:
-      linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%),
-      var(--home-bg,none);
-    background-size:cover,cover;
-    background-position:center,center;
+       天际线由 renderHome 内联 SVG 注入 (_skylineSvg), 不再走网络图片。 */
+    background-image:linear-gradient(180deg,rgba(5,7,14,.75) 0%,rgb(5,7,14) 100%);
+    background-size:cover;
+    background-position:center;
     background-repeat:no-repeat;
-    filter:none}
+    filter:none;overflow:hidden}
+  #lptv-view-home .lv-home-bg .lv-home-sky{position:absolute;left:0;bottom:0;width:100%;height:100%;
+    display:block}
+  #lptv-view-home .lv-home-bg .sky{fill:#0a1726}
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
     padding:48px 80px 48px;overflow:hidden}
   #lptv-view-home .lv-home-top{display:flex;align-items:center;justify-content:space-between;
@@ -1992,6 +1992,7 @@
       radial-gradient(760px 360px at 92% 94%,rgba(79,209,197,.08),transparent 72%),
       linear-gradient(180deg,rgba(242,246,252,.60) 0%,rgba(226,234,246,.74) 100%);
     filter:none}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg .sky{fill:rgba(15,23,42,.07)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-content{text-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-text{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:#3a4763}
@@ -2020,12 +2021,9 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-group-hint,
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle,
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-last{
-    background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(246,249,255,.58));
-    border:1px solid rgba(255,255,255,.78);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 0 0 1px rgba(24,40,70,.04),
-      0 8px 22px rgba(30,45,80,.10);
+    background:none;border:none;box-shadow:none;
     color:#5a6b8c;text-shadow:none;
-    backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%)}
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-group-hint{color:#3a4763}
   #lptv-root[data-theme=light] #lptv-view-home .lv-group-line{background:rgba(20,35,60,.08)}
   /* 卡片: 亮白玻璃芯片 (高光顶边 + 发丝边 + 弥散投影), 折射背后的图像 */
@@ -2061,14 +2059,10 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle:hover{
     color:#1a2233;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,252,255,.74))}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle .lv-arrow{color:#8a94ab}
-  /* 底部提示胶囊: 白玻璃芯片 (原规则只改了文字色, 背景仍是深色玻璃) */
+  /* 底部提示: 设计稿为纯文字单行, 浅色下不再用胶囊底板 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips{
-    background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(246,249,255,.58));
-    border:1px solid rgba(255,255,255,.78);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 0 0 1px rgba(24,40,70,.04),
-      0 8px 22px rgba(30,45,80,.10);
-    color:#5a6b8c;text-shadow:none;
-    backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%)}
+    background:none;border:none;box-shadow:none;color:#5a6b8c;text-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips .sep{background:rgba(20,35,60,.12)}
   /* 首页新结构 (标签栏/分页/空态) 浅色基础变体; 精细数值在 Task 2 按 5a1-a 校准 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab{
@@ -4798,6 +4792,26 @@
       ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
       : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
   }
+  /* 首页天际线矢量背景 (设计稿"世界高楼天际线": 深色 #0a1726 建筑剪影;
+     计划允许等价简化, 色值必须一致)。浅色变体由主题 CSS 换 fill。 */
+  function _skylineSvg() {
+    var b = [
+      [0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
+      [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
+      [800,300,60,780],[868,560,56,520],[930,700,66,380],[1004,640,60,440],[1072,430,58,650],
+      [1138,760,60,320],[1204,540,62,540],[1274,660,56,420],[1338,480,60,600],[1406,600,58,480],
+      [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
+      [1806,720,60,360],[1872,620,48,460]
+    ];
+    var rects = b.map(function (r) {
+      return '<rect class="sky" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>';
+    }).join('');
+    // 两根细天线塔 (设计稿里少数超高层)
+    rects += '<rect class="sky" x="200" y="86" width="6" height="40"/>' +
+             '<rect class="sky" x="800" y="266" width="4" height="40"/>';
+    return '<svg class="lv-home-sky" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+      rects + '</svg>';
+  }
   function renderHome() {
     var _rht = performance.now();
     var view = lptv.ui && lptv.ui.home;
@@ -4833,7 +4847,7 @@
         focusPid = slice[0] ? slice[0].pid : "";
       }
     }
-    var html = '<div class="lv-home-bg"></div><div class="lv-home-content">';
+    var html = '<div class="lv-home-bg">' + _skylineSvg() + '</div><div class="lv-home-content">';
     html += '<div class="lv-home-top">' +
       '<div class="lv-brand"><div class="lv-brand-icon"><img src="' +
         (window.__LPTV_ICON_SRC || 'icon.png') + '" alt=""></div>' +
@@ -5597,7 +5611,7 @@
     if (cfg.motionLite && lptv.ui && lptv.ui.root) lptv.ui.root.classList.add("lptv-lite");
     // 首页时间胶囊默认隐藏, 首次鼠标交互 (root mousemove → wake) 后浮现
     if (lptv.ui && lptv.ui.root) lptv.ui.root.classList.add("idle");
-    loadHomeBg();
+    // 首页背景已改为内联 SVG 天际线 (不依赖 home-bg.jpg 资源); loadHomeBg 保留兼容其它引用
     loadTestcard();
     applyFsScale();
     _bm('before applyDesignScale');

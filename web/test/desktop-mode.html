@@ -135,9 +135,17 @@
     var _ctab = q('#lv-home-tabs .lv-home-tab[data-group="央视"]');
     click(_ctab);
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
+    // Task 2: 天际线矢量背景 + 浅色主题 token
+    trace.skyline = !!q('.lv-home-bg svg');
+    try {
+      root().setAttribute('data-theme', 'light');
+      trace.lightTabColor = q('.lv-home-tab') ? getComputedStyle(q('.lv-home-tab')).color : '';
+      root().removeAttribute('data-theme');
+    } catch (e) { trace.lightTabColor = ''; }
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
+        !trace.skyline || trace.lightTabColor === 'rgb(255, 255, 255)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
