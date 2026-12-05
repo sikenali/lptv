@@ -1255,7 +1255,6 @@
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-below{-webkit-app-region:drag;app-region:drag}
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-content,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-foot,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-scroll,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-top,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-bottom,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-controls,
@@ -1415,32 +1414,7 @@
   #lptv-view-home .lv-home-tips{display:flex;align-items:center;gap:8px;font-size:13px;
     font-weight:400;color:rgba(148,163,184,1);line-height:1.38}
   #lptv-view-home .lv-home-last{font-size:13px;font-weight:400;color:rgba(148,163,184,.85);line-height:1.38}
-  #lptv-view-home .lv-group.expanded .lv-group-cards{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
-    gap:16px}
-  #lptv-view-home .lv-card-icon{height:150px;border-radius:20px;padding:12px 8px 10px;
-    justify-content:center;align-items:center;gap:8px}
-  #lptv-view-home .lv-card-icon .lv-card-logo{width:64px;height:64px;border-radius:18px}
-  #lptv-view-home .lv-card-icon .lv-card-logo img{width:52px;height:52px}
-  /* 展开态卡片: 台标下方的频道号 + 频道名称 */
-  #lptv-view-home .lv-card-expanded-meta{display:flex;align-items:center;justify-content:center;
-    gap:6px;max-width:100%;min-width:0;font-size:12px;font-weight:600;color:var(--tx2);line-height:1.2}
-  #lptv-view-home .lv-card-expanded-num{font-family:Inter,sans-serif;font-size:14px;font-weight:800;
-    color:var(--accent2);flex-shrink:0;letter-spacing:.02em}
-  #lptv-view-home .lv-card-expanded-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  /* 折叠/展开切换: 右下角胶囊按钮 (sticky 定位由外层透明 wrap 承担, 按钮自身
-     才是胶囊, 避免整行背景被拉宽) */
-  #lptv-view-home .lv-home-toggle-wrap{position:sticky;bottom:0;z-index:2;display:flex;
-    justify-content:flex-end;margin-top:8px;padding:6px 0 2px;pointer-events:none}
-  #lptv-view-home .lv-home-toggle{display:flex;align-items:center;gap:6px;height:40px;
-    padding:0 18px;border-radius:20px;background:var(--glass-2-fill);
-    border:1px solid var(--glass-2-stroke);color:var(--tx2);font-size:14px;
-    cursor:pointer;user-select:none;pointer-events:auto;
-    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
-    box-shadow:inset 0 1px 0 var(--glass-1-hi-soft);transition:background .16s,color .16s}
-  #lptv-view-home .lv-home-toggle:hover{color:var(--tx);background:var(--glass-2-hover-fill)}
-  #lptv-view-home .lv-home-toggle .lv-arrow{transition:transform .2s;font-size:11px;color:var(--tx3)}
-  #lptv-view-home .lv-home-toggle.expanded .lv-arrow{transform:rotate(180deg)}
-  /* 底部操作提示 (设计稿: 液态玻璃胶囊) */
+  /* 底部操作提示 (设计稿: 纯文字单行) */
   #lptv-view-home .lv-home-foot{flex-shrink:0;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:6px;padding-top:28px}
   #lptv-view-home .lv-home-tips{display:flex;align-items:center;gap:8px;font-size:13px;
@@ -1759,7 +1733,6 @@
   /* 容器(软件合成)下关闭毛玻璃, 保留半透明玻璃底色 */
   #lptv-root.perf .lv-left-panel,#lptv-root.perf .lv-right-panel,
   #lptv-root.perf .lv-glass-capsule,#lptv-root.perf .lv-hint-capsule,
-  #lptv-root.perf .lv-group-hint,#lptv-root.perf .lv-home-toggle,
   #lptv-root.perf .lv-home-last,
   #lptv-root.perf .lv-vol-hint,#lptv-root.perf .lv-time-hint{
     backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -2053,16 +2026,10 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-hbtn-label{color:transparent}
   #lptv-root[data-theme=light] #lptv-view-home .lv-hbtn-wrap:hover .lv-hbtn-label{color:#3a4763}
   #lptv-root[data-theme=light] #lptv-view-home .lv-clock-line .lv-date{color:#5a6b8c}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-group-title{color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-group-count{color:#5a6b8c}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-group-hint,
-  #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle,
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-last{
     background:none;border:none;box-shadow:none;
     color:#5a6b8c;text-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-group-hint{color:#3a4763}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-group-line{background:rgba(20,35,60,.08)}
   /* 卡片: 亮白玻璃芯片 (高光顶边 + 发丝边 + 弥散投影), 折射背后的图像 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-card{
     background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.56));
@@ -2093,9 +2060,6 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-logo{background:#f4f6fb}
   #lptv-root[data-theme=light] #lptv-view-home .lv-live-badge{background:rgba(255,90,90,.16);
     border-color:rgba(255,90,90,.36);color:#c93a3a}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle:hover{
-    color:#1a2233;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,252,255,.74))}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-home-toggle .lv-arrow{color:#8a94ab}
   /* 底部提示: 设计稿为纯文字单行, 浅色下不再用胶囊底板 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips{
     background:none;border:none;box-shadow:none;color:#5a6b8c;text-shadow:none;
@@ -2586,7 +2550,7 @@
   #lptv-root.perf[data-theme=light] .lv-left-tab,#lptv-root.perf[data-theme=light] .lv-right-tab,
   #lptv-root.perf[data-theme=light] .lv-left-item,#lptv-root.perf[data-theme=light] .lv-right-item,
   #lptv-root.perf[data-theme=light] .lv-right-book,#lptv-root.perf[data-theme=light] .lv-hint-capsule,#lptv-root.perf[data-theme=light] .lv-glass-capsule,
-  #lptv-root.perf[data-theme=light] .lv-group-hint,#lptv-root.perf[data-theme=light] .lv-home-toggle,#lptv-root.perf[data-theme=light] .lv-home-last,
+  #lptv-root.perf[data-theme=light] .lv-home-last,
   #lptv-root.perf[data-theme=light] .lv-time-hint,#lptv-root.perf[data-theme=light] .lv-vol-hint,#lptv-root.perf[data-theme=light] .lv-glass-bar,
   #lptv-root.perf[data-theme=light] .lv-quality-badge,#lptv-root.perf[data-theme=light] .lv-sw-card,
   #lptv-root.perf[data-theme=light] .lv-set-row,#lptv-root.perf[data-theme=light] .lv-set-card-wrap{
@@ -2600,8 +2564,8 @@
   #lptv-view-home .lv-card.cur{box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 16px 40px rgba(0,0,0,.4)}
   #lptv-view-home .lv-card.focus{box-shadow:inset 0 1px 0 rgba(255,255,255,.30),
     0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45)}
-  #lptv-view-home .lv-theme-toggle,#lptv-view-home .lv-settings-btn,#lptv-view-home .lv-home-toggle,
-  #lptv-view-home .lv-home-tips,#lptv-view-home .lv-home-last,#lptv-view-home .lv-group-hint{
+  #lptv-view-home .lv-theme-toggle,#lptv-view-home .lv-settings-btn,
+  #lptv-view-home .lv-home-tips,#lptv-view-home .lv-home-last{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
   #lptv-view-left .lv-left-tab,#lptv-view-left .lv-left-item,
   #lptv-view-right .lv-right-tab,#lptv-view-right .lv-right-item,
