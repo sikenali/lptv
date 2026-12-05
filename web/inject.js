@@ -2281,12 +2281,28 @@
     box-shadow:-24px 0 60px rgba(0,0,0,.5),inset 0 1px 0 var(--glass-1-hi-soft);
     transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,.2,1)}
   #lptv-settings.open .lv-set-card-wrap{transform:translateX(0)}
-  /* 设置弹窗: 右侧栏纵向直接排列 3 个 section (播放设置/快捷键/关于), 无标签切换;
-     每节标题居中, 下方内容整体居中, 三节同时可见。 */
+  /* 设置面板头部 + 选项按钮组 (设计稿 d74-a/e55-a/917-a) */
+  #lptv-settings .lv-set-head{height:48px;flex-shrink:0;display:flex;align-items:center;
+    justify-content:space-between}
+  #lptv-settings .lv-set-title{display:flex;align-items:center;gap:12px;font-size:28px;font-weight:700}
+  #lptv-settings .lv-set-bar{width:6px;height:26px;border-radius:3px;background:var(--accent)}
+  #lptv-settings .lv-set-close{width:40px;height:40px;border-radius:20px;border:none;cursor:pointer;
+    background:var(--glass-2-fill);color:var(--tx);display:flex;align-items:center;
+    justify-content:center;transition:background .16s}
+  #lptv-settings .lv-set-close:hover{background:var(--glass-2-active-fill)}
+  #lptv-settings .lv-set-opts{display:flex;gap:12px;margin-top:22px;flex-shrink:0}
+  #lptv-settings .lv-set-opt{flex:1;height:56px;border-radius:9999px;cursor:pointer;
+    border:1px solid var(--glass-2-stroke);background:var(--glass-2-fill);color:var(--tx2);
+    font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:background .16s,color .16s}
+  #lptv-settings .lv-set-opt .ico{display:flex;align-items:center}
+  #lptv-settings .lv-set-opt.on{background:#fff;color:#0b1020;border-color:transparent;font-weight:700}
+  /* 设置弹窗: 选项 tab 切换内容区 (播放设置/快捷键/关于) */
   #lptv-settings .lv-set-body{flex:1;min-height:0;overflow-y:auto;display:flex;
     flex-direction:column;align-items:center;padding:4px 0 12px}
-  #lptv-settings .lv-set-sec{width:100%;max-width:480px;margin-bottom:32px;display:flex;
+  #lptv-settings .lv-set-sec{display:none;width:100%;max-width:480px;margin-bottom:32px;
     flex-direction:column;align-items:center}
+  #lptv-settings .lv-set-sec.on{display:flex}
   /* 播放设置: iOS 风格开关卡片行 (整行可点, 右侧拨动开关) */
   #lptv-settings .lv-set-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
     padding:16px 18px;border-radius:16px;background:var(--glass-2-fill-weak);
@@ -3051,6 +3067,21 @@
     var c = s.querySelector("#lptv-s-clickfs");
     if (c) c.checked = !!cfg.clickFullscreen;
   }
+  /* 设置 tab 切换 (播放/快捷键/关于): 只切内容区显示, 保留行内焦点导航 */
+  function setSettingsTab(name) {
+    var s = lptv.ui && lptv.ui.settings;
+    if (!s) return;
+    var ids = { play: "lptv-sec-play", keys: "lptv-sec-keys", about: "lptv-sec-about" };
+    var want = ids[name] || "lptv-sec-play";
+    s.querySelectorAll(".lv-set-opt").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-tab") === name);
+    });
+    s.querySelectorAll(".lv-set-sec").forEach(function (sec) {
+      sec.classList.toggle("on", sec.id === want);
+    });
+    if (name === "keys") _renderKeysPane();
+    if (name === "about") _renderAboutPane();
+  }
   function closeSettings() {
     var s = lptv.ui && lptv.ui.settings;
     if (!s) return;
@@ -3750,8 +3781,18 @@
     // 无标签切换; 每节标题居中, 下方内容居中, 三节同时可见。
     var settingsView = el("div", { id: "lptv-settings", html:
       '<div class="lv-set-card-wrap">' +
+        '<div class="lv-set-head"><div class="lv-set-title"><span class="lv-set-bar"></span>设置</div>' +
+          '<button class="lv-set-close" id="lv-set-close" aria-label="关闭设置">' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
+          '</button></div>' +
+        // 选项按钮组 (设计稿 d74-a/e55-a/917-a: 播放/快捷键/关于 三 tab)
+        '<div class="lv-set-opts" id="lv-set-opts">' +
+          '<button class="lv-set-opt on" data-tab="play"><span class="ico">' + RI.play + '</span><span>播放</span></button>' +
+          '<button class="lv-set-opt" data-tab="keys"><span class="ico">' + RI.cal + '</span><span>快捷键</span></button>' +
+          '<button class="lv-set-opt" data-tab="about"><span class="ico">' + RI.info + '</span><span>关于</span></button>' +
+        '</div>' +
         '<div class="lv-set-body">' +
-          '<section class="lv-set-sec" id="lptv-sec-play">' +
+          '<section class="lv-set-sec on" id="lptv-sec-play">' +
             '<label class="lv-set-row"><span>运行程序自动播放</span>' +
               '<input type="checkbox" id="lptv-s-autoplay"></label>' +
             '<label class="lv-set-row"><span>点击频道默认全屏播放</span>' +
@@ -3770,6 +3811,17 @@
         '</div>' +
       '</div>' });
     root.appendChild(settingsView);
+    // 设置面板: 关闭按钮 + 选项 tab 切换 (三节内容按 tab 显示)
+    var setClose = settingsView.querySelector("#lv-set-close");
+    if (setClose) setClose.addEventListener("click", function (e) {
+      e.stopPropagation();
+      closeSettings();
+    });
+    var setOpts = settingsView.querySelector("#lv-set-opts");
+    if (setOpts) setOpts.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest(".lv-set-opt") : null;
+      if (t) setSettingsTab(t.getAttribute("data-tab"));
+    });
     // 版权受限提示 (官方黑屏时): 位于各视图之上、设置弹窗之下; 卡片自身可点击,
     // 外层不铺满拦截, 不挡频道/节目单面板操作。
     var noticeView = el("div", { id: "lptv-signal-notice", class: "lv-signal-notice", html:

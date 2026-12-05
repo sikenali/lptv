@@ -117,18 +117,15 @@
       return finish(false, 'boot');
     }
 
-    // 2) 设置弹窗: 无标签切换, 三个 section 同时可见
+    // 2) 设置弹窗: 三 tab 切换 (播放/快捷键/关于)
     click(q('#lv-settings-btn'));
     await waitFor(function () { var s = q('#lptv-settings'); return s && s.classList.contains('open'); }, 2000);
     trace.settingsOpen = !!(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
-    // 三个 section 全部渲染且可见 (无标签切换, 同时展示)
-    var _secs = ['lptv-sec-play', 'lptv-sec-keys', 'lptv-sec-about'].map(function (id) {
-      var el = q('#' + id);
-      return !!(el && el.offsetParent !== null);
-    });
-    trace.panePlay = _secs[0];
-    trace.paneKeys = _secs[1];
-    trace.paneAbout = _secs[2];
+    trace.panePlay = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent !== null);
+    click(q('.lv-set-opt[data-tab="keys"]'));
+    trace.paneKeys = !!(q('#lptv-sec-keys') && q('#lptv-sec-keys').offsetParent !== null);
+    click(q('.lv-set-opt[data-tab="about"]'));
+    trace.paneAbout = !!(q('#lptv-sec-about') && q('#lptv-sec-about').offsetParent !== null);
     // Esc 关闭
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);

@@ -144,13 +144,11 @@
     await waitFor(function () { var c = cfgLS(); return c.autoPlayOnLaunch === true && c.clickFullscreen === true; }, 2000);
     trace.cfgAutoplay = cfgLS().autoPlayOnLaunch === true;
     trace.cfgClickfs = cfgLS().clickFullscreen === true;
-    // 三个 section 全部渲染且可见 (无标签切换, 同时展示)
-    var _secs = ['lptv-sec-play', 'lptv-sec-keys', 'lptv-sec-about'].map(function (id) {
-      var el = q('#' + id);
-      return !!(el && el.offsetParent !== null);
-    });
-    trace.paneKeys = _secs[1];
-    trace.paneAbout = _secs[2];
+    // 设置面板: 三 tab 切换 (播放/快捷键/关于); 逐 tab 检查可见性
+    click(q('.lv-set-opt[data-tab="keys"]'));
+    trace.paneKeys = !!(q('#lptv-sec-keys') && q('#lptv-sec-keys').offsetParent !== null);
+    click(q('.lv-set-opt[data-tab="about"]'));
+    trace.paneAbout = !!(q('#lptv-sec-about') && q('#lptv-sec-about').offsetParent !== null);
     key('Escape');
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
