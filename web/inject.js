@@ -52,6 +52,7 @@
   };
 
   var cfg = loadCfg();
+  lptv.cfg = cfg;   // 调试/测试可读配置 (含 epgBooks/favs)
   if (!cfg.epgBooks || typeof cfg.epgBooks !== "object") cfg.epgBooks = {};
   // 迁移: 旧版自动播放策略兜底会把 muted=true 写进配置, 导致之后每次启动/切台
   // 都默认静音 (智慧屏反馈)。升级到本版本时清除一次; 用户若确实要静音再按 M。
@@ -1672,6 +1673,8 @@
     border:1px solid var(--glass-2-stroke);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
   #lptv-view-right .lv-right-book.on{background:var(--accent);border-color:var(--accent2);
     box-shadow:0 0 20px rgba(77,124,254,.35)}
+  #lptv-view-right .lv-right-empty{display:flex;align-items:center;justify-content:center;
+    padding:40px 0;font-size:14px;font-weight:400;color:var(--tx3)}
   #lptv-view-right .lv-right-foot{height:24px;flex-shrink:0;margin-top:18px;display:flex;
     align-items:center;justify-content:space-between;font-size:13px;color:var(--tx3)}
   #lptv-view-right .lv-right-foot .warn{color:var(--tx3)}
@@ -5179,7 +5182,10 @@
       });
       return;
     }
-    if (!list.length) { listEl.innerHTML = '<div style="padding:24px;color:var(--tx3)">当日暂无节目单</div>'; return; }
+    if (!list.length) {
+      listEl.innerHTML = '<div class="lv-right-empty" id="lv-right-empty">当日暂无节目单</div>';
+      return;
+    }
     var now = Math.floor(Date.now() / 1000);
     var items = list.map(function (p) {
       var isNow = (p.s0 <= now && (!p.e0 || now < p.e0));
@@ -5190,7 +5196,7 @@
       var booked = !!cfg.epgBooks[bk];
       var right = isNow
         ? '<span class="lv-right-badge"><i class="dot"></i>正在播出</span>'
-        : (isPast ? '<span class="lv-right-status">已播出</span>'
+        : (isPast ? '<span class="lv-right-status">已结束</span>'
           : '<button class="lv-right-book' + (booked ? ' on' : '') + '" data-key="' + bk + '">' +
             (booked ? '✓ 已预约' : '＋ 预约') + '</button>');
       return '<div class="lv-right-item' + (isNow ? ' now' : '') + '">' +

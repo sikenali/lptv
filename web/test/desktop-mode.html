@@ -211,6 +211,37 @@
       return finish(false, 'home/card');
     }
 
+    // 4b) 节目单: 预约三态 + 空态 (Task 4)
+    var _l = window.__lptv;
+    function _ymdOf(d) {
+      return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    }
+    var _now2 = Math.floor(Date.now() / 1000);
+    var _pid2 = _l.currentPid;
+    var _k2 = _pid2 + '|' + _ymdOf(new Date());
+    _l.epg.cache[_k2] = [
+      { name: '节目-已结束', s0: _now2 - 3600, e0: _now2 - 1800 },
+      { name: '节目-正在播出', s0: _now2 - 600, e0: _now2 + 1200 },
+      { name: '节目-可预约', s0: _now2 + 3600, e0: _now2 + 5400 }
+    ];
+    _l.cfg.epgBooks[_k2 + '|' + (_now2 + 3600)] = 1;
+    var _tom2 = new Date(); _tom2.setDate(_tom2.getDate() + 1);
+    _l.epg.cache[_pid2 + '|' + _ymdOf(_tom2)] = [];
+    click(q('#lv-b-epg'));
+    await waitFor(function () { return state() === 'rightPanel' && q('.lv-right-item'); }, 3000);
+    trace.epgBookBtn = !!q('.lv-right-item .lv-right-book');
+    trace.epgBooked = !!q('.lv-right-item .lv-right-book.on');
+    trace.epgNow = !!q('.lv-right-item.now');
+    trace.epgPast = !!q('.lv-right-item .lv-right-status');
+    click(q('#lv-right-tabs .lv-right-tab[data-off="1"]'));
+    await waitFor(function () { return q('#lv-right-empty'); }, 2000);
+    trace.epgEmpty = !!q('#lv-right-empty');
+    click(q('#lv-b-epg'));
+    await waitFor(function () { return state() === 'playing'; }, 2000);
+    if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty) {
+      return finish(false, 'epg');
+    }
+
     // 5) 播放页控件：频道/首页/节目单按钮存在
     trace.playButtons = {
       ch: !!q('#lv-b-ch'), home: !!q('#lv-b-home'), epg: !!q('#lv-b-epg'), vol: !!q('#lv-b-vol')
