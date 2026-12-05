@@ -1335,15 +1335,15 @@
     transform:translateX(-50%);font-size:11px;font-weight:500;color:transparent;
     letter-spacing:.3px;white-space:nowrap;pointer-events:none;transition:color .2s ease}
   #lptv-view-home .lv-hbtn-wrap:hover .lv-hbtn-label{color:var(--tx)}
-  #lptv-view-home .lv-time-capsule{height:44px;padding:0 18px;border-radius:22px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);
-    display:flex;align-items:center;gap:12px;font-weight:400;font-size:14px}
-  /* 首页时间胶囊: 常驻显示 (不再由 idle 门控 opacity:0 → 与主题/设置图标同步出现,
-     不再"加载慢一点"; 空闲自动隐藏已取消)。 */
-  #lptv-view-home .lv-clock-line{display:inline-block;white-space:nowrap}
-  #lptv-view-home .lv-clock-line b{font-size:20px;font-weight:600;letter-spacing:.5px;line-height:1}
-  #lptv-view-home .lv-clock-line .lv-date{font-size:14px;font-weight:400;line-height:1;
-    color:var(--tx2);margin-left:12px}
+  /* 顶栏左侧时间/日期: 纯文字 (设计稿, 无底板/无磨砂) */
+  #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:flex-start;
+    gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
+  #lptv-view-home .lv-clock-time{font-size:20px;font-weight:600;letter-spacing:.5px;line-height:1.15}
+  #lptv-view-home .lv-clock-date{font-size:14px;font-weight:400;line-height:1.2;color:var(--tx2)}
+  /* 顶栏按钮: 设计稿为平涂半透色 (不做磨砂) */
+  #lptv-view-home .lv-theme-toggle,
+  #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
   /* 首页中部: 标签栏 + 分页卡片行 + 页码指示 (设计稿 8b01-8 数值) */
   #lptv-view-home .lv-home-center{flex:1;display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:22px;margin-top:8px;min-height:0}
@@ -2014,24 +2014,22 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:#3a4763}
   /* 顶栏控件: 白玻璃芯片 + 高光顶边 + 深色发丝边 + 弥散投影 (在白底上仍能立住) */
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle,
-  #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn,
-  #lptv-root[data-theme=light] #lptv-view-home .lv-time-capsule{
-    background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(248,251,255,.62));
-    border:1px solid rgba(255,255,255,.85);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(20,35,60,.04),
-      0 0 0 1px rgba(24,40,70,.05),0 8px 20px rgba(30,45,80,.10);
-    backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn{
+    background:rgba(15,23,42,.06);
+    border:1px solid rgba(24,40,70,.08);
+    box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle,
   #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn{color:#3a4763}
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle:hover,
   #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn:hover{
-    background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,252,255,.74));
-    box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(24,40,70,.06),0 10px 26px rgba(30,45,80,.14);
+    background:rgba(15,23,42,.10);
+    box-shadow:none;
     color:#3b5de9;transform:scale(1.06)}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-time-capsule{color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-time-area{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-home .lv-hbtn-label{color:transparent}
   #lptv-root[data-theme=light] #lptv-view-home .lv-hbtn-wrap:hover .lv-hbtn-label{color:#3a4763}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-clock-line .lv-date{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-clock-date{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-last{
     background:none;border:none;box-shadow:none;
     color:#5a6b8c;text-shadow:none;
@@ -2535,7 +2533,7 @@
     #lptv-root[data-theme=light] #lptv-view-home .lv-card,
     #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle,
     #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn,
-    #lptv-root[data-theme=light] #lptv-view-home .lv-time-capsule,
+    #lptv-root[data-theme=light] #lptv-view-home .lv-time-area,
     #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips,
     #lptv-root[data-theme=light] #lptv-view-left .lv-left-panel,
     #lptv-root[data-theme=light] #lptv-view-right .lv-right-panel,
@@ -2554,7 +2552,7 @@
      #lptv-root[data-theme=light] #lptv-view-home .lv-card, 特异性 (2,2,0)), 会压过
      普通 perf 规则 (1,3,0); 故此处声明用 !important 保证在 light+perf 下必赢。 */
   #lptv-root.perf[data-theme=light] .lv-card,#lptv-root.perf[data-theme=light] .lv-theme-toggle,#lptv-root.perf[data-theme=light] .lv-settings-btn,
-  #lptv-root.perf[data-theme=light] .lv-time-capsule,#lptv-root.perf[data-theme=light] .lv-left-panel,#lptv-root.perf[data-theme=light] .lv-right-panel,
+  #lptv-root.perf[data-theme=light] .lv-time-area,#lptv-root.perf[data-theme=light] .lv-left-panel,#lptv-root.perf[data-theme=light] .lv-right-panel,
   #lptv-root.perf[data-theme=light] .lv-left-tab,#lptv-root.perf[data-theme=light] .lv-right-tab,
   #lptv-root.perf[data-theme=light] .lv-left-item,#lptv-root.perf[data-theme=light] .lv-right-item,
   #lptv-root.perf[data-theme=light] .lv-right-book,#lptv-root.perf[data-theme=light] .lv-hint-capsule,#lptv-root.perf[data-theme=light] .lv-glass-capsule,
@@ -4786,8 +4784,9 @@
     var hh = String(d.getHours()).padStart(2, "0");
     var mm = String(d.getMinutes()).padStart(2, "0");
     var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
-    return '<span class="lv-clock-line"><b>' + hh + ':' + mm + '</b><span class="lv-date">' +
-      wd + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + '</span></span>';
+    // 设计稿顶栏左侧: 时间在上、日期在下 (纯文字, 无底板/无磨砂)
+    return '<span class="lv-clock-time">' + hh + ':' + mm + '</span>' +
+      '<span class="lv-clock-date">' + wd + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + '</span>';
   }
   /* 主题切换图标: sun=切到浅色, moon=切回深色 */
   function _themeIcon(kind) {
@@ -5011,12 +5010,10 @@
       }
     }
     var html = '<div class="lv-home-bg">' + _skylineSvg() + '</div><div class="lv-home-content">';
+    // 顶栏按设计稿: 左上=时间/日期(纯文字, 无磨砂), 右侧=主题/设置, 品牌 logo 最右
     html += '<div class="lv-home-top">' +
-      '<div class="lv-brand"><div class="lv-brand-icon"><img src="' +
-        (window.__LPTV_ICON_SRC || 'icon.png') + '" alt=""></div>' +
-      '<div><div class="lv-brand-text">懒猫微视</div><div class="lv-brand-sub">在线直播电视软件</div></div></div>' +
+      '<div class="lv-time-area" id="lv-home-clock">' + _homeClock() + '</div>' +
       '<div class="lv-home-topright">' +
-        '<div class="lv-time-capsule" id="lv-home-clock">' + _homeClock() + '</div>' +
         '<div class="lv-hbtn-wrap">' +
           '<button class="lv-theme-toggle" id="lv-theme-toggle">' +
             ((lptv.ui && lptv.ui.root && lptv.ui.root.getAttribute("data-theme") === "light") ? _themeIcon("moon") : _themeIcon("sun")) + '</button>' +
@@ -5024,6 +5021,9 @@
         '<div class="lv-hbtn-wrap">' +
           '<button class="lv-settings-btn" id="lv-settings-btn">' + _gearIcon() + '</button>' +
           '<span class="lv-hbtn-label">设置</span></div>' +
+        '<div class="lv-brand"><div class="lv-brand-icon"><img src="' +
+          (window.__LPTV_ICON_SRC || 'icon.png') + '" alt=""></div>' +
+        '<div><div class="lv-brand-text">懒猫微视</div><div class="lv-brand-sub">在线直播电视软件</div></div></div>' +
         '</div></div>';
     // 标签栏 (设计稿: 央视/卫视/收藏)
     html += '<div class="lv-home-center">' +

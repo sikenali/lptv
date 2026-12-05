@@ -143,6 +143,16 @@
     trace.tabByKey = !!(_tb && _ta && _tb !== _ta);
     click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
+    // 顶栏: 左上时间/日期(纯文字无磨砂), 品牌 logo 最右 (用户要求)
+    var _ta = q('#lv-home-clock'), _br = q('.lv-brand');
+    trace.topTimeLeft = _ta ? Math.round(_ta.getBoundingClientRect().left) : -1;
+    trace.topBrandRight = _br ? Math.round(_br.getBoundingClientRect().right) : -1;
+    trace.topTimeBlur = _ta ? getComputedStyle(_ta).backdropFilter : '';
+    trace.topBtnBlur = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backdropFilter : '';
+    trace.topOk = (trace.topTimeLeft >= 0 && trace.topTimeLeft <= 200) &&
+      (trace.topBrandRight >= window.innerWidth - 120) &&
+      (trace.topTimeBlur === 'none' || trace.topTimeBlur === '') &&
+      (trace.topBtnBlur === 'none' || trace.topBtnBlur === '');
     // Task 2: 天际线矢量背景 + 浅色主题 token
     trace.skyline = !!q('.lv-home-bg svg');
     try {
@@ -153,7 +163,7 @@
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
-        !trace.tabByKey || !trace.skyline || trace.lightTabColor === 'rgb(255, 255, 255)' ||
+        !trace.tabByKey || !trace.topOk || !trace.skyline || trace.lightTabColor === 'rgb(255, 255, 255)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
