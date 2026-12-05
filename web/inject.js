@@ -1603,13 +1603,14 @@
   #lptv-view-left .lv-left-logo{width:40px;height:40px;border-radius:12px;background:var(--logo);flex-shrink:0;
     display:flex;align-items:center;justify-content:center;overflow:hidden}
   #lptv-view-left .lv-left-logo img{width:30px;height:30px;object-fit:contain}
-  #lptv-view-left .lv-left-name{flex:1;min-width:0;font-size:18px;font-weight:600;overflow:hidden;
+  #lptv-view-left .lv-left-name{font-size:18px;font-weight:600;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
+  #lptv-view-left .lv-left-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  #lptv-view-left .lv-left-prog{font-size:13px;font-weight:400;color:var(--tx2);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #lptv-view-left .lv-left-playing{display:flex;align-items:center;gap:6px;flex-shrink:0;
     font-size:13px;font-weight:500;color:#9cc4ff}
   #lptv-view-left .lv-left-playing .bar{width:4px;height:14px;border-radius:2px;background:var(--accent2)}
-  #lptv-view-left .lv-left-prog{flex-shrink:0;max-width:190px;font-size:13px;font-weight:400;
-    color:var(--tx3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #lptv-view-left .lv-left-foot{height:21px;flex-shrink:0;margin-top:18px;display:flex;align-items:center;
     justify-content:space-between;font-size:13px;color:var(--tx3)}
   #lptv-view-left .lv-left-foot .hint{display:flex;align-items:center;gap:6px}
@@ -5041,9 +5042,9 @@
       return '<div class="lv-left-item' + (cur ? ' cur' : '') + '" data-pid="' + c.pid + '">' +
         '<span class="lv-left-num">' + String(idx).padStart(2, "0") + '</span>' +
         '<span class="lv-left-logo">' + (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
-        '<span class="lv-left-name">' + c.name + '</span>' +
-        (cur ? '<span class="lv-left-playing"><i class="bar"></i>正在播放</span>'
-             : '<span class="lv-left-prog">' + (nowProgOf(c.pid) || '') + '</span>') +
+        '<div class="lv-left-meta"><div class="lv-left-name">' + c.name + '</div>' +
+          '<div class="lv-left-prog">' + (nowProgOf(c.pid) || '') + '</div></div>' +
+        (cur ? '<span class="lv-left-playing"><i class="bar"></i>正在播放</span>' : '') +
         '</div>';
     }).join("");
     listEl.innerHTML = html || '<div style="padding:24px;color:var(--tx3)">暂无频道</div>';

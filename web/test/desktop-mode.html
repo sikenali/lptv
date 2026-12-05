@@ -50,10 +50,11 @@
   var stub = {
     get_channels: function () {
       return Promise.resolve([
-        { name: 'CCTV-1 综合', pid: '600001859' },
-        { name: 'CCTV-2 测试', pid: '600001802' },
-        { name: 'CCTV-3 测试', pid: '600001803' },
-        { name: 'CCTV-4 测试', pid: '600001804' }
+        { name: 'CCTV-1 综合', pid: '600001859', category: '央视' },
+        { name: 'CCTV-2 测试', pid: '600001802', category: '央视' },
+        { name: 'CCTV-3 测试', pid: '600001803', category: '央视' },
+        { name: 'CCTV-4 测试', pid: '600001804', category: '央视' },
+        { name: '湖南卫视 测试', pid: '600001900', category: '卫视' }
       ]);
     },
     get_ui_state: function () {
@@ -176,11 +177,23 @@
     trace.leftPanel = state();
     var item = q('.lv-left-item[data-pid="600001802"]');
     trace.leftItem = !!item;
+    // Task 3: 行结构 = 台标+频道文字+当前节目(含当前行), tab 数 = 2 (央视/卫视)
+    trace.leftTabs = document.querySelectorAll('#lv-left-tabs .lv-left-tab').length;
+    trace.leftRowMeta = !!q('.lv-left-item .lv-left-meta');
     click(item);
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
     trace.pidAfterChannel = window.__lptv ? window.__lptv.currentPid : '';
-    if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
+    // Task 3: 当前频道行 = 节目文字 + 正在播放标记 (设计稿 频道行-CCTV5当前)
+    click(q('#lv-b-ch'));
+    await waitFor(function () { return state() === 'leftPanel'; }, 2000);
+    trace.leftCurProg = !!q('.lv-left-item.cur .lv-left-prog');
+    trace.leftCurPlaying = !!q('.lv-left-item.cur .lv-left-playing');
+    click(q('#lv-b-ch'));
+    await waitFor(function () { return state() === 'playing'; }, 2000);
+    if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.leftTabs !== 2 ||
+        !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
+        trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');
     }
 
