@@ -116,6 +116,32 @@
       return finish(false, 'boot');
     }
 
+    // 1b) 首页结构: 标签栏 + 分页卡片行 + 收藏空态 (Task 1)
+    var _htabs = document.querySelectorAll('#lv-home-tabs .lv-home-tab');
+    var _hcards = document.querySelectorAll('#lv-home-cards .lv-card[data-pid]');
+    var _hdots = document.querySelectorAll('#lv-home-pages .lv-home-page-dot');
+    trace.homeTabs = _htabs.length;
+    trace.homePageCards = _hcards.length;
+    trace.homeDots = _hdots.length;
+    trace.homePrevNext = !!(q('#lv-home-prev') && q('#lv-home-next'));
+    var _hc = q('#lv-home-cards');
+    trace.homeNoOverflow = _hc ? (_hc.scrollWidth <= _hc.clientWidth + 2) : false;
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
+    trace.homeFocusCard = !!q('#lv-home-cards .lv-card.focus');
+    var _ftab = q('#lv-home-tabs .lv-home-tab[data-group="收藏"]');
+    click(_ftab);
+    await waitFor(function () { return q('#lv-home-empty'); }, 1000);
+    trace.homeFavEmpty = !!q('#lv-home-empty');
+    var _ctab = q('#lv-home-tabs .lv-home-tab[data-group="央视"]');
+    click(_ctab);
+    await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
+    try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
+    if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
+        !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
+        (trace.selfTest && !trace.selfTest.ok)) {
+      return finish(false, 'home-structure');
+    }
+
     // 2) 设置弹窗: 无标签切换, 三个 section 同时可见
     click(q('#lv-settings-btn'));
     await waitFor(function () { var s = q('#lptv-settings'); return s && s.classList.contains('open'); }, 2000);

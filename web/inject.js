@@ -1344,63 +1344,76 @@
   #lptv-view-home .lv-clock-line b{font-size:20px;font-weight:600;letter-spacing:.5px;line-height:1}
   #lptv-view-home .lv-clock-line .lv-date{font-size:14px;font-weight:400;line-height:1;
     color:var(--tx2);margin-left:12px}
-  #lptv-view-home .lv-home-scroll{flex:1;overflow-y:auto;margin-top:40px;padding-bottom:0;
-    scrollbar-width:none;-ms-overflow-style:none}
-  #lptv-view-home .lv-home-scroll::-webkit-scrollbar{width:0;height:0;display:none}
-  #lptv-view-home .lv-group{margin-bottom:20px}
-  #lptv-view-home .lv-group-head{display:flex;align-items:center;gap:14px}
-  #lptv-view-home .lv-group-bar{width:6px;height:26px;border-radius:3px;background:var(--accent)}
-  #lptv-view-home .lv-group[data-group=卫视] .lv-group-bar,
-  #lptv-view-home .lv-group[data-group=地方] .lv-group-bar,
-  #lptv-view-home .lv-group[data-group=其他] .lv-group-bar{background:var(--accent2)}
-  #lptv-view-home .lv-group-title{font-size:26px;font-weight:700;line-height:1.2}
-  #lptv-view-home .lv-group-count{font-size:15px;font-weight:400;color:var(--tx2)}
-  #lptv-view-home .lv-group-line{flex:1;height:1px;background:var(--glass-2-fill)}
-  /* 分组提示 / 展开全部 / 上次观看: 统一为与左下角操作提示一致的液态玻璃胶囊 */
-  #lptv-view-home .lv-group-hint{display:flex;align-items:center;gap:8px;font-size:13px;
-    font-weight:400;color:var(--tx2);height:40px;padding:0 16px;border-radius:20px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);
-    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
-    box-shadow:inset 0 1px 0 var(--glass-1-hi-soft)}
-  #lptv-view-home .lv-group-hint svg{opacity:.75}
-  #lptv-view-home .lv-group-cards{display:grid;grid-template-columns:repeat(6,270px);
-    gap:28px;padding-top:16px}
-  #lptv-view-home .lv-card{box-sizing:border-box;height:140px;border-radius:24px;background:var(--glass-2-fill);
-    border:1px solid var(--glass-2-stroke);box-shadow:0 10px 30px rgba(0,0,0,.28);
+  /* 首页中部: 标签栏 + 分页卡片行 + 页码指示 (设计稿 8b01-8 数值) */
+  #lptv-view-home .lv-home-center{flex:1;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:22px;margin-top:8px;min-height:0}
+  #lptv-view-home .lv-home-tabs{display:flex;align-items:center;gap:12px}
+  #lptv-view-home .lv-home-tabs .lv-tab-ind{display:none}   /* 选中态为白色胶囊, 无滑动指示条 */
+  #lptv-view-home .lv-home-tab{padding:11px 26px;border-radius:9999px;border:none;cursor:pointer;
+    background:rgba(255,255,255,.1);color:rgba(255,255,255,.8);font-size:16px;font-weight:500;
+    line-height:1.31;transition:background .18s ease,color .18s ease}
+  #lptv-view-home .lv-home-tab:hover{background:rgba(255,255,255,.16)}
+  #lptv-view-home .lv-home-tab.on{background:rgb(255,255,255);color:rgb(15,23,42);font-weight:700}
+  #lptv-view-home .lv-home-row{display:flex;align-items:center;justify-content:center;gap:22px}
+  #lptv-view-home .lv-home-prev,
+  #lptv-view-home .lv-home-next{width:44px;height:44px;border-radius:9999px;border:none;cursor:pointer;
+    background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);display:flex;align-items:center;
+    justify-content:center;flex-shrink:0;transition:background .16s ease,color .16s ease}
+  #lptv-view-home .lv-home-prev:hover,
+  #lptv-view-home .lv-home-next:hover{background:rgba(255,255,255,.2)}
+  #lptv-view-home .lv-home-prev[disabled],
+  #lptv-view-home .lv-home-next[disabled]{opacity:.35;cursor:default}
+  #lptv-view-home .lv-home-prev.focus,
+  #lptv-view-home .lv-home-next.focus{outline:2px solid var(--accent2);
+    box-shadow:0 0 0 3px rgba(77,124,254,.40)}
+  #lptv-view-home .lv-home-cards{display:flex;align-items:stretch;gap:22px;min-width:0}
+  /* 频道卡片: 300x190 / 圆角20 / 内边距22 (设计稿 8b01-8) */
+  #lptv-view-home .lv-card{width:300px;height:190px;box-sizing:border-box;padding:22px;border-radius:20px;
+    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);box-shadow:0 10px 30px rgba(0,0,0,.28);
     cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;
-    padding:18px;position:relative;transition:background .16s,transform .16s,box-shadow .16s}
+    position:relative;transition:background .16s,transform .16s,box-shadow .16s}
   #lptv-view-home .lv-card:hover{background:var(--glass-2-active-fill);transform:translateY(-2px);
     box-shadow:0 16px 40px rgba(0,0,0,.4)}
-  #lptv-view-home .lv-card.cur{background:var(--glass-2-active-fill);border:2px solid var(--tx);
+  /* 正在播放卡片: 设计稿选中卡 = 白色卡片 + 深色文字 */
+  #lptv-view-home .lv-card.cur{background:rgb(255,255,255);border-color:transparent;
     box-shadow:0 16px 40px rgba(0,0,0,.4)}
-  /* 键盘/遥控焦点 (仅移动焦点, 不播放): 蓝色描边 + 外发光, 与"正在播放"白框区分。
-     OK/Enter/Space 才播放焦点卡片。 */
+  /* 键盘/遥控焦点 (仅移动焦点, 不播放): 蓝色描边 + 外发光, 与"正在播放"白卡区分 */
   #lptv-view-home .lv-card.focus{background:rgba(77,124,254,.24);border:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45);
     transform:translateY(-2px)}
-  /* 卡片顶部: 频道号 + 直播徽标 (设计稿) */
-  #lptv-view-home .lv-card-top{display:flex;align-items:center;justify-content:space-between;height:24px}
-  /* 频道号: 重点元素之一 — 放大加粗、强调色, 一眼可读 */
-  #lptv-view-home .lv-card-num{font-family:Inter,sans-serif;font-size:24px;font-weight:800;
-    color:var(--accent2);letter-spacing:.02em;line-height:1}
-  #lptv-view-home .lv-card.cur .lv-card-num{color:var(--tx)}
-  #lptv-view-home .lv-live-badge{height:24px;padding:0 10px;border-radius:12px;
-    background:rgba(255,90,90,.2);border:1px solid rgba(255,90,90,.4);color:#ffd9d9;
-    display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
-  #lptv-view-home .lv-card.cur .lv-live-badge{background:rgba(255,90,90,.25);
-    border-color:rgba(255,90,90,.45);color:#ffdede}
-  #lptv-view-home .lv-live-dot{width:6px;height:6px;border-radius:50%;background:var(--live)}
-  #lptv-view-home .lv-card-bottom{display:flex;align-items:center;gap:14px}
-  /* 台标: 放大显示, object-fit:contain 等比完整显示(不压缩、不变形、不裁切) */
-  #lptv-view-home .lv-card-logo{width:60px;height:60px;border-radius:16px;background:var(--logo);
+  #lptv-view-home .lv-card-top{display:flex;align-items:flex-start;justify-content:space-between;height:48px}
+  /* 台标位: 设计稿 48x48 圆角13 */
+  #lptv-view-home .lv-card-logo{width:48px;height:48px;border-radius:13px;background:var(--logo);
     display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
+  #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
+    color:rgb(239,68,68);line-height:1.25}
+  #lptv-view-home .lv-live-dot{width:6px;height:6px;border-radius:50%;background:rgb(239,68,68)}
+  #lptv-view-home .lv-card-bottom{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
   #lptv-view-home .lv-card-meta{min-width:0}
-  /* 频道名称: 重点元素之一 — 主字号, 单行省略 */
-  #lptv-view-home .lv-card-name{font-size:20px;font-weight:600;overflow:hidden;
+  #lptv-view-home .lv-card-name{font-size:19px;font-weight:700;line-height:1.26;overflow:hidden;
     text-overflow:ellipsis;white-space:nowrap}
-  /* 旧的副标题小字(记录/电影/卫视等)已从卡片移除, 保留规则仅兼容旧渲染 */
-  /* 展开态: 只显示台标 (无文字) — 密集 logo 方砖, 自动填满整行 */
+  #lptv-view-home .lv-card-prog{font-size:13px;font-weight:400;line-height:1.38;color:rgba(203,213,225,1);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5px}
+  #lptv-view-home .lv-card-num{font-family:Inter,sans-serif;font-size:14px;font-weight:700;line-height:1.2;
+    color:rgba(148,163,184,1);flex-shrink:0}
+  #lptv-view-home .lv-card.cur .lv-card-name{color:rgb(15,23,42)}
+  #lptv-view-home .lv-card.cur .lv-card-prog{color:rgb(100,116,139)}
+  #lptv-view-home .lv-card.cur .lv-card-num{color:rgb(100,116,139)}
+  /* 页码指示: 激活 22x5 白色胶囊, 其余 5x5 灰点 (设计稿) */
+  #lptv-view-home .lv-home-pages{display:flex;align-items:center;gap:8px}
+  #lptv-view-home .lv-home-page-dot{width:5px;height:5px;border-radius:9999px;
+    background:rgba(148,163,184,.6)}
+  #lptv-view-home .lv-home-page-dot.on{width:22px;background:rgb(255,255,255)}
+  /* 收藏空态 (设计稿: 无收藏时提示长按 OK) */
+  #lptv-view-home .lv-home-empty{display:flex;align-items:center;justify-content:center;
+    width:100%;height:190px;font-size:15px;font-weight:400;color:var(--tx2)}
+  /* 底部提示: 单行居中 (设计稿 13px rgba(148,163,184,1)) */
+  #lptv-view-home .lv-home-foot{display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:6px;flex-shrink:0;padding-top:18px}
+  #lptv-view-home .lv-home-tips{display:flex;align-items:center;gap:8px;font-size:13px;
+    font-weight:400;color:rgba(148,163,184,1);line-height:1.38}
+  #lptv-view-home .lv-home-last{font-size:13px;font-weight:400;color:rgba(148,163,184,.85);line-height:1.38}
   #lptv-view-home .lv-group.expanded .lv-group-cards{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
     gap:16px}
   #lptv-view-home .lv-card-icon{height:150px;border-radius:20px;padding:12px 8px 10px;
@@ -1427,20 +1440,14 @@
   #lptv-view-home .lv-home-toggle .lv-arrow{transition:transform .2s;font-size:11px;color:var(--tx3)}
   #lptv-view-home .lv-home-toggle.expanded .lv-arrow{transform:rotate(180deg)}
   /* 底部操作提示 (设计稿: 液态玻璃胶囊) */
-  #lptv-view-home .lv-home-foot{flex-shrink:0;display:flex;align-items:center;
-    justify-content:space-between;padding-top:28px}
-  #lptv-view-home .lv-home-tips{height:48px;padding:0 18px;border-radius:24px;
-    display:flex;align-items:center;gap:14px;background:var(--glass-2-fill);
-    border:1px solid var(--glass-2-stroke);font-size:14px;color:var(--tx2);
-    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}
+  #lptv-view-home .lv-home-foot{flex-shrink:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:6px;padding-top:28px}
+  #lptv-view-home .lv-home-tips{display:flex;align-items:center;gap:8px;font-size:13px;
+    font-weight:400;color:rgba(148,163,184,1);line-height:1.38}
   #lptv-view-home .lv-home-tips .tip{display:flex;align-items:center;gap:8px}
   #lptv-view-home .lv-home-tips .sep{width:1px;height:16px;background:var(--glass-2-active-fill)}
   #lptv-view-home .lv-home-tips svg{opacity:.7}
-  #lptv-view-home .lv-home-last{display:flex;align-items:center;height:48px;padding:0 18px;
-    border-radius:24px;background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);
-    font-size:14px;font-weight:400;color:var(--tx2);
-    backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
-    box-shadow:inset 0 1px 0 var(--glass-1-hi-soft)}
+  #lptv-view-home .lv-home-last{font-size:13px;font-weight:400;color:rgba(148,163,184,.85);line-height:1.38}
   #lptv-root.perf .lv-home-tips{backdrop-filter:none;-webkit-backdrop-filter:none}
 
   /* 播放界面 (状态2/3) — 设计稿 d9c-1: 液态玻璃信息层 + 玻璃控制栏 */
@@ -2063,6 +2070,29 @@
     color:#5a6b8c;text-shadow:none;
     backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips .sep{background:rgba(20,35,60,.12)}
+  /* 首页新结构 (标签栏/分页/空态) 浅色基础变体; 精细数值在 Task 2 按 5a1-a 校准 */
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab{
+    background:rgba(15,23,42,.06);color:#3a4763}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab:hover{background:rgba(15,23,42,.10)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab.on{
+    background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(255,255,255,.80));
+    color:#0f172a;border:1px solid rgba(24,40,70,.08);
+    box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(30,45,80,.10)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-prev,
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-next{
+    background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(248,251,255,.62));
+    border:1px solid rgba(255,255,255,.85);color:#3a4763;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 8px 20px rgba(30,45,80,.10)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-prev:hover,
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-next:hover{
+    background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,252,255,.74));color:#3b5de9}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-page-dot{background:rgba(90,107,140,.35)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-page-dot.on{background:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-empty{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card-prog{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card.cur .lv-card-prog{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card-num{color:#8a94ab}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card.cur .lv-card-num{color:#8a94ab}
 
   /* ---------- 频道/节目单面板 (结构层) ---------- */
   #lptv-root[data-theme=light] #lptv-view-left,
@@ -2536,12 +2566,12 @@
   #lptv-view-right .lv-right-tab:not(.on):hover,
   #lptv-settings .lv-set-row:hover{background:var(--glass-2-active-fill)}
   /* 文字与播放控件统一: 卡片/列表主名 18-20px 600, 说明文字 14px */
-  #lptv-view-home .lv-card-name{font-size:20px;font-weight:600}
+  #lptv-view-home .lv-card-name{font-size:19px;font-weight:700}
   #lptv-view-left .lv-left-name{font-size:19px;font-weight:600}
   #lptv-view-right .lv-right-pt{font-size:18px;font-weight:600}
   #lptv-settings .lv-set-row{font-size:18px;font-weight:600}
-  #lptv-view-home .lv-group-hint,#lptv-view-home .lv-home-tips,
-  #lptv-view-home .lv-home-last{font-size:14px}
+  #lptv-view-home .lv-home-tips,
+  #lptv-view-home .lv-home-last{font-size:13px}
 
   `;
 
@@ -2669,6 +2699,9 @@
   function applyHomeFocus(pid, noScroll) {
     var cards = homeCardsList();
     if (!cards.length) { lptv.homeFocusPid = null; return null; }
+    // 焦点只落在卡片或翻页钮之一: 落卡片前清掉翻页钮焦点
+    Array.prototype.forEach.call(document.querySelectorAll("#lv-home-prev.focus,#lv-home-next.focus"),
+      function (b) { b.classList.remove("focus"); });
     var target = null;
     if (pid) {
       for (var i = 0; i < cards.length; i++) {
@@ -2686,16 +2719,38 @@
     return target;
   }
   function currentHomeFocus() {
+    // 翻页钮焦点优先 (卡片焦点与翻页钮焦点互斥)
+    var b = document.querySelector("#lv-home-prev.focus,#lv-home-next.focus");
+    if (b) return b;
     var cards = homeCardsList();
     for (var i = 0; i < cards.length; i++) if (cards[i].classList.contains("focus")) return cards[i];
     return null;
   }
+  /* 卡片行边缘: 左/右方向落到上一页/下一页按钮 (不可用时不动) */
+  function focusHomePageBtn(dir) {
+    var btn = dir === "left" ? document.querySelector("#lv-home-prev")
+            : dir === "right" ? document.querySelector("#lv-home-next") : null;
+    if (!btn || btn.disabled) return false;
+    homeCardsList().forEach(function (c) { c.classList.remove("focus"); });
+    btn.classList.add("focus");
+    return true;
+  }
   /* 按方向找最近卡片 (基于真实布局几何, 适配分组网格); 只改焦点不播放。 */
   function moveHomeFocus(dir) {
     var cards = homeCardsList();
-    if (!cards.length) return;
     var cur = currentHomeFocus();
+    if (!cards.length) { focusHomePageBtn(dir); return; }
     if (!cur) { applyHomeFocus(lptv.currentPid || null); return; }
+    if (cur.id === "lv-home-prev" || cur.id === "lv-home-next") {
+      // 翻页钮上: 上/下回卡片; 左/右在可用翻页钮间移动
+      if (dir === "up" || dir === "down") { applyHomeFocus(lptv.homeFocusPid || null); return; }
+      var other = document.querySelector(cur.id === "lv-home-prev" ? "#lv-home-next" : "#lv-home-prev");
+      if (other && !other.disabled) {
+        cur.classList.remove("focus");
+        other.classList.add("focus");
+      }
+      return;
+    }
     var cr = cur.getBoundingClientRect();
     var ccx = cr.left + cr.width / 2, ccy = cr.top + cr.height / 2;
     var best = null, bestScore = Infinity;
@@ -2712,9 +2767,12 @@
       if (ok && dist < bestScore) { bestScore = dist; best = c; }
     });
     if (best) applyHomeFocus(best.getAttribute("data-pid"));
+    else focusHomePageBtn(dir);   // 行边缘: 落翻页钮 (设计稿上一组/下一组)
   }
   function playHomeFocused() {
     var cur = currentHomeFocus();
+    // 翻页钮: OK 键翻页
+    if (cur && (cur.id === "lv-home-prev" || cur.id === "lv-home-next")) { cur.click(); return; }
     if (!cur) cur = applyHomeFocus(lptv.currentPid || null);
     if (!cur) return;
     lptv._fsOnClick = !!cfg.clickFullscreen;
@@ -4734,27 +4792,45 @@
     return m ? m[1] : ((c && c.category) || '');
   }
 
+  /* 首页分页翻页图标 (设计稿: 上一组/下一组圆钮) */
+  function _pageIcon(dir) {
+    return dir < 0
+      ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+  }
   function renderHome() {
     var _rht = performance.now();
     var view = lptv.ui && lptv.ui.home;
     if (!view) return;
-    var groups = channelGroups();
     var gi = {};  // pid -> 全局序号
     (lptv.channels || []).forEach(function (c, i) { gi[c.pid] = i + 1; });
+    // 首页分组 (设计稿标签栏): 央视(含 CGTN)/卫视/收藏(cfg.favs 为空 → 空态)
+    var groups = { "央视": [], "卫视": [], "收藏": [] };
+    channelGroups().forEach(function (g) { if (groups[g.key]) groups[g.key] = g.channels; });
+    groups["收藏"] = (cfg.favs || []).map(function (pid) {
+      return (lptv.channels || []).find(function (c) { return String(c.pid) === String(pid); });
+    }).filter(Boolean);
+    var active = lptv.homeGroup || "央视";
+    if (!groups[active]) active = "央视";
+    lptv.homeGroup = active;
+    // 分页: 设计稿每页 5 张卡片
+    var pageSize = 5;
+    var list = groups[active] || [];
+    var pages = Math.max(1, Math.ceil(list.length / pageSize));
+    var page = lptv.homePage || 0;
+    if (page >= pages) page = pages - 1;
+    if (page < 0) page = 0;
+    lptv.homePage = page;
+    var slice = list.slice(page * pageSize, (page + 1) * pageSize);
     // 首屏焦点直接写进 HTML: 首次插入 DOM 后再 classList.toggle(.focus) 会触发一次
     // 整页样式重算, 在 AppImage/软件合成冷启动下实测可达数秒, 拖慢首页首帧。
     var firstPaint = !lptv._homeFirstPaint;
     var focusPid = lptv.homeFocusPid || lptv.currentPid || "";
     if (firstPaint) {
       var renderedPid = {};
-      groups.forEach(function (g) {
-        g.channels.forEach(function (c, idx) {
-          if (view._expandedAll || idx < 12) renderedPid[c.pid] = 1;
-        });
-      });
+      slice.forEach(function (c) { renderedPid[c.pid] = 1; });
       if (!focusPid || !renderedPid[focusPid]) {
-        var g0 = groups[0] && groups[0].channels && groups[0].channels[0];
-        focusPid = g0 ? g0.pid : "";
+        focusPid = slice[0] ? slice[0].pid : "";
       }
     }
     var html = '<div class="lv-home-bg"></div><div class="lv-home-content">';
@@ -4772,60 +4848,53 @@
           '<button class="lv-settings-btn" id="lv-settings-btn">' + _gearIcon() + '</button>' +
           '<span class="lv-hbtn-label">设置</span></div>' +
         '</div></div>';
-    html += '<div class="lv-home-scroll">';
-    groups.forEach(function (g) {
-      var expanded = !!view._expandedAll;
-      var hintIcon = g.key === "央视"
-        ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>'
-        : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M5.6 8.6a8 8 0 000 6.8M18.4 8.6a8 8 0 010 6.8"/></svg>';
-      var hintText = g.key === "央视" ? "方向键切换 · OK 键播放" : "全部频道直播中";
-      html += '<div class="lv-group' + (expanded ? ' expanded' : '') + '" data-group="' + g.key + '">' +
-        '<div class="lv-group-head"><span class="lv-group-bar"></span>' +
-        '<span class="lv-group-title">' + g.label + '</span>' +
-        '<span class="lv-group-line"></span>' +
-        '<span class="lv-group-hint">' + hintIcon + hintText + '</span></div>' +
-        '<div class="lv-group-cards">';
-      g.channels.forEach(function (c, idx) {
-        if (!expanded && idx >= 12) return;   // 默认仅 2 行 (6x2=12), 展开才显示全部
-        var logoSrc = lptv.logoCache[c.pid] || '';
-        var cur = c.pid === lptv.currentPid ? ' cur' : '';
-        var focus = (firstPaint && String(c.pid) === String(focusPid)) ? ' focus' : '';
-        if (expanded) {
-          // 展开态: 台标 + 频道号 + 频道名称 (数字/名称显示在台标下方)
-          html += '<div class="lv-card lv-card-icon' + cur + focus + '" data-pid="' + c.pid + '">' +
-            '<span class="lv-card-logo">' +
-              (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
-            '<div class="lv-card-expanded-meta"><span class="lv-card-expanded-num">' +
-              chNum(c, gi[c.pid]) + '</span><span class="lv-card-expanded-name">' + c.name +
-              '</span></div></div>';
-        } else {
-          html += '<div class="lv-card' + cur + focus + '" data-pid="' + c.pid + '">' +
-            '<div class="lv-card-top"><span class="lv-card-num">' + chNum(c, gi[c.pid]) + '</span>' +
-              '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">' +
-              (cur ? '正在播放' : '直播') + '</span></span></div>' +
-            '<div class="lv-card-bottom"><span class="lv-card-logo">' +
-              (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
-            '<div class="lv-card-meta"><div class="lv-card-name">' + c.name + '</div></div></div></div>';
-        }
-      });
-      html += '</div></div>';
+    // 标签栏 (设计稿: 央视/卫视/收藏)
+    html += '<div class="lv-home-center">' +
+      '<div class="lv-home-tabs" id="lv-home-tabs">' +
+        ["央视", "卫视", "收藏"].map(function (g) {
+          return '<button class="lv-home-tab' + (g === active ? ' on' : '') +
+            '" data-group="' + g + '">' + g + '</button>';
+        }).join('') +
+      '</div>';
+    // 分页频道卡片行 (设计稿: 上一组/下一组圆钮 + 5 卡/页 + 页码指示)
+    html += '<div class="lv-home-row">' +
+      '<button class="lv-home-prev" id="lv-home-prev"' + (page === 0 ? ' disabled' : '') +
+        ' aria-label="上一页">' + _pageIcon(-1) + '</button>' +
+      '<div class="lv-home-cards" id="lv-home-cards">';
+    slice.forEach(function (c) {
+      var logoSrc = lptv.logoCache[c.pid] || '';
+      var cur = c.pid === lptv.currentPid ? ' cur' : '';
+      var focus = (firstPaint && String(c.pid) === String(focusPid)) ? ' focus' : '';
+      var prog = nowProgOf(c.pid) || '';
+      html += '<div class="lv-card' + cur + focus + '" data-pid="' + c.pid + '">' +
+        '<div class="lv-card-top"><span class="lv-card-logo">' +
+          (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
+          '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">' +
+          (cur ? '正在播放' : '直播中') + '</span></span></div>' +
+        '<div class="lv-card-bottom"><div class="lv-card-meta"><div class="lv-card-name">' + c.name +
+          '</div>' + (prog ? '<div class="lv-card-prog">' + prog + '</div>' : '') + '</div>' +
+        '<span class="lv-card-num">' + chNum(c, gi[c.pid]) + '</span></div></div>';
     });
-    // 全局唯一的展开/收起开关 (无背景条, 不遮挡卡片)
-    html += '<div class="lv-home-toggle-wrap"><button class="lv-home-toggle' +
-      (view._expandedAll ? ' expanded' : '') +
-      '" id="lv-home-toggle">' + (view._expandedAll ? '收起全部' : '展开全部') +
-      ' <span class="lv-arrow">▼</span></button></div>';
-    html += '</div>';
-    // 底部操作提示 (设计稿 11b: 液态玻璃胶囊 + 上次观看)
+    html += '</div>' +
+      '<button class="lv-home-next" id="lv-home-next"' + (page >= pages - 1 ? ' disabled' : '') +
+        ' aria-label="下一页">' + _pageIcon(1) + '</button>' +
+      '</div>';
+    if (!list.length) {
+      html += '<div class="lv-home-empty" id="lv-home-empty">' +
+        (active === "收藏" ? '暂无收藏 · 长按 OK 收藏频道' : '暂无频道') + '</div>';
+    }
+    if (list.length) {
+      html += '<div class="lv-home-pages" id="lv-home-pages">';
+      for (var pi = 0; pi < pages; pi++) {
+        html += '<span class="lv-home-page-dot' + (pi === page ? ' on' : '') + '"></span>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';   // lv-home-center 结束
+    // 底部操作提示 (设计稿: 方向键切换频道 · OK 播放 · 上下键切换标签)
     var lastCh = lptv.channels.find(function (c) { return c.pid === (cfg.lastPid || lptv.currentPid); });
     var lastProg = lastCh ? nowProgOf(lastCh.pid) : "";
-    var cursorIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3l14 7-6 2-2 6z"/></svg>';
-    var okIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>';
-    var mouseIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>';
-    html += '<div class="lv-home-foot"><div class="lv-home-tips">' +
-      '<span class="tip">' + cursorIcon + '选择频道</span><span class="sep"></span>' +
-      '<span class="tip">' + okIcon + 'OK 键播放</span><span class="sep"></span>' +
-      '<span class="tip">' + mouseIcon + '鼠标长按顶栏拖动窗口</span></div>' +
+    html += '<div class="lv-home-foot"><div class="lv-home-tips">方向键 切换频道 · OK 播放 · 上下键 切换标签</div>' +
       '<div class="lv-home-last" id="lv-home-last">' +
         (lastCh ? '上次观看：' + lastCh.name + (lastProg ? ' · ' + lastProg : '') : '上次观看：--') +
       '</div></div></div>';
@@ -4838,11 +4907,31 @@
         switchChannel(card.getAttribute("data-pid"));
       });
     });
-    var homeToggle = view.querySelector("#lv-home-toggle");
-    if (homeToggle) homeToggle.addEventListener("click", function () {
-      view._expandedAll = !view._expandedAll;
+    var prevBtn = view.querySelector("#lv-home-prev"), nextBtn = view.querySelector("#lv-home-next");
+    function turnHomePage(delta) {
+      var np = (lptv.homePage || 0) + delta;
+      if (np < 0 || np >= pages) return;
+      lptv.homePage = np;
+      lptv.homeFocusPid = null;
       renderHome();
-    });
+      applyHomeFocus(null);
+    }
+    if (prevBtn) prevBtn.addEventListener("click", function () { turnHomePage(-1); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { turnHomePage(1); });
+    // 标签栏: 复用 tabSwitch; 首页用选中胶囊态, 隐藏滑动指示条
+    var tabsEl = view.querySelector("#lv-home-tabs");
+    if (tabsEl) {
+      tabSwitch(tabsEl, {
+        tabSel: ".lv-home-tab", attr: "data-group", quick: true,
+        onChange: function (name) {
+          lptv.homeGroup = name;
+          lptv.homePage = 0;
+          lptv.homeFocusPid = null;
+          renderHome();
+          applyHomeFocus(null);
+        }
+      });
+    }
     var themeBtn = view.querySelector("#lv-theme-toggle");
     if (themeBtn) themeBtn.addEventListener("click", function (e) {
       e.stopPropagation();
