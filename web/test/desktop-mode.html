@@ -247,7 +247,18 @@
       ch: !!q('#lv-b-ch'), home: !!q('#lv-b-home'), epg: !!q('#lv-b-epg'), vol: !!q('#lv-b-vol')
     };
     var ok = trace.playButtons.ch && trace.playButtons.home && trace.playButtons.epg && trace.playButtons.vol;
-    finish(ok, ok ? 'ok' : 'play-buttons');
+    if (!ok) return finish(false, 'play-buttons');
+    // 5b) 左段频道信息 + TV 音量图标点击浮出设计款横向音量组件 (Task 5)
+    trace.playChInfo = !!(q('#lv-play-logo') && q('#lv-play-name'));
+    click(q('#lv-b-vol'));
+    trace.volPopup = q('#lv-vol-hint') ? getComputedStyle(q('#lv-vol-hint')).display : '';
+    var _tr = q('#lv-vol-hint .lv-vol-track');
+    trace.volTrackHorizontal = _tr ? (_tr.offsetWidth > _tr.offsetHeight) : false;
+    trace.volVal = !!q('#lv-vol-val');
+    if (!trace.playChInfo || trace.volPopup !== 'flex' || !trace.volTrackHorizontal || !trace.volVal) {
+      return finish(false, 'volume');
+    }
+    finish(true, 'ok');
   })();
 })();
 </script>

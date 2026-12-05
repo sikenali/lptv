@@ -1505,25 +1505,40 @@
   #lptv-view-playing .lv-time-hint #lv-time-hint{font-family:Inter,sans-serif;font-size:20px;
     font-weight:600;line-height:1.2}
   #lptv-view-playing .lv-time-date{font-size:14px;font-weight:400;color:var(--tx3)}
-  /* 音量组件: 点击音量按钮后右侧浮出 —— 上方静音图标(点击切换), 下方竖向刻度条
-     (上下拖动/点击调节)。替代原来的横向小胶囊。 */
-  #lptv-view-playing .lv-vol-hint{position:absolute;top:50%;right:64px;z-index:3;
-    transform:translateY(-50%);width:56px;padding:12px 0 14px;border-radius:28px;
+  /* 音量组件: 点击音量图标后浮出 (设计稿 cb42-8 音量组: 横向轨道+数值+静音图标),
+     音量逻辑不变 (TV=video 元素音量; mobile=系统媒体音量, 组件隐藏)。 */
+  #lptv-view-playing .lv-vol-hint{position:absolute;bottom:150px;right:64px;z-index:3;
+    padding:10px 16px;border-radius:9999px;
     /* 设计稿音量提示: 黑 0.25 透色玻璃 + 白色 0.2 发丝边 */
-    background:rgba(0,0,0,.25);border:1px solid var(--glass-2-stroke);
-    display:none;flex-direction:column;align-items:center;gap:12px;
+    background:rgba(0,0,0,.35);border:1px solid var(--glass-2-stroke);
+    display:none;flex-direction:row;align-items:center;gap:12px;
     font-size:12px;font-weight:600;color:var(--tx);
     backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}
   #lptv-view-playing .lv-vol-hint .lv-vol-ico{display:flex;align-items:center;
-    justify-content:center;width:40px;height:40px;border-radius:20px;
+    justify-content:center;width:36px;height:36px;border-radius:18px;
     color:var(--tx);cursor:pointer;transition:background .14s}
   #lptv-view-playing .lv-vol-hint .lv-vol-ico:hover{background:rgba(255,255,255,.14)}
-  #lptv-view-playing .lv-vol-hint .lv-vol-track{position:relative;width:8px;height:170px;
-    border-radius:4px;background:var(--glass-2-active-fill);overflow:hidden;
+  #lptv-view-playing .lv-vol-hint .lv-vol-track{position:relative;width:160px;height:6px;
+    border-radius:3px;background:var(--glass-2-active-fill);overflow:hidden;
     cursor:pointer;touch-action:none}
-  #lptv-view-playing .lv-vol-hint .lv-vol-fill{position:absolute;left:0;right:0;bottom:0;
-    height:0;border-radius:4px;background:#4d7cfe;transition:height .15s ease;
+  #lptv-view-playing .lv-vol-hint .lv-vol-fill{position:absolute;left:0;top:0;bottom:0;
+    width:0;border-radius:3px;background:#4d7cfe;transition:width .15s ease;
     pointer-events:none}
+  #lptv-view-playing .lv-vol-hint .lv-vol-val{font-family:Inter,sans-serif;font-size:14px;
+    font-weight:600;color:var(--tx);min-width:34px;text-align:right;line-height:1.2}
+  /* 播放控制栏左段: 频道信息块 (设计稿 台标+频道文字+直播标记); 手机端隐藏只留按钮 */
+  #lptv-view-playing .lv-play-chinfo{display:flex;align-items:center;gap:12px;margin-left:16px;min-width:0}
+  #lptv-view-playing .lv-play-chlogo{width:44px;height:44px;border-radius:12px;background:var(--logo);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+  #lptv-view-playing .lv-play-chlogo img{width:100%;height:100%;object-fit:contain}
+  #lptv-view-playing .lv-play-chmeta{min-width:0}
+  #lptv-view-playing .lv-play-chname{font-size:17px;font-weight:600;color:var(--tx);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;line-height:1.25}
+  #lptv-view-playing .lv-play-live{display:flex;align-items:center;gap:5px;font-size:12px;
+    font-weight:600;color:rgb(239,68,68);margin-top:2px}
+  #lptv-view-playing .lv-play-live .lv-live-dot{width:6px;height:6px;border-radius:50%;
+    background:rgb(239,68,68)}
+  #lptv-root.mobile #lptv-view-playing .lv-play-chinfo{display:none}
 
   /* 播放控制栏 (状态3): 默认隐藏, root.show-controls 时显示 */
   #lptv-view-playing .lv-play-controls{position:absolute;left:64px;right:64px;bottom:52px;
@@ -3627,7 +3642,8 @@
       '<div class="lv-play-mask-top"></div><div class="lv-play-mask-bottom"></div>' +
       // 播放界面不再显示右上角 hover 时间胶囊（只保留顶部渐变遮罩与控制栏）
       '<div class="lv-vol-hint" id="lv-vol-hint"><span class="lv-vol-ico" id="lv-vol-ico"></span>' +
-        '<div class="lv-vol-track"><div class="lv-vol-fill" id="lv-vol-fill"></div></div></div>' +
+        '<div class="lv-vol-track"><div class="lv-vol-fill" id="lv-vol-fill"></div></div>' +
+        '<span class="lv-vol-val" id="lv-vol-val">100</span></div>' +
       '<div class="lv-play-controls">' +
         '<div class="lv-progress-row">' +
           '<div class="lv-prog-name-wrap"><span class="lv-prog-ico">' + RI.play + '</span>' +
@@ -3635,7 +3651,11 @@
           '<div class="lv-prog-track" id="lv-prog-track"><div class="lv-prog-fill" id="lv-prog-fill" style="width:0%"></div><div class="lv-prog-dot" id="lv-prog-dot" style="left:0%"></div></div>' +
           '<div class="lv-prog-time"><span id="lv-prog-start">--:--</span><span class="sep">/</span><span id="lv-prog-end">--:--</span></div></div>' +
         '<div class="lv-glass-bar">' +
-          '<div class="lv-bar-col left"><button class="lv-bar-btn" id="lv-b-ch"><span class="ico">' + RI.live + '</span><span>频道</span></button></div>' +
+          '<div class="lv-bar-col left">' +
+            '<button class="lv-bar-btn" id="lv-b-ch"><span class="ico">' + RI.live + '</span><span>频道</span></button>' +
+            '<div class="lv-play-chinfo"><span class="lv-play-chlogo" id="lv-play-logo"></span>' +
+              '<div class="lv-play-chmeta"><div class="lv-play-chname" id="lv-play-name">--</div>' +
+                '<span class="lv-play-live"><i class="lv-live-dot"></i>直播中</span></div></div></div>' +
           '<div class="lv-bar-col center">' +
             '<div class="lv-bar-center-row">' +
               '<button class="lv-bar-btn lv-bar-home" id="lv-b-home"><span class="ico">' + RI.home + '</span><span>首页</span></button>' +
@@ -4217,8 +4237,11 @@
     var vol = cfg.muted ? 0 : (cfg.volume != null ? cfg.volume : 1);
     var ico = document.getElementById("lv-vol-ico");
     if (ico) ico.innerHTML = cfg.muted ? RI.volMuted : RI.vol;
+    var pct = Math.round(vol * 100);
     var fill = document.getElementById("lv-vol-fill");
-    if (fill) fill.style.height = Math.round(vol * 100) + "%";
+    if (fill) fill.style.width = pct + "%";
+    var val = document.getElementById("lv-vol-val");
+    if (val) val.textContent = pct;
     if (flash) showVolHint();
   }
   /* 浮出音量 HUD (静音图标 + 可拖动进度条), 1.2s 后自动隐藏; 拖动期间保持显示 */
@@ -4233,7 +4256,7 @@
     };
     vh._hideT = setTimeout(doHide, 1200);
   }
-  /* 竖向刻度条: 上下拖动/点击调节 (底部=0, 顶部=1); 悬停/拖动期间保持显示。 */
+  /* 横向刻度条: 左右拖动/点击调节 (左=0, 右=1); 悬停/拖动期间保持显示。 */
   function bindVolHintDrag() {
     var vh = document.getElementById("lv-vol-hint");
     var track = vh ? vh.querySelector(".lv-vol-track") : null;
@@ -4241,8 +4264,8 @@
     track._bound = true;
     function setFromEvent(e) {
       var r = track.getBoundingClientRect();
-      if (r.height <= 0) return;
-      var ratio = Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height));
+      if (r.width <= 0) return;
+      var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       setVolume(ratio);
     }
     track.addEventListener("pointerdown", function (e) {
