@@ -1832,7 +1832,7 @@
   #lptv-root[data-state=switching] #lptv-view-playing .lv-play-controls{display:none}
   /* 切台页只保留最内圈: 220 圆 + 图标 + 弧; 外层 620/420 两圈已去掉。 */
   #lptv-view-switching .lv-sw-halo3{position:absolute;left:50%;top:50%;
-    width:320px;height:320px;transform:translate(-50%,-50%);border-radius:50%;
+    width:260px;height:260px;transform:translate(-50%,-50%);border-radius:50%;
     background:rgba(56,189,248,.05);border:1px solid rgba(255,255,255,.06);
     animation:lvswbreath 3.2s ease-in-out infinite}
   @keyframes lvswbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
@@ -1896,18 +1896,18 @@
     color:var(--tx2)}
   #lptv-view-switching .lv-sw-center{position:relative;left:auto;top:auto;transform:none;
     display:flex;flex-direction:column;align-items:center;gap:0;animation:none}
-  #lptv-view-switching .lv-sw-ring{width:320px;height:320px;position:relative}
+  #lptv-view-switching .lv-sw-ring{width:260px;height:260px;position:relative}
   /* 转动的不是 SVG 圆而是包它的 HTML 层 (.lv-sw-spin): HTML 层变换在软件合成
      (智慧屏 xpra) 下也会被合成到独立图层, 旋转平滑; 直接转 SVG 圆会每帧重栅格化
      导致"卡卡"。SVG 内只保留静态 -90° 让弧线从顶部起画, 弧线自身不再旋转。 */
-  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:320px;height:320px;
+  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:260px;height:260px;
     transform-origin:center;will-change:transform;animation:lvswring 1.6s linear infinite}
   #lptv-view-switching .lv-sw-ring svg{display:block;width:100%;height:100%;
     transform:rotate(-90deg)}
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
-  #lptv-view-switching .lv-sw-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
+  #lptv-view-switching .lv-sw-ring .num img{width:60px;height:60px;object-fit:contain;border-radius:18px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
@@ -1938,7 +1938,7 @@
   @media (prefers-reduced-motion: reduce){
     #lptv-view-switching .lv-sw-dot{animation:none;opacity:1}
     #lptv-view-switching .lv-sw-stack{animation:none}
-    #lptv-view-switching .lv-sw-spin{animation:none}
+    /* 切台加载环保留旋转/呼吸动画 (加载指示必须可见) */
     #lptv-view-switching .lv-sw-card{animation:none}
     #lptv-settings,#lptv-settings .lv-set-card-wrap{transition:none}
     #lptv-settings.open .lv-set-card-wrap{transform:none}
@@ -2176,14 +2176,17 @@
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-ch{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab{
-    /* 平涂标签 (设计稿: 未选中 白10% 底 + 描边; 浅色下换成深色微底) */
-    background:rgba(15,23,42,.08);
+    /* 与首页标签一致的浅色胶囊: 白底深色字, 不再用深色半透明底 */
+    background:rgba(255,255,255,.92);
     border:1px solid rgba(15,23,42,.10);
-    box-shadow:none;color:#3a4763;
+    box-shadow:none;color:rgb(51,65,85);
     backdrop-filter:none;-webkit-backdrop-filter:none}
+  #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab:hover,
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab:hover{
+    background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
-    background:#fff;border-color:transparent;color:#0f172a;box-shadow:none}
+    background:#fff;border-color:rgba(15,23,42,.10);color:rgb(15,23,42);box-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item{
     background:transparent;border:none;box-shadow:none;
@@ -2385,10 +2388,11 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-set-title svg{color:#3a4763}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-close{background:rgba(15,23,42,.08);
     border-color:rgba(15,23,42,.12);color:#3a4763}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt{background:rgba(15,23,42,.08);
-    border-color:rgba(15,23,42,.1);color:#3a4763}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt{background:rgba(255,255,255,.92);
+    border-color:rgba(15,23,42,.1);color:rgb(51,65,85)}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:hover{background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:#fff;
-    border-color:transparent;color:#0f172a}
+    border-color:rgba(15,23,42,.1);color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-group-title{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.08);box-shadow:none}
