@@ -1933,7 +1933,7 @@
   #lptv-root.mobile #lptv-view-playing .lv-nav-vol{display:none}
   #lptv-root.mobile #lptv-view-playing .lv-vol-hint{display:none!important}
   /* 设置面板: 手机宽度下铺满 (640px 固定宽会在窄屏被裁掉左侧) */
-  #lptv-root.mobile #lptv-settings .lv-set-card-wrap{width:100%;padding:24px 16px}
+  #lptv-root.mobile #lptv-settings .lv-set-card-wrap{width:620px;max-width:100%;padding:28px;box-sizing:border-box}
   /* 控制条只保留 频道/节目单：音量走手机系统媒体音量（无按钮），首页视图隐藏。 */
   #lptv-root.mobile #lptv-view-playing .lv-bar-home,
   #lptv-root.mobile #lptv-view-playing .lv-bar-vol{display:none}
