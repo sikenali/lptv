@@ -1336,26 +1336,26 @@
     padding:56px 100px 56px;overflow:hidden}
   #lptv-view-home .lv-home-top{display:flex;align-items:center;justify-content:space-between;
     height:56px;flex-shrink:0}
-  /* 品牌标识: 36px 猫+电视图标 (icon.png) + 下方 LPTV, 纵向 gap4 */
-  #lptv-view-home .lv-brand{display:flex;flex-direction:column;align-items:center;gap:4px}
+  /* 品牌标识: 36px 猫+电视图标 + 右侧 LPTV (并排, 字母放大) */
+  #lptv-view-home .lv-brand{display:flex;flex-direction:row;align-items:center;gap:10px}
   #lptv-view-home .lv-brand-icon{width:36px;height:36px;border-radius:11px;overflow:hidden;display:flex;align-items:center;
     justify-content:center;background:transparent;color:#fff}
   #lptv-view-home .lv-brand-icon img{width:100%;height:100%;object-fit:contain;display:block}
   #lptv-view-home .lv-brand-icon svg{width:17px;height:17px}
-  #lptv-view-home .lv-brand-text{font-size:16px;font-weight:800;letter-spacing:.3px}
+  #lptv-view-home .lv-brand-text{font-size:26px;font-weight:800;letter-spacing:.5px;line-height:1}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
   #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:16px}
   #lptv-view-home .lv-theme-toggle{width:40px;height:40px;border-radius:20px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);color:var(--tx);
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--tx);
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
-  #lptv-view-home .lv-theme-toggle:hover{background:var(--glass-2-hover-fill);transform:scale(1.06)}
+  #lptv-view-home .lv-theme-toggle:hover{background:rgba(255,255,255,.2);transform:scale(1.06)}
   #lptv-view-home .lv-settings-btn{width:40px;height:40px;border-radius:20px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);color:var(--tx);
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--tx);
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
-  #lptv-view-home .lv-settings-btn:hover{background:var(--glass-2-hover-fill);transform:scale(1.06)}
+  #lptv-view-home .lv-settings-btn:hover{background:rgba(255,255,255,.2);transform:scale(1.06)}
   /* 主题/设置按钮: 只显示图标, 不再有悬停文字标签 */
   #lptv-view-home .lv-hbtn-wrap{position:relative;display:flex;align-items:center;justify-content:center}
   /* 顶栏左侧时间/日期: 纯文字 (设计稿, 无底板/无磨砂) */
@@ -1364,7 +1364,9 @@
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-view-home .lv-time-row{display:flex;align-items:flex-end;gap:6px}
   #lptv-view-home .lv-time-area .lv-clock-time{font-size:48px;font-weight:300;letter-spacing:.5px;line-height:1}
-  #lptv-view-home .lv-time-area .lv-clock-date{font-size:13px;font-weight:400;line-height:1.31;color:rgba(255,255,255,.5)}
+  #lptv-view-home .lv-time-area .lv-clock-ampm{font-size:16px;font-weight:400;line-height:1.25;
+    color:rgba(255,255,255,.6);margin-bottom:2px}
+  #lptv-view-home .lv-time-area .lv-clock-date{font-size:15px;font-weight:400;line-height:1.31;color:rgba(255,255,255,.8)}
   /* 顶栏按钮: 设计稿为平涂半透色 (不做磨砂) */
   #lptv-view-home .lv-theme-toggle,
   #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1406,6 +1408,10 @@
     box-shadow:0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45);
     transform:translateY(-2px)}
   #lptv-view-home .lv-card-top{display:flex;align-items:flex-start;justify-content:space-between;height:48px}
+  #lptv-view-home .lv-card-topright{display:flex;align-items:center;gap:8px}
+  #lptv-view-home .lv-card-fav{display:flex;align-items:center;justify-content:center;border:none;
+    background:none;padding:0;cursor:pointer;line-height:1;transition:transform .15s}
+  #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
   /* 台标位: 设计稿 48x48 圆角13 */
   #lptv-view-home .lv-card-logo{width:48px;height:48px;border-radius:13px;background:var(--logo);
     display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
@@ -1701,11 +1707,9 @@
   #lptv-view-right .lv-right-item.focus{box-shadow:0 0 0 2px rgba(56,189,248,.55)}
   #lptv-view-right .lv-right-time{width:46px;flex-shrink:0;font-family:Inter,sans-serif;
     font-size:12px;font-weight:500;color:rgb(148,163,184)}
-  #lptv-view-right .lv-right-item.now .lv-right-time{color:rgb(56,189,248)}
   #lptv-view-right .lv-right-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
   #lptv-view-right .lv-right-pt{font-size:14px;font-weight:400;color:rgb(148,163,184);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #lptv-view-right .lv-right-item.now .lv-right-pt{color:#fff;font-weight:600}
   #lptv-view-right .lv-right-prog{display:flex;align-items:center;gap:8px}
   #lptv-view-right .lv-right-prog .track{width:220px;height:4px;border-radius:2px;
     background:var(--glass-2-active-fill);position:relative;flex-shrink:0}
@@ -2067,7 +2071,7 @@
     --glass-3-fill:rgba(255,255,255,.70);
     --glass-3-stroke:rgba(255,255,255,.78);
     --glass-sel-stroke:rgba(20,35,60,.18);
-    --tab-ind-fill:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
+    --tab-ind-fill:rgb(15,23,42);
     --sheen:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 45%,transparent 60%);
     --line:rgba(20,35,60,.08);
     --tx:#1a2233;--tx2:#3a4763;--tx3:#5a6b8c;--tx-weak:#8a94ab;
@@ -2103,7 +2107,8 @@
     color:rgb(15,23,42);transform:scale(1.06)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-time-area{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-clock-time{color:rgb(15,23,42)}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-clock-date{color:rgb(100,116,139)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-clock-ampm{color:rgb(100,116,139)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-clock-date{color:rgb(71,85,105)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-last{
     background:none;border:none;box-shadow:none;
     color:#5a6b8c;text-shadow:none;
@@ -2184,9 +2189,14 @@
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab:hover,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab:hover{
     background:#fff;color:rgb(51,65,85)}
+  #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab:not(.on):hover,
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab:not(.on):hover{
+    background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
-    background:#fff;border-color:rgba(15,23,42,.10);color:rgb(15,23,42);box-shadow:none}
+    background:rgb(15,23,42);border-color:transparent;color:#fff;box-shadow:none}
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
+    color:rgba(255,255,255,.72)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item{
     background:transparent;border:none;box-shadow:none;
@@ -2391,8 +2401,9 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt{background:rgba(255,255,255,.92);
     border-color:rgba(15,23,42,.1);color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:hover{background:#fff;color:rgb(51,65,85)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:#fff;
-    border-color:rgba(15,23,42,.1);color:rgb(15,23,42)}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:not(.on):hover{background:#fff;color:rgb(51,65,85)}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:rgb(15,23,42);
+    border-color:transparent;color:#fff}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-group-title{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.08);box-shadow:none}
@@ -2664,6 +2675,8 @@
   #lptv-view-left .lv-left-panel::before,
   #lptv-view-right .lv-right-panel::before,
   #lptv-settings .lv-set-card-wrap::before,
+  #lptv-settings .lv-set-row::before,
+  #lptv-settings .lv-set-row::after,
   #lptv-view-home .lv-card::before,
   #lptv-view-home .lv-card::after,
   #lptv-view-left .lv-left-item::before,
@@ -2678,6 +2691,37 @@
   #lptv-view-left .lv-left-tab:not(.on):hover,
   #lptv-view-right .lv-right-tab:not(.on):hover{background:rgba(255,255,255,.06)}
 
+  /* 浅色主题: 播放控件栏 (白底深字, 不做磨砂) */
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-play-controls{
+    background:rgba(245,248,254,.97);box-shadow:0 20px 60px rgba(30,45,80,.18)}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-prog-time{color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-playing #lv-prog-end{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-prog-track{background:rgba(15,23,42,.12)}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-btn{background:rgba(15,23,42,.06);color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-ch .lv-nav-btn.on{background:#fff;color:#0f172a}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-label{color:#3a4763}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-ch .lv-nav-label{color:#0f172a}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-play-chname{color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-play-chprog{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-vol-hint{background:rgba(255,255,255,.94);
+    border-color:rgba(15,23,42,.10)}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-vol-hint .lv-vol-track{background:rgba(15,23,42,.12)}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-vol-hint .lv-vol-val{color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-vol-hint .lv-vol-ico{color:#1a2233}
+  /* 浅色主题: 切台加载页 (浅底深字/深图标) */
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-dim{background:#eef3fa}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-num-big{color:#0f172a}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-num-tag{background:rgba(15,23,42,.06);
+    color:#3a4763}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-info-name{color:#0f172a}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-info-prog{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-loading-t{color:#0f172a}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-loading-s,
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-bottom{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-halo3{background:rgba(56,189,248,.06);
+    border-color:rgba(15,23,42,.06)}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-ring svg circle:not(.lv-sw-arc){
+    stroke:rgba(15,23,42,.12)}
   /* ============ 透色玻璃 (设计稿): 面板/控件背景不做磨砂 ============
      设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"; 用户要求各界面去掉磨砂背景。
      统一覆盖所有面板/控件/卡片的 backdrop-filter, 保留半透明底色。 */
@@ -4920,12 +4964,15 @@
   /* 设计稿首页: 频道卡片网格 (状态1) */
   function _homeClock() {
     var d = new Date();
-    var hh = String(d.getHours()).padStart(2, "0");
+    var h24 = d.getHours();
+    var ampm = h24 < 12 ? "AM" : "PM";
+    var h12 = h24 % 12; if (h12 === 0) h12 = 12;
+    var hh = String(h12).padStart(2, "0");
     var mm = String(d.getMinutes()).padStart(2, "0");
     var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
-    // 顶栏左侧: 24 小时制 HH:MM, 日期 "M月D日 周X"
+    // 顶栏左侧: 12 小时制 HH:MM + 动态 AM/PM, 日期 "M月D日 周X"
     return '<span class="lv-time-row"><span class="lv-clock-time">' + hh + ':' + mm +
-      '</span></span>' +
+      '</span><span class="lv-clock-ampm">' + ampm + '</span></span>' +
       '<span class="lv-clock-date">' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd + '</span>';
   }
   /* 品牌 logo 图源: 优先壳层注入的图标 (Electron data URI); 网页版回退
@@ -5203,7 +5250,12 @@
       html += '<div class="lv-card' + cur + focus + '" data-pid="' + c.pid + '">' +
         '<div class="lv-card-top"><span class="lv-card-logo">' +
           (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
-          '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">直播中</span></span></div>' +
+          '<span class="lv-card-topright">' +
+            (active === "收藏"
+              ? '<button class="lv-card-fav" data-pid="' + c.pid + '" aria-label="取消收藏">' +
+                '<svg viewBox="0 0 24 24" width="16" height="16" fill="rgb(239,68,68)"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
+                '</button>' : '') +
+          '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">直播中</span></span></span></div>' +
         '<div class="lv-card-bottom"><div class="lv-card-meta"><div class="lv-card-name">' + c.name +
           '</div>' + (prog ? '<div class="lv-card-prog">' + prog + '</div>' : '') + '</div>' +
         '<span class="lv-card-num">' + chNum(c, gi[c.pid]) + '</span></div></div>';
@@ -5238,6 +5290,13 @@
       card.addEventListener("click", function () {
         lptv._fsOnClick = !!cfg.clickFullscreen;   // 点击频道默认全屏 (仅非全屏时进入)
         switchChannel(card.getAttribute("data-pid"));
+      });
+    });
+    // 收藏卡片的爱心: 点击取消收藏 (不触发切台)
+    view.querySelectorAll(".lv-card-fav").forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        toggleFav(b.getAttribute("data-pid"));
       });
     });
     var prevBtn = view.querySelector("#lv-home-prev"), nextBtn = view.querySelector("#lv-home-next");
@@ -5361,13 +5420,13 @@
       var idx = lptv.channels.indexOf(c) + 1;
       var fav = (cfg.favs || []).indexOf(String(c.pid)) >= 0;
       return '<div class="lv-left-item' + (cur ? ' cur' : '') + '" data-pid="' + c.pid + '">' +
-        '<button class="lv-left-fav' + (fav ? ' on' : '') + '" data-fav-pid="' + c.pid + '" ' +
-          'aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="' + (fav ? '取消收藏' : '收藏') + '" ' +
-          'title="' + (fav ? '取消收藏' : '收藏') + '">' + _heartIcon() + '</button>' +
         '<span class="lv-left-logo">' + (logoSrc ? '<img src="' + logoSrc + '" alt="">' : '') + '</span>' +
         '<div class="lv-left-meta"><div class="lv-left-name">' + c.name + '</div>' +
           '<div class="lv-left-sub">' + (cur ? (idx + ' · 播放中') : String(idx)) + '</div></div>' +
         '<div class="lv-left-prog">' + (nowProgOf(c.pid) || '') + '</div>' +
+        '<button class="lv-left-fav' + (fav ? ' on' : '') + '" data-fav-pid="' + c.pid + '" ' +
+          'aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="' + (fav ? '取消收藏' : '收藏') + '" ' +
+          'title="' + (fav ? '取消收藏' : '收藏') + '">' + _heartIcon() + '</button>' +
         '<span class="lv-left-chev">' + (cur
           ? '<span class="chev-play"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" ' +
             'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -5552,10 +5611,11 @@
           pct + '%"></i></span></span>'
         : (isPast ? '<span class="lv-right-status">已结束</span>'
           : '<button class="lv-right-book' + (booked ? ' on' : '') + '" data-key="' + bk + '">' +
-            '<span class="ic">' + (booked
-              ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
-              : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>') +
-            '</span>' + (booked ? '已预约' : '预约') + '</button>');
+            '<span class="ic"><svg class="bell" viewBox="0 0 24 24" width="13" height="13" fill="' +
+              (booked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" ' +
+              'stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>' +
+              '<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>' +
+            (booked ? '已预约' : '预约') + '</button>');
       return '<div class="lv-right-item' + (isNow ? ' now' : '') + '">' +
         '<span class="lv-right-time">' + (isNow ? '现在' : _epgTime(p.s0)) + '</span>' +
         '<div class="lv-right-meta"><div class="lv-right-pt">' + p.name + '</div></div>' +
