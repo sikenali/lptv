@@ -158,16 +158,19 @@
     trace.clockFs = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).fontSize : '';
     trace.clockDate = q('.lv-clock-date') ? q('.lv-clock-date').textContent : '';
     trace.brandText = q('.lv-brand-text') ? q('.lv-brand-text').textContent : '';
+    trace.themeIconW = q('#lv-theme-toggle svg') ? q('#lv-theme-toggle svg').getAttribute('width') : '';
     trace.hbtnLabelColor = q('.lv-hbtn-label') ? getComputedStyle(q('.lv-hbtn-label')).color : '';
     trace.topOk = (trace.topTimeLeft >= 0 && trace.topTimeLeft <= 200) &&
       (trace.topBrandRight >= window.innerWidth - 120) &&
       (trace.topTimeBlur === 'none' || trace.topTimeBlur === '') &&
       (trace.topBtnBlur === 'none' || trace.topBtnBlur === '') &&
       trace.clockAmpm && trace.clockFs === '48px' && trace.clockDate.indexOf('月') >= 0 &&
-      trace.brandText === 'LPTV' && trace.hbtnLabelColor !== 'rgba(0, 0, 0, 0)';
+      trace.brandText === 'LPTV' && trace.hbtnLabelColor !== 'rgba(0, 0, 0, 0)' &&
+      trace.themeIconW === '18';
     // Task 2: 天际线矢量背景 + 浅色主题 token
     trace.skyline = !!q('.lv-home-bg svg');
     trace.skyLayers = document.querySelectorAll('.lv-home-sky .sky-back, .lv-home-sky .sky-mid, .lv-home-sky .sky-front').length;
+    trace.homeBgColor = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundColor : '';
     try {
       // 无头 Chrome 下 background 过渡的动画时钟不随 virtual-time 推进, 读 computed
       // 会拿到切换前的颜色。测试期间临时关掉过渡, 读最终值后再恢复。
@@ -195,6 +198,7 @@
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skyline || trace.skyLayers < 3 ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
+        trace.homeBgColor !== 'rgb(6, 13, 22)' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
         trace.lightTabColor !== 'rgb(51, 65, 85)' ||
         trace.lightTabBg !== 'rgb(15, 23, 42)' ||
