@@ -54,7 +54,19 @@
         { name: 'CCTV-2 测试', pid: '600001802', category: '央视' },
         { name: 'CCTV-3 测试', pid: '600001803', category: '央视' },
         { name: 'CCTV-4 测试', pid: '600001804', category: '央视' },
-        { name: '湖南卫视 测试', pid: '600001900', category: '卫视' }
+        { name: '湖南卫视 测试', pid: '600001900', category: '卫视' },
+        { name: 'CCTV-5 测试', pid: '600001901', category: '央视' },
+        { name: 'CCTV-6 测试', pid: '600001902', category: '央视' },
+        { name: 'CCTV-7 测试', pid: '600001903', category: '央视' },
+        { name: 'CCTV-8 测试', pid: '600001904', category: '央视' },
+        { name: 'CCTV-9 测试', pid: '600001905', category: '央视' },
+        { name: 'CCTV-10 测试', pid: '600001906', category: '央视' },
+        { name: 'CCTV-11 测试', pid: '600001907', category: '央视' },
+        { name: 'CCTV-12 测试', pid: '600001908', category: '央视' },
+        { name: 'CCTV-13 测试', pid: '600001909', category: '央视' },
+        { name: 'CCTV-14 测试', pid: '600001910', category: '央视' },
+        { name: 'CCTV-15 测试', pid: '600001911', category: '央视' },
+        { name: 'CCTV-17 测试', pid: '600001912', category: '央视' }
       ]);
     },
     get_ui_state: function () {
@@ -289,6 +301,11 @@
     trace.leftTabBorderW = q('.lv-left-tab:not(.on)') ? getComputedStyle(q('.lv-left-tab:not(.on)')).borderTopWidth : '';
     trace.leftIconSvg = !!q('.lv-left-item .lv-left-chev svg');
     trace.leftRowBg = q('.lv-left-item:not(.cur)') ? getComputedStyle(q('.lv-left-item:not(.cur)')).backgroundColor : '';
+    // 页码指示随滚动位置更新 (设计稿 N/M 页)
+    var _ll = q('#lv-left-list');
+    if (_ll) _ll.scrollTop = 12 * 66;
+    await new Promise(function (r) { setTimeout(r, 120); });
+    trace.leftPage = (q('#lv-left-foot-right') || {}).textContent || '';
     click(item);
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
@@ -297,7 +314,7 @@
     trace.swNumRow = !!q('#lv-sw-num-row');
     trace.swName = (q('#lv-sw-name-row') || {}).textContent || '';
     trace.swArcs = document.querySelectorAll('.lv-sw-ring .lv-sw-arc').length;
-    // 设计稿 be42-8: 560 呼吸环 + 中心 logo 文件 + 加载文字 + 底部提示 + 动画
+    // 设计稿 be42-8: 320 呼吸环 + 中心 logo 文件 + 加载文字 + 底部提示 + 动画
     trace.swRingW = q('.lv-sw-ring') ? Math.round(parseFloat(getComputedStyle(q('.lv-sw-ring')).width)) : 0;
     trace.swLoading = !!q('.lv-sw-loading-t');
     trace.swBottom = !!q('.lv-sw-bottom');
@@ -319,9 +336,10 @@
         trace.leftBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.leftTabBorderW) - 1) > .5 ||
         !trace.leftIconSvg || trace.leftRowBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.leftPage.indexOf('2 /') !== 0 ||
         trace.leftBeforeShadow !== 'none' ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
-        trace.swRingW !== 560 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
+        trace.swRingW !== 320 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
         !trace.swIconImg || trace.swAnim === 'none' || trace.swBreath === 'none' ||
         trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');

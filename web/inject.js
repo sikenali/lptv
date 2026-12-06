@@ -107,32 +107,51 @@
     if (document.getElementById("lptv-bootmask")) return;
     var icon = window.__LPTV_ICON_SRC || "";
     var st = el("style", { id: "lptv-bootmask-style" });
-    // 与 splash.js 同一套品牌等待视觉(图标跳动 + 渐变横线), 避免"品牌 splash →
-    // 纯黑转圈 → 首页"的视觉断层; splash 兜底淡出或 reload 无 splash 时都无缝。
+    // 与 splash.js 同一套品牌等待视觉(首页天际线背景 + 三色旋转加载环), 避免
+    // "品牌 splash → 纯黑转圈 → 首页"的视觉断层; splash 兜底淡出或 reload 无 splash 时都无缝。
     st.textContent =
-      "#lptv-bootmask{position:fixed;inset:0;background:#04070d;z-index:2147483003;" +
-      "display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}\n" +
-      "#lptv-bootmask .lptv-bmask-ico{width:clamp(84px,20vw,132px);height:clamp(84px,20vw,132px);" +
-      "object-fit:contain;filter:drop-shadow(0 0 24px rgba(120,160,255,.28));" +
-      "animation:lptvbmaskbounce 1.5s infinite}\n" +
-      "#lptv-bootmask .lptv-bmask-bar{width:min(340px,64vw);height:4px;border-radius:2px;" +
-      "position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(255,77,66,.4)," +
-      "rgba(247,201,72,.4),rgba(42,212,137,.4),rgba(79,168,255,.4))}\n" +
-      "#lptv-bootmask .lptv-bmask-bar::after{content:\"\";position:absolute;top:0;left:0;" +
-      "height:100%;width:42%;border-radius:2px;background:linear-gradient(90deg,#FF4D42," +
-      "#F7C948,#2AD489,#4FA8FF);animation:lptvbmaskbar 1.4s ease-in-out infinite}\n" +
+      "#lptv-bootmask{position:fixed;inset:0;background:rgba(6,13,22,1);z-index:2147483003;" +
+      "display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px}\n" +
+      "#lptv-bootmask .lptv-bmask-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}\n" +
+      "#lptv-bootmask .lptv-bmask-bg svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}\n" +
+      "#lptv-bootmask .lptv-bmask-bg::after{content:\"\";position:absolute;inset:0;" +
+      "background:rgba(6,10,18,.45)}\n" +
+      "#lptv-bootmask .sky-back{fill:#1a3c60}\n" +
+      "#lptv-bootmask .sky-mid{fill:#0a1726}\n" +
+      "#lptv-bootmask .sky-front{fill:#234a70}\n" +
+      "#lptv-bootmask .lptv-bmask-ring{width:320px;height:320px;position:relative}\n" +
+      "#lptv-bootmask .lptv-bmask-halo{position:absolute;left:50%;top:50%;width:320px;height:320px;" +
+      "transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);" +
+      "border:1px solid rgba(255,255,255,.06);animation:lptvbmaskbreath 3.2s ease-in-out infinite}\n" +
+      "#lptv-bootmask .lptv-bmask-spin{position:absolute;inset:0;width:320px;height:320px;" +
+      "transform-origin:center;will-change:transform;animation:lptvbmaskring 1.6s linear infinite}\n" +
+      "#lptv-bootmask .lptv-bmask-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}\n" +
+      "#lptv-bootmask .lptv-bmask-ring .num{position:absolute;inset:0;display:flex;" +
+      "align-items:center;justify-content:center}\n" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:72px;height:72px;object-fit:contain;" +
+      "border-radius:22px;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}\n" +
       "#lptv-bootmask .lptv-bmask-tip{font-size:15px;font-family:sans-serif;" +
       "color:rgba(255,255,255,.55);letter-spacing:.5px}\n" +
-      "@keyframes lptvbmaskbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-14%)}}\n" +
-      "@keyframes lptvbmaskbar{0%{transform:translateX(0)}50%{transform:translateX(138%)}" +
-      "100%{transform:translateX(0)}}\n" +
-      "@media (prefers-reduced-motion:reduce){#lptv-bootmask .lptv-bmask-ico," +
-      "#lptv-bootmask .lptv-bmask-bar::after{animation:none}}";
+      "@keyframes lptvbmaskring{to{transform:rotate(360deg)}}\n" +
+      "@keyframes lptvbmaskbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}" +
+      "50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}\n" +
+      "@media (prefers-reduced-motion:reduce){#lptv-bootmask .lptv-bmask-spin," +
+      "#lptv-bootmask .lptv-bmask-halo{animation:none}}";
     (document.head || document.documentElement).appendChild(st);
     var m = el("div", { id: "lptv-bootmask" });
-    if (icon) m.appendChild(el("img", { class: "lptv-bmask-ico", src: icon, alt: "LPTV" }));
-    m.appendChild(el("div", { class: "lptv-bmask-bar" }));
-    m.appendChild(el("div", { class: "lptv-bmask-tip", text: "LPTV正在路上..." }));
+    var bg = el("div", { class: "lptv-bmask-bg", html: _skylineSvg() });
+    m.appendChild(bg);
+    var ring = el("div", { class: "lptv-bmask-ring", html:
+      '<div class="lptv-bmask-halo"></div><div class="lptv-bmask-spin"><svg viewBox="0 0 560 560" fill="none">' +
+      '<circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>' +
+      '</svg></div><div class="num"></div>' });
+    var num = ring.querySelector(".num");
+    if (icon) num.appendChild(el("img", { src: icon, alt: "LPTV" }));
+    m.appendChild(ring);
+    m.appendChild(el("div", { class: "lptv-bmask-tip", text: "LPTV LOADING ..." }));
     // 8s 后文案切换: 与 splash.js 一致, 长时间启动时让等待有进展感。
     setTimeout(function () {
       try {
@@ -142,7 +161,7 @@
     }, 8000);
     (document.body || document.documentElement).appendChild(m);
     // 独立兜底: boot() 后续任何一步抛异常、或根本没跑到末尾的
-    // setTimeout(removeBootmask), 黑幕也不能永久停留在"LPTV正在路上"。
+    // setTimeout(removeBootmask), 黑幕也不能永久停留在"LPTV LOADING ..."。
     // (此前 boot 抛错 → 15s 兜底计时器永远不建 → 用户看到永久卡启动动画)
     setTimeout(removeBootmask, 20000);
   }
@@ -1557,9 +1576,9 @@
     cursor:pointer;background:rgba(255,255,255,.12);color:#fff;
     display:flex;align-items:center;justify-content:center;transition:background .16s}
   #lptv-view-playing .lv-nav-btn:hover{background:rgba(255,255,255,.2)}
+  /* 频道按钮默认不再显示选中/焦点态 (与主页/节目单一致, 不默认高亮) */
   #lptv-view-playing .lv-nav-ch .lv-nav-btn.on{background:#fff;color:rgb(15,23,42)}
   #lptv-view-playing .lv-nav-label{font-size:12px;font-weight:500;color:rgb(203,213,225);line-height:1.25}
-  #lptv-view-playing .lv-nav-ch .lv-nav-label{font-weight:700;color:#fff}
   #lptv-view-playing .lv-nav-btn .ico{display:flex;align-items:center}
   #lptv-view-playing .lv-nav-btn .ico svg{width:21px;height:21px}
   #lptv-view-playing .lv-bar-vol.muted{color:#ff8a8a}
@@ -1802,7 +1821,7 @@
   #lptv-root[data-state=switching] #lptv-view-playing .lv-play-controls{display:none}
   /* 切台页只保留最内圈: 220 圆 + 图标 + 弧; 外层 620/420 两圈已去掉。 */
   #lptv-view-switching .lv-sw-halo3{position:absolute;left:50%;top:50%;
-    width:560px;height:560px;transform:translate(-50%,-50%);border-radius:50%;
+    width:320px;height:320px;transform:translate(-50%,-50%);border-radius:50%;
     background:rgba(56,189,248,.05);border:1px solid rgba(255,255,255,.06);
     animation:lvswbreath 3.2s ease-in-out infinite}
   @keyframes lvswbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
@@ -1866,18 +1885,18 @@
     color:var(--tx2)}
   #lptv-view-switching .lv-sw-center{position:relative;left:auto;top:auto;transform:none;
     display:flex;flex-direction:column;align-items:center;gap:0;animation:none}
-  #lptv-view-switching .lv-sw-ring{width:560px;height:560px;position:relative}
+  #lptv-view-switching .lv-sw-ring{width:320px;height:320px;position:relative}
   /* 转动的不是 SVG 圆而是包它的 HTML 层 (.lv-sw-spin): HTML 层变换在软件合成
      (智慧屏 xpra) 下也会被合成到独立图层, 旋转平滑; 直接转 SVG 圆会每帧重栅格化
      导致"卡卡"。SVG 内只保留静态 -90° 让弧线从顶部起画, 弧线自身不再旋转。 */
-  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:560px;height:560px;
+  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:320px;height:320px;
     transform-origin:center;will-change:transform;animation:lvswring 1.6s linear infinite}
   #lptv-view-switching .lv-sw-ring svg{display:block;width:100%;height:100%;
     transform:rotate(-90deg)}
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
-  #lptv-view-switching .lv-sw-ring .num img{width:132px;height:132px;object-fit:contain;border-radius:40px;
+  #lptv-view-switching .lv-sw-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
@@ -1994,11 +2013,11 @@
   #lptv-root.mobile #lptv-view-right .lv-right-book{height:44px;padding:0 14px;border-radius:22px;font-size:13px}
   #lptv-root.mobile #lptv-view-right .lv-right-foot{height:16px;margin-top:8px;font-size:10px}
   /* 切台页按手机尺寸重排（动画/结构不变） */
-  #lptv-root.mobile #lptv-view-switching .lv-sw-ring{width:160px;height:160px}
-  #lptv-root.mobile #lptv-view-switching .lv-sw-spin{inset:-1px;width:162px;height:162px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-ring{width:120px;height:120px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-spin{inset:0;width:120px;height:120px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-ring svg{width:100%;height:100%}
-  #lptv-root.mobile #lptv-view-switching .lv-sw-halo3{width:140px;height:140px}
-  #lptv-root.mobile #lptv-view-switching .lv-sw-ring .num img{width:70px;height:70px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-halo3{width:104px;height:104px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-ring .num img{width:52px;height:52px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-stack{gap:16px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-card{width:300px;padding:12px 14px;border-radius:16px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-card-main{gap:10px}
@@ -3839,7 +3858,7 @@
                 '<span class="lv-live-badge"><i class="lv-live-dot"></i><span class="lv-live-text">LIVE</span></span></div>' +
                 '<div class="lv-play-chprog" id="lv-play-prog">--</div></div></div></div>' +
           '<div class="lv-bar-col center">' +
-            '<div class="lv-nav-item lv-nav-ch"><button class="lv-nav-btn lv-bar-btn on" id="lv-b-ch"><span class="ico">' + RI.live + '</span></button><span class="lv-nav-label">频道</span></div>' +
+            '<div class="lv-nav-item lv-nav-ch"><button class="lv-nav-btn lv-bar-btn" id="lv-b-ch"><span class="ico">' + RI.live + '</span></button><span class="lv-nav-label">频道</span></div>' +
             '<div class="lv-nav-item lv-nav-home"><button class="lv-nav-btn lv-bar-btn lv-bar-home" id="lv-b-home"><span class="ico">' + RI.home + '</span></button><span class="lv-nav-label">主页</span></div>' +
             '<div class="lv-nav-item lv-nav-epg"><button class="lv-nav-btn lv-bar-btn" id="lv-b-epg"><span class="ico">' + RI.cal + '</span></button><span class="lv-nav-label">节目单</span></div></div>' +
           '<div class="lv-bar-col right">' +
@@ -5358,7 +5377,11 @@
     if (!listEl || !footRight) return;
     var n = listEl.querySelectorAll(".lv-left-item").length;
     var pages = Math.max(1, Math.ceil(n / 12));
-    var page = Math.min(pages, Math.floor(listEl.scrollTop / (66 * 12)) + 1);
+    // 页码跟随滚动进度: 顶部=1, 滚到底=末页 (设计稿 N / M 页)
+    var maxScroll = listEl.scrollHeight - listEl.clientHeight;
+    var page = 1;
+    if (maxScroll > 0) page = 1 + Math.round(listEl.scrollTop / maxScroll * (pages - 1));
+    page = Math.min(pages, Math.max(1, page));
     footRight.textContent = page + " / " + pages + " 页";
   }
   function renderLeftPanel() {
