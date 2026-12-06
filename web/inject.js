@@ -1374,12 +1374,12 @@
   #lptv-view-home .lv-home-next.focus{outline:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40)}
   #lptv-view-home .lv-home-cards{display:flex;align-items:stretch;gap:22px;min-width:0}
-  /* 频道卡片: 300x190 / 圆角20 / 内边距22 (设计稿 8b01-8) */
-  #lptv-view-home .lv-card{width:300px;height:190px;box-sizing:border-box;padding:22px;border-radius:20px;
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);box-shadow:0 10px 30px rgba(0,0,0,.28);
+  /* 频道卡片 (设计稿 cd01-8): 平涂深色 rgba(17,24,39,.92), 无边框/无磨砂 */
+  #lptv-view-home .lv-card{width:300px;height:190px;box-sizing:border-box;padding:22.67px;border-radius:20px;
+    background:rgba(17,24,39,.92);border:none;box-shadow:0 10px 30px rgba(0,0,0,.28);
     cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;
     position:relative;transition:background .16s,transform .16s,box-shadow .16s}
-  #lptv-view-home .lv-card:hover{background:var(--glass-2-active-fill);transform:translateY(-2px);
+  #lptv-view-home .lv-card:hover{background:rgba(17,24,39,.98);transform:translateY(-2px);
     box-shadow:0 16px 40px rgba(0,0,0,.4)}
   /* 正在播放卡片: 设计稿选中卡 = 白色卡片 + 深色文字 */
   #lptv-view-home .lv-card.cur{background:rgb(255,255,255);border-color:transparent;

@@ -127,6 +127,10 @@
     trace.homePrevNext = !!(q('#lv-home-prev') && q('#lv-home-next'));
     var _hc = q('#lv-home-cards');
     trace.homeNoOverflow = _hc ? (_hc.scrollWidth <= _hc.clientWidth + 2) : false;
+    // 设计稿 cd01-8: 未选中卡片平涂 rgba(17,24,39,.92), 无边框/无磨砂
+    var _nc = q('#lv-home-cards .lv-card:not(.cur):not(.focus)');
+    trace.cardBg = _nc ? getComputedStyle(_nc).backgroundColor : '';
+    trace.cardBorderW = _nc ? getComputedStyle(_nc).borderTopWidth : '';
     try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
     trace.homeFocusCard = !!q('#lv-home-cards .lv-card.focus');
     var _ftab = q('#lv-home-tabs .lv-home-tab[data-group="收藏"]');
@@ -167,12 +171,23 @@
     try {
       root().setAttribute('data-theme', 'light');
       trace.lightTabColor = q('.lv-home-tab') ? getComputedStyle(q('.lv-home-tab')).color : '';
+      trace.lightTabBg = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).backgroundColor : '';
+      trace.lightCardBg = q('#lv-home-cards .lv-card') ? getComputedStyle(q('#lv-home-cards .lv-card')).backgroundColor : '';
+      trace.lightCardBorder = q('#lv-home-cards .lv-card') ? getComputedStyle(q('#lv-home-cards .lv-card')).borderTopColor : '';
+      trace.lightTopBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
+      trace.lightTopBtnBorder = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopColor : '';
+      trace.lightClockColor = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).color : '';
+      trace.lightLabelColor = q('.lv-hbtn-label') ? getComputedStyle(q('.lv-hbtn-label')).color : '';
+      trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
+      trace.lightDotBg = q('.lv-home-page-dot:not(.on)') ? getComputedStyle(q('.lv-home-page-dot:not(.on)')).backgroundColor : '';
+      trace.lightTipsColor = q('.lv-home-tips') ? getComputedStyle(q('.lv-home-tips')).color : '';
       root().removeAttribute('data-theme');
     } catch (e) { trace.lightTabColor = ''; }
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skyline || trace.skyLayers < 3 ||
+        trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
