@@ -350,7 +350,7 @@
         trace.leftPage.indexOf('2 /') !== 0 ||
         trace.leftBeforeShadow !== 'none' ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
-        trace.swRingW !== 320 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
+        trace.swRingW !== 260 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
         !trace.swIconImg || trace.swAnim === 'none' || trace.swBreath === 'none' ||
         trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');
@@ -547,6 +547,63 @@
         !trace.leftFavRemoved || !trace.favHomeGone) {
       return finish(false, 'fav-heart');
     }
+
+    // 7) 卡片右上角直播标记: 当前频道卡显示"直播中", 其余卡仅红点
+    var _liveBadge = q('#lv-home-cards .lv-card.cur .lv-card-top .lv-live-badge');
+    var _liveCurText = _liveBadge ? _liveBadge.querySelector('.lv-live-text') : null;
+    var _liveNorText = q('#lv-home-cards .lv-card:not(.cur) .lv-live-text');
+    trace.liveBadgeCur = !!_liveBadge;
+    trace.liveCurTextShown = _liveCurText ? getComputedStyle(_liveCurText).display !== 'none' : false;
+    trace.liveNorTextHidden = _liveNorText ? getComputedStyle(_liveNorText).display === 'none' : false;
+    trace.liveDotColor = _liveBadge ? getComputedStyle(_liveBadge.querySelector('.lv-live-dot')).backgroundColor : '';
+    trace.liveBadgeRight = _liveBadge ? Math.round(_liveBadge.getBoundingClientRect().right) : 0;
+    var _liveCardEl = q('#lv-home-cards .lv-card.cur');
+    trace.liveCardRight = _liveCardEl ? Math.round(_liveCardEl.getBoundingClientRect().right) : 0;
+    if (!trace.liveBadgeCur || !trace.liveCurTextShown || !trace.liveNorTextHidden ||
+        trace.liveDotColor !== 'rgb(239, 68, 68)' ||
+        trace.liveBadgeRight < trace.liveCardRight - 40) {
+      return finish(false, 'live-badge');
+    }
+
+    // 8) 播放中回首页静音, 点频道恢复播放并解除静音 (既有逻辑不得变化)
+    click(q('#lv-home-cards .lv-card.cur'));
+    await waitFor(function () { return state() === 'playing'; }, 3000);
+    trace.playBeforeHomeMuted = window.__lptv.video ? !!window.__lptv.video.muted : null;
+    click(q('#lv-b-home'));
+    await waitFor(function () { return state() === 'home'; }, 2000);
+    trace.homeMuteOn = !!(window.__lptv._homeMuted && window.__lptv.video && window.__lptv.video.muted);
+    click(q('#lv-home-cards .lv-card.cur'));
+    await waitFor(function () { return state() === 'playing'; }, 3000);
+    trace.homeMuteCleared = !window.__lptv._homeMuted && !window.__lptv.video.muted;
+    if (trace.playBeforeHomeMuted !== false || !trace.homeMuteOn || !trace.homeMuteCleared) {
+      return finish(false, 'home-mute');
+    }
+
+    // 9) 浅色主题标签: 频道/节目单/设置标签与首页一致白底黑字
+    var _ltEls = Array.prototype.slice.call(document.querySelectorAll('.lv-left-tab,.lv-right-tab,.lv-set-opt'));
+    _ltEls.forEach(function (el) { el.style.transition = 'none'; });
+    root().setAttribute('data-theme', 'light');
+    function _ltStyle(sel) {
+      var el = q(sel);
+      return el ? { bg: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color } : null;
+    }
+    trace.lightLeftTab = _ltStyle('.lv-left-tab:not(.on)');
+    trace.lightLeftTabOn = _ltStyle('.lv-left-tab.on');
+    trace.lightRightTab = _ltStyle('.lv-right-tab:not(.on)');
+    trace.lightSetTab = _ltStyle('.lv-set-opt:not(.on)');
+    trace.lightSetTabOn = _ltStyle('.lv-set-opt.on');
+    root().removeAttribute('data-theme');
+    _ltEls.forEach(function (el) { el.style.transition = ''; });
+    function _ltOk(x) {
+      return !!x && x.bg === 'rgba(255, 255, 255, 0.92)' && x.color === 'rgb(51, 65, 85)';
+    }
+    function _ltOnOk(x) {
+      return !!x && x.bg === 'rgb(255, 255, 255)' && x.color === 'rgb(15, 23, 42)';
+    }
+    trace.lightTabsOk = _ltOk(trace.lightLeftTab) && _ltOk(trace.lightRightTab) &&
+      _ltOk(trace.lightSetTab) && _ltOnOk(trace.lightLeftTabOn) && _ltOnOk(trace.lightSetTabOn);
+    if (!trace.lightTabsOk) return finish(false, 'light-tabs');
+
     finish(true, 'ok');
   })();
 })();
