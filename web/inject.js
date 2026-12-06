@@ -1587,19 +1587,20 @@
   /* 左侧频道面板 (状态4) — 设计稿 dcc-1: 液态玻璃面板 + 圆角控件 */
   #lptv-view-left{position:absolute;inset:0;background:rgba(6,10,18,.5)}
   #lptv-view-left .lv-left-panel{position:absolute;left:0;top:0;bottom:0;width:440px;box-sizing:border-box;
-    background:rgba(17,24,39,.96);border:none;
+    background:rgba(17,24,39,.96);border:none;border-right:1px solid rgba(148,163,184,.25);
     box-shadow:24px 0 60px rgba(0,0,0,.5);
-    display:flex;flex-direction:column;padding:28px;gap:16px}
+    display:flex;flex-direction:column;padding:28px 28.67px 28px 28px;gap:16px}
   #lptv-view-left .lv-left-head{display:flex;align-items:center;justify-content:space-between;
     flex-shrink:0}
   #lptv-view-left .lv-left-title{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}
   #lptv-view-left .lv-left-title svg{width:19px;height:19px;opacity:.9}
   #lptv-view-left .lv-left-count{font-size:12px;font-weight:400;color:rgb(148,163,184)}
   #lptv-view-left .lv-left-tabs{display:flex;gap:8px;flex-shrink:0}
-  #lptv-view-left .lv-left-tab{flex:1;padding:9px 0;border-radius:9999px;border:none;
+  #lptv-view-left .lv-left-tab{flex:1;padding:9px 0;border-radius:9999px;
+    border:1px solid rgba(255,255,255,.2);
     background:rgba(255,255,255,.1);color:rgb(226,232,240);font-size:14px;font-weight:500;
     cursor:pointer;text-align:center;transition:background .14s,color .14s}
-  #lptv-view-left .lv-left-tab.on{background:#fff;color:rgb(15,23,42);font-weight:700}
+  #lptv-view-left .lv-left-tab.on{background:#fff;border-color:transparent;color:rgb(15,23,42);font-weight:700}
   #lptv-view-left .lv-left-list{flex:1;overflow-y:auto;padding:0;display:flex;
     flex-direction:column;gap:6px;scrollbar-width:none;-ms-overflow-style:none}
   #lptv-view-left .lv-left-list::-webkit-scrollbar{width:0;height:0}
@@ -1618,33 +1619,38 @@
     text-overflow:ellipsis;white-space:nowrap}
   #lptv-view-left .lv-left-prog{flex:1;min-width:0;font-size:12px;font-weight:400;color:rgb(203,213,225);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #lptv-view-left .lv-left-chev{font-size:19px;line-height:1;color:rgb(148,163,184);flex-shrink:0}
+  #lptv-view-left .lv-left-chev{display:flex;align-items:center;line-height:1;
+    color:rgb(148,163,184);flex-shrink:0}
+  #lptv-view-left .lv-left-chev svg{width:19px;height:19px}
   #lptv-view-left .lv-left-item.cur .lv-left-name{color:rgb(15,23,42);font-weight:700}
   #lptv-view-left .lv-left-item.cur .lv-left-sub{color:rgb(2,132,199);font-weight:600}
   #lptv-view-left .lv-left-item.cur .lv-left-prog{color:rgb(51,65,85);font-weight:600}
-  #lptv-view-left .lv-left-item.cur .lv-left-chev{font-size:17px;color:rgb(15,23,42)}
+  #lptv-view-left .lv-left-item.cur .lv-left-chev{color:rgb(15,23,42)}
+  #lptv-view-left .lv-left-item.cur .lv-left-chev svg{width:17px;height:17px}
   #lptv-view-left .lv-left-foot{flex-shrink:0;display:flex;align-items:center;
     justify-content:space-between;font-size:12px;color:rgb(148,163,184)}
 
   /* 右侧节目单面板 (状态5) — 设计稿 d542-8: 透色平涂面板 */
   #lptv-view-right{position:absolute;inset:0;background:rgba(6,10,18,.5)}
   #lptv-view-right .lv-right-panel{position:absolute;right:0;top:0;bottom:0;width:520px;box-sizing:border-box;
-    background:rgba(17,24,39,.96);border:none;
+    background:rgba(17,24,39,.96);border:none;border-left:1px solid rgba(148,163,184,.25);
     box-shadow:-24px 0 60px rgba(0,0,0,.5);
-    display:flex;flex-direction:column;padding:28px;gap:16px}
+    display:flex;flex-direction:column;padding:28px 28px 28px 28.67px;gap:16px}
   #lptv-view-right .lv-right-head{display:flex;align-items:center;justify-content:space-between;
     flex-shrink:0}
   #lptv-view-right .lv-right-title{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}
   #lptv-view-right .lv-right-title svg{width:19px;height:19px;opacity:.9}
   #lptv-view-right .lv-right-ch{font-size:12px;font-weight:400;color:rgb(148,163,184)}
   #lptv-view-right .lv-right-tabs{display:flex;gap:8px;flex-shrink:0}
-  #lptv-view-right .lv-right-tab{flex:1;padding:7px 0;border-radius:12px;border:none;
+  #lptv-view-right .lv-right-tab{flex:1;padding:7.67px 0.67px;border-radius:12px;
+    border:1px solid rgba(255,255,255,.2);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
     background:rgba(255,255,255,.1);color:rgb(226,232,240);cursor:pointer;
     transition:background .14s,color .14s}
   #lptv-view-right .lv-right-tab .dt{font-size:13px;font-weight:500;line-height:1.38}
   #lptv-view-right .lv-right-tab .dw{font-size:10px;font-weight:400;line-height:1.3;color:rgb(148,163,184)}
-  #lptv-view-right .lv-right-tab.on{background:#fff;color:rgb(15,23,42)}
+  #lptv-view-right .lv-right-tab.on{background:#fff;border-color:transparent;
+    padding:7px 0;color:rgb(15,23,42)}
   #lptv-view-right .lv-right-tab.on .dt{font-weight:700}
   #lptv-view-right .lv-right-tab.on .dw{font-weight:600;color:rgb(71,85,105)}
   #lptv-view-right .lv-right-list{flex:1;overflow-y:auto;padding:0;display:flex;
@@ -1682,11 +1688,13 @@
     border:1px solid rgba(77,124,254,.6);color:#fff;font-size:13px;font-weight:600}
   #lptv-view-right .lv-right-badge .dot{width:6px;height:6px;border-radius:3px;background:var(--accent2)}
   #lptv-view-right .lv-right-book{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;
-    padding:4.67px 10.67px;border-radius:9999px;border:none;background:transparent;
+    padding:4.67px 10.67px;border-radius:9999px;background:transparent;
+    border:1px solid rgb(56,189,248);
     color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1.27}
   #lptv-view-right .lv-right-book .ic{font-size:13px;line-height:1.5}
   #lptv-view-right .lv-right-book:hover{background:rgba(56,189,248,.12)}
-  #lptv-view-right .lv-right-book.on{color:rgb(226,232,240);font-weight:500}
+  #lptv-view-right .lv-right-book.on{color:rgb(226,232,240);font-weight:500;
+    border-color:rgba(255,255,255,.25)}
   #lptv-view-right .lv-right-book.on:hover{background:rgba(255,255,255,.08)}
   #lptv-view-right .lv-right-empty{display:flex;align-items:center;justify-content:center;
     padding:40px 0;font-size:14px;font-weight:400;color:var(--tx3)}
@@ -2132,41 +2140,33 @@
   #lptv-root[data-theme=light] #lptv-view-right{background:rgba(236,242,250,.55)}
   /* 冷灰玻璃侧栏: 比芯片更重 (更深的底色 + 更强模糊), 芯片叠在其上才有层次 */
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-panel{
-    background:rgba(245,248,254,.97);border:none;
+    background:rgba(245,248,254,.97);border:none;border-right:1px solid rgba(15,23,42,.12);
     box-shadow:24px 0 70px rgba(24,40,70,.20)}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-panel{
-    background:rgba(245,248,254,.97);border:none;
+    background:rgba(245,248,254,.97);border:none;border-left:1px solid rgba(15,23,42,.12);
     box-shadow:-24px 0 70px rgba(24,40,70,.20)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-title,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-title{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-ch{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab{
-    /* 未选中标签用浅色轨道 (深色玻璃芯片), 白色指示条才有对比 */
-    background:linear-gradient(180deg,rgba(20,35,60,.08),rgba(20,35,60,.04));
-    border:1px solid rgba(20,35,60,.10);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
-    color:#3a4763;
-    backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%)}
+    /* 平涂标签 (设计稿: 未选中 白10% 底 + 描边; 浅色下换成深色微底) */
+    background:rgba(15,23,42,.08);
+    border:1px solid rgba(15,23,42,.10);
+    box-shadow:none;color:#3a4763;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
-    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
-    border-color:rgba(77,124,254,.42);color:#1a2233;
-    box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(77,124,254,.14),0 8px 22px rgba(30,45,80,.12)}
+    background:#fff;border-color:transparent;color:#0f172a;box-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item{
-    background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.60));
-    border:1px solid rgba(255,255,255,.74);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 0 0 1px rgba(24,40,70,.05),
-      0 2px 10px rgba(30,45,80,.06);
-    backdrop-filter:blur(16px) saturate(170%);-webkit-backdrop-filter:blur(16px) saturate(170%)}
+    background:transparent;border:none;box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item:hover,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item:hover{
-    background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.74))}
+    background:rgba(15,23,42,.05)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item.cur{
-    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
-    border-color:rgba(77,124,254,.48);
-    box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(77,124,254,.14),0 10px 26px rgba(30,45,80,.12)}
+    background:#fff;border:none;box-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-num{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item.cur .lv-left-num{color:#4d7cfe}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-logo{background:#f4f6fb}
@@ -2175,11 +2175,9 @@
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-prog{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-foot{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item.now{
-    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.82));
-    border-color:rgba(77,124,254,.48);
-    box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(77,124,254,.14)}
-  #lptv-root[data-theme=light] #lptv-view-right .lv-right-item.focus{border-color:var(--accent2);
-    box-shadow:0 0 0 2px rgba(77,124,254,.35),0 12px 30px rgba(30,45,80,.16)}
+    background:#fff;border:none;box-shadow:none}
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-item.focus{
+    box-shadow:0 0 0 2px rgba(77,124,254,.35)}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-time{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item.now .lv-right-time{color:#4d7cfe}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-pt{color:#5a6b8c}
@@ -2190,11 +2188,10 @@
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-badge{background:rgba(77,124,254,.14);
     border-color:rgba(77,124,254,.45);color:#3157d8}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-book{
-    background:linear-gradient(180deg,rgba(255,255,255,.80),rgba(255,255,255,.58));
-    border:1px solid rgba(255,255,255,.72);color:#1a2233;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 0 0 1px rgba(24,40,70,.04)}
-  #lptv-root[data-theme=light] #lptv-view-right .lv-right-book.on{background:var(--accent);
-    border-color:var(--accent2);color:#fff}
+    background:transparent;border:1px solid rgb(56,189,248);color:rgb(2,132,199);
+    box-shadow:none}
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-book.on{
+    background:transparent;border-color:rgba(15,23,42,.25);color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-foot{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-foot .warn{color:#8a94ab}
   /* 面板画面区的胶囊/场景文字 (浅色画面区上不能再沿用白色文字) */
@@ -2632,12 +2629,23 @@
   #lptv-view-home .lv-home-tips,
   #lptv-view-home .lv-home-last{font-size:13px}
 
-  /* 平涂面板/卡片 (设计稿): 去掉玻璃高光边与光带, 只保留纯色背景 */
+  /* 平涂面板/卡片 (设计稿): 去掉玻璃高光边、颗粒与光带, 只保留纯色背景 */
   #lptv-view-left .lv-left-panel::before,
   #lptv-view-right .lv-right-panel::before,
   #lptv-settings .lv-set-card-wrap::before,
   #lptv-view-home .lv-card::before,
-  #lptv-view-home .lv-card::after{box-shadow:none!important;background:none!important}
+  #lptv-view-home .lv-card::after,
+  #lptv-view-left .lv-left-item::before,
+  #lptv-view-right .lv-right-item::before,
+  #lptv-view-left .lv-left-item::after,
+  #lptv-view-right .lv-right-item::after{box-shadow:none!important;background:none!important}
+  /* 频道/节目单列表与标签: 平涂无内高光; hover 只用纯色微亮 */
+  #lptv-view-left .lv-left-tab,#lptv-view-left .lv-left-item,
+  #lptv-view-right .lv-right-tab,#lptv-view-right .lv-right-item{box-shadow:none}
+  #lptv-view-left .lv-left-item:not(.cur):hover,
+  #lptv-view-right .lv-right-item:not(.now):hover,
+  #lptv-view-left .lv-left-tab:not(.on):hover,
+  #lptv-view-right .lv-right-tab:not(.on):hover{background:rgba(255,255,255,.06)}
 
   /* ============ 透色玻璃 (设计稿): 面板/控件背景不做磨砂 ============
      设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"; 用户要求各界面去掉磨砂背景。
@@ -5298,7 +5306,7 @@
         '<div class="lv-left-meta"><div class="lv-left-name">' + c.name + '</div>' +
           '<div class="lv-left-sub">' + (cur ? (idx + ' · 播放中') : String(idx)) + '</div></div>' +
         '<div class="lv-left-prog">' + (nowProgOf(c.pid) || '') + '</div>' +
-        '<span class="lv-left-chev">›</span>' +
+        '<span class="lv-left-chev">' + RI.play + '</span>' +
         '</div>';
     }).join("");
     listEl.innerHTML = html || '<div style="padding:24px;color:var(--tx3)">暂无频道</div>';
@@ -5326,6 +5334,12 @@
       }
     }
     lptv.channels.forEach(function (c) { getLogoDataUri(c.pid); });
+    // 页码指示随滚动位置更新 (设计稿 "N / M 页"; 每页按 12 行计)
+    if (!listEl._pageBound) {
+      listEl._pageBound = true;
+      listEl.addEventListener("scroll", function () { updateLeftPage(v); });
+    }
+    updateLeftPage(v);
     // 其它频道当前节目: EPG 可能只缓存了当前频道, 按需拉取并就地回填 (不重绘, 保滚动位置)
     var ymd0 = epgYmdOf(0);
     (g ? g.channels : []).forEach(function (c) {
@@ -5338,6 +5352,15 @@
     });
   }
 
+  function updateLeftPage(v) {
+    var listEl = v.querySelector("#lv-left-list");
+    var footRight = v.querySelector("#lv-left-foot-right");
+    if (!listEl || !footRight) return;
+    var n = listEl.querySelectorAll(".lv-left-item").length;
+    var pages = Math.max(1, Math.ceil(n / 12));
+    var page = Math.min(pages, Math.floor(listEl.scrollTop / (66 * 12)) + 1);
+    footRight.textContent = page + " / " + pages + " 页";
+  }
   function renderLeftPanel() {
     var v = lptv.ui && lptv.ui.left;
     if (!v) return;
@@ -5380,12 +5403,7 @@
     if (countEl) countEl.textContent = "共 " + (lptv.channels || []).length + " 个频道";
     var footLeft = v.querySelector("#lv-left-foot-left");
     if (footLeft) footLeft.textContent = "上下键选择频道";
-    var footRight = v.querySelector("#lv-left-foot-right");
-    if (footRight) {
-      var g2 = groups.find(function (x) { return x.key === active; });
-      var n2 = g2 ? g2.channels.length : 0;
-      footRight.textContent = "1 / " + Math.max(1, Math.ceil(n2 / 12)) + " 页";
-    }
+    updateLeftPage(v);
     // 右侧画面区的液态玻璃胶囊: 正在播放 + 时间
     var ch = lptv.channels.find(function (c) { return c.pid === lptv.currentPid; });
     var capLogo = v.querySelector("#lv-left-cap-logo");
@@ -5455,8 +5473,10 @@
           pct + '%"></i></span></span>'
         : (isPast ? '<span class="lv-right-status">已结束</span>'
           : '<button class="lv-right-book' + (booked ? ' on' : '') + '" data-key="' + bk + '">' +
-            '<span class="ic">' + (booked ? '✓' : '＋') + '</span>' +
-            (booked ? '已预约' : '预约') + '</button>');
+            '<span class="ic">' + (booked
+              ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>'
+              : '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>') +
+            '</span>' + (booked ? '已预约' : '预约') + '</button>');
       return '<div class="lv-right-item' + (isNow ? ' now' : '') + '">' +
         '<span class="lv-right-time">' + (isNow ? '现在' : _epgTime(p.s0)) + '</span>' +
         '<div class="lv-right-meta"><div class="lv-right-pt">' + p.name + '</div></div>' +

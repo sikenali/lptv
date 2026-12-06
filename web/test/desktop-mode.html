@@ -282,9 +282,13 @@
     trace.leftPanelW = q('.lv-left-panel').offsetWidth;
     trace.leftRowH = q('.lv-left-item') ? q('.lv-left-item').offsetHeight : 0;
     trace.leftCount = !!q('#lv-left-count');
-    // 设计稿 0f32-8: 面板无描边/无玻璃高光边 (平涂)
+    // 设计稿 0f32-8: 面板右描边 rgba(148,163,184,.25) / 未选中 tab 描边 / 行尾播放图标
     trace.leftBorderW = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).borderRightWidth : '';
+    trace.leftBorderColor = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).borderRightColor : '';
     trace.leftBeforeShadow = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel'), '::before').boxShadow : '';
+    trace.leftTabBorderW = q('.lv-left-tab:not(.on)') ? getComputedStyle(q('.lv-left-tab:not(.on)')).borderTopWidth : '';
+    trace.leftIconSvg = !!q('.lv-left-item .lv-left-chev svg');
+    trace.leftRowBg = q('.lv-left-item:not(.cur)') ? getComputedStyle(q('.lv-left-item:not(.cur)')).backgroundColor : '';
     click(item);
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
@@ -311,7 +315,11 @@
     if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.leftTabs !== 2 ||
         !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
         trace.leftPanelW !== 440 || trace.leftRowH !== 66 || !trace.leftCount ||
-        trace.leftBorderW !== '0px' || trace.leftBeforeShadow !== 'none' ||
+        Math.abs(parseFloat(trace.leftBorderW) - 1) > .5 ||
+        trace.leftBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
+        Math.abs(parseFloat(trace.leftTabBorderW) - 1) > .5 ||
+        !trace.leftIconSvg || trace.leftRowBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.leftBeforeShadow !== 'none' ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
         trace.swRingW !== 560 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
         !trace.swIconImg || trace.swAnim === 'none' || trace.swBreath === 'none' ||
@@ -378,7 +386,8 @@
     _l.epg.cache[_k2] = [
       { name: '节目-已结束', s0: _now2 - 3600, e0: _now2 - 1800 },
       { name: '节目-正在播出', s0: _now2 - 600, e0: _now2 + 1200 },
-      { name: '节目-可预约', s0: _now2 + 3600, e0: _now2 + 5400 }
+      { name: '节目-可预约', s0: _now2 + 3600, e0: _now2 + 5400 },
+      { name: '节目-可预约2', s0: _now2 + 7200, e0: _now2 + 9000 }
     ];
     _l.cfg.epgBooks[_k2 + '|' + (_now2 + 3600)] = 1;
     var _tom2 = new Date(); _tom2.setDate(_tom2.getDate() + 1);
@@ -394,17 +403,40 @@
     trace.epgBookFs = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).fontSize : '';
     trace.epgNow = !!q('.lv-right-item.now');
     trace.epgPast = !!q('.lv-right-item .lv-right-status');
-    // 设计稿 d542-8: 面板 520 / 行高 58
+    // 设计稿 5642-8: 面板 520 / 行高 58 / 左描边 rgba(148,163,184,.25)
     trace.epgPanelW = q('.lv-right-panel').offsetWidth;
     trace.epgBorderW = q('.lv-right-panel') ? getComputedStyle(q('.lv-right-panel')).borderLeftWidth : '';
+    trace.epgBorderColor = q('.lv-right-panel') ? getComputedStyle(q('.lv-right-panel')).borderLeftColor : '';
     trace.epgRowH = q('.lv-right-item') ? q('.lv-right-item').offsetHeight : 0;
+    trace.epgTabBorderW = q('.lv-right-tab:not(.on)') ? getComputedStyle(q('.lv-right-tab:not(.on)')).borderTopWidth : '';
+    trace.epgBookBorderW = q('.lv-right-book:not(.on)') ? getComputedStyle(q('.lv-right-book:not(.on)')).borderTopWidth : '';
+    trace.epgBookBorder = q('.lv-right-book:not(.on)') ? getComputedStyle(q('.lv-right-book:not(.on)')).borderTopColor : '';
+    trace.epgBookedBorder = q('.lv-right-book.on') ? getComputedStyle(q('.lv-right-book.on')).borderTopColor : '';
     click(q('#lv-right-tabs .lv-right-tab[data-off="1"]'));
     await waitFor(function () { return q('#lv-right-empty'); }, 2000);
     trace.epgEmpty = !!q('#lv-right-empty');
+    // 浅色主题: 节目单/频道面板也必须是平涂 (无渐变/无磨砂)
+    var _flatEls = Array.prototype.slice.call(document.querySelectorAll(
+      '.lv-right-item, .lv-right-tab, .lv-right-book'));
+    _flatEls.forEach(function (el) { el.style.transition = 'none'; });
+    root().setAttribute('data-theme', 'light');
+    trace.epgLightFlat = _flatEls.every(function (el) {
+      var cs = getComputedStyle(el);
+      return cs.backgroundImage === 'none' && (cs.backdropFilter === 'none' || cs.backdropFilter === '');
+    });
+    _flatEls.forEach(function (el) { el.style.transition = ''; });
+    root().removeAttribute('data-theme');
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
-        trace.epgPanelW !== 520 || trace.epgRowH !== 58 || trace.epgBorderW !== '0px' ||
+        trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
+        Math.abs(parseFloat(trace.epgBorderW) - 1) > .5 ||
+        trace.epgBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
+        Math.abs(parseFloat(trace.epgTabBorderW) - 1) > .5 ||
+        Math.abs(parseFloat(trace.epgBookBorderW) - 1) > .5 ||
+        trace.epgBookBorder !== 'rgb(56, 189, 248)' ||
+        trace.epgBookedBorder !== 'rgba(255, 255, 255, 0.25)' ||
+                !trace.epgLightFlat ||
         trace.epgNowBg !== 'rgb(255, 255, 255)' || trace.epgNowTime !== '现在' ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px') {
       return finish(false, 'epg');
