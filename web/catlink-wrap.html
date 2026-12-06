@@ -5,37 +5,49 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
 <title>LPTV</title>
 <style>
-  html,body{margin:0;height:100%;background:#04070d;overflow:hidden}
-  #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#04070d}
-  /* 等待动画: 与启动 splash 同款(logo 上下跳动 + 渐变加载轨道), 盖在 xpra 客户端之上,
-     等远端 LPTV 窗口真正绘出首页内容(不是"窗口刚映射、画布还空白")后淡出, 直接露
-     全屏主界面 —— 动画 → 主界面无缝, 中间不留白屏。
+  html,body{margin:0;height:100%;background:#060d16;overflow:hidden}
+  #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#060d16}
+  /* 等待动画: 与启动 splash/切台页一致(首页天际线背景 + 三色旋转加载环/中心图标),
+     盖在 xpra 客户端之上, 等远端 LPTV 窗口真正绘出首页内容(不是"窗口刚映射、画布还空白")
+     后淡出, 直接露全屏主界面 —— 动画 → 主界面无缝, 中间不留白屏。
      —— 目的: 打开 CDE/智慧屏时不显示 xpra 客户端自身的连接/工具 UI, 也不显示远端
      窗口首帧前的空白画布, 只显示"等待动画 → 主界面"。 */
   #lptv-wait{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:clamp(12px,2.6vw,20px);
-    background:#04070d;transition:opacity .45s ease}
+    align-items:center;justify-content:center;gap:18px;
+    background:rgba(6,13,22,1);transition:opacity .45s ease}
   #lptv-wait.out{opacity:0;pointer-events:none}
+  #lptv-wait-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  #lptv-wait-bg svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
+  #lptv-wait-bg .s-back{fill:#1a3c60}
+  #lptv-wait-bg .s-mid{fill:#0a1726}
+  #lptv-wait-bg .s-front{fill:#234a70}
+  #lptv-wait-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.45)}
   #lptv-wait::before{content:"";position:absolute;inset:-24%;pointer-events:none;
     background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}
-  #lptv-wait .ico{width:clamp(84px,20vw,132px);height:clamp(84px,20vw,132px);object-fit:contain;
-    filter:drop-shadow(0 0 24px rgba(120,160,255,.28));animation:lptvBounce 1.5s infinite}
-  #lptv-wait .bar{width:min(340px,64vw);height:4px;border-radius:2px;position:relative;
-    overflow:hidden;
-    background:linear-gradient(90deg,rgba(255,77,66,.4),rgba(247,201,72,.4),rgba(42,212,137,.4),rgba(79,168,255,.4));
-    box-shadow:0 0 12px rgba(120,160,255,.2)}
-  #lptv-wait .bar::after{content:"";position:absolute;top:0;left:0;height:100%;width:42%;
-    border-radius:2px;background:linear-gradient(90deg,#FF4D42,#F7C948,#2AD489,#4FA8FF);
-    box-shadow:0 0 14px rgba(160,190,255,.6);animation:lptvSlide 1.4s ease-in-out infinite}
-  #lptv-wait .tip{margin-top:6px;font-size:15px;font-family:sans-serif;
+  #lptv-wait .ring{width:320px;height:320px;position:relative;z-index:1}
+  #lptv-wait .halo{position:absolute;left:50%;top:50%;width:320px;height:320px;
+    transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);
+    border:1px solid rgba(255,255,255,.06);animation:lptvBreath 3.2s ease-in-out infinite}
+  #lptv-wait .spin{position:absolute;inset:0;width:320px;height:320px;
+    transform-origin:center;will-change:transform;animation:lptvRing 1.6s linear infinite}
+  #lptv-wait .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+  #lptv-wait .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  #lptv-wait .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
+    filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
+  #lptv-wait .tip{position:relative;z-index:1;margin-top:4px;font-size:15px;font-family:sans-serif;
     color:rgba(255,255,255,.55);letter-spacing:.5px}
-  @keyframes lptvBounce{0%{transform:translateY(0);animation-timing-function:cubic-bezier(.33,0,.66,.33)}
-    50%{transform:translateY(-14%);animation-timing-function:cubic-bezier(.33,.66,.66,1)}
-    100%{transform:translateY(0)}}
-  @keyframes lptvSlide{0%{transform:translateX(0)}50%{transform:translateX(138%)}100%{transform:translateX(0)}}
+  /* 小屏/移动端: 与切台页 mobile 尺寸一致 */
+  @media (max-width:900px){
+    #lptv-wait .ring{width:120px;height:120px}
+    #lptv-wait .halo{width:104px;height:104px}
+    #lptv-wait .spin{width:120px;height:120px}
+    #lptv-wait .num img{width:52px;height:52px}}
+  @keyframes lptvRing{to{transform:rotate(360deg)}}
+  @keyframes lptvBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
+    50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
   @media (prefers-reduced-motion:reduce){
-    #lptv-wait .ico{animation:none}
-    #lptv-wait .bar::after{animation:none}}
+    #lptv-wait .spin{animation:none}
+    #lptv-wait .halo{animation:none}}
   /* 连接失败/超时后显示"正在重连"而不是永远转 splash: 首载若一直等不到远端窗口
      (客户端 JS 失败 / WS 不通 / 容器还在启动), 动画会误导用户"永远在路上"。超时后
      换成一目了然的"正在重连"状态, 让用户知道系统仍在尝试; 窗口一回来立刻切回主界面。 */
@@ -58,9 +70,18 @@
      "没有画面"）。LPTV 没有文本输入需求，关闭屏幕键盘。 -->
 <iframe id="lptv-xpra" src="/catlink/?floating_menu=false&keyboard=false" allow="autoplay; fullscreen"></iframe>
 <div id="lptv-wait">
-  <img class="ico" src="icon.png" alt="LPTV" draggable="false">
-  <div class="bar"></div>
-  <div class="tip">LPTV正在路上...</div>
+  <div id="lptv-wait-bg"></div>
+  <div class="ring">
+    <div class="halo"></div>
+    <div class="spin"><svg viewBox="0 0 560 560" fill="none">
+      <circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>
+      <circle cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>
+      <circle cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>
+      <circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>
+    </svg></div>
+    <div class="num"><img src="icon.png" alt="LPTV" draggable="false"></div>
+  </div>
+  <div class="tip">LPTV LOADING ...</div>
 </div>
 <div id="lptv-reconnect">
   <div class="rdot"></div>
@@ -69,6 +90,29 @@
 </div>
 <script>
 (function(){
+  /* 首页同款天际线背景: 与 inject.js 的 _skylineSvg 同一套建筑剪影/配色 */
+  function skylineSvg(){
+    var b=[[0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
+      [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
+      [800,300,60,780],[868,560,56,520],[930,700,66,380],[1004,640,60,440],[1072,430,58,650],
+      [1138,760,60,320],[1204,540,62,540],[1274,660,56,420],[1338,480,60,600],[1406,600,58,480],
+      [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
+      [1806,720,60,360],[1872,620,48,460]];
+    var back=[],mid=[],front=[];
+    b.forEach(function(r){
+      var y=r[1],cls=y<=380?'s-back':(y<=620?'s-mid':'s-front');
+      var rect='<rect class="'+cls+'" x="'+r[0]+'" y="'+y+'" width="'+r[2]+'" height="'+r[3]+'"/>';
+      if(cls==='s-back')back.push(rect);else if(cls==='s-mid')mid.push(rect);else front.push(rect);
+    });
+    back.push('<rect class="s-back" x="200" y="86" width="6" height="40"/>');
+    back.push('<rect class="s-back" x="800" y="266" width="4" height="40"/>');
+    return '<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+
+      back.join('')+mid.join('')+front.join('')+'</svg>';
+  }
+  try{
+    var wbg=document.getElementById('lptv-wait-bg');
+    if(wbg&&!wbg.firstChild)wbg.innerHTML=skylineSvg();
+  }catch(e){}
   var f=document.getElementById('lptv-xpra'), w=document.getElementById('lptv-wait');
   var revealed=false, t=null, uiHidden=false;
   // 502/错误页重试计数。此前只写 `retryN++` 而没有声明: `++` 先读值, 未声明变量

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
- * LPTV 启动动画 —— 单图标 (icon.png) 上下跳动 + 下方渐变横线左右往来 (全覆盖不露YSP)
+ * LPTV 启动动画 —— 首页天际线背景 + 三色旋转加载环/中心图标 (与切台页一致, 全覆盖不露YSP)
  *
  * 由 electron/preload.js 在页面 document-start 同步执行（隔离世界共享 DOM），
  * 直接建 #lptv-splash 遮罩，早于YSP自己的 HTML / JS 解析与首帧绘制。
@@ -80,52 +80,81 @@
   pumpIcon();
 
   /* --- 动画层 -------------------------------------------------------------- */
+  /* 首页同款天际线背景: 与 inject.js 的 _skylineSvg 同一套建筑剪影/配色,
+     让启动等待页看起来就是首页背景, 不再是纯黑底。 */
+  function skylineSvg() {
+    var b = [
+      [0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
+      [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
+      [800,300,60,780],[868,560,56,520],[930,700,66,380],[1004,640,60,440],[1072,430,58,650],
+      [1138,760,60,320],[1204,540,62,540],[1274,660,56,420],[1338,480,60,600],[1406,600,58,480],
+      [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
+      [1806,720,60,360],[1872,620,48,460]
+    ];
+    var back = [], mid = [], front = [];
+    b.forEach(function (r) {
+      var y = r[1];
+      var cls = y <= 380 ? 's-back' : (y <= 620 ? 's-mid' : 's-front');
+      var rect = '<rect class="' + cls + '" x="' + r[0] + '" y="' + y + '" width="' + r[2] + '" height="' + r[3] + '"/>';
+      if (cls === 's-back') back.push(rect);
+      else if (cls === 's-mid') mid.push(rect);
+      else front.push(rect);
+    });
+    back.push('<rect class="s-back" x="200" y="86" width="6" height="40"/>');
+    back.push('<rect class="s-back" x="800" y="266" width="4" height="40"/>');
+    return '<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+      back.join('') + mid.join('') + front.join('') + '</svg>';
+  }
+
   function build() {
     var st = document.createElement('style');
     st.id = 'lptv-splash-style';
     st.textContent = [
       /* 全覆盖: 锁死 html/body 背景与滚动, 官方页无法从缝隙/滚动边缘漏出 */
-      'html.lptv-splash-lock,html.lptv-splash-lock body{background:#04070d!important;',
+      'html.lptv-splash-lock,html.lptv-splash-lock body{background:#060d16!important;',
       '  overflow:hidden!important;height:100%!important}',
       '#lptv-splash{position:fixed;inset:0;z-index:2147483647;overflow:hidden;',
-      '  background:#04070d;display:flex;align-items:center;justify-content:center;',
+      '  background:rgba(6,13,22,1);display:flex;align-items:center;justify-content:center;',
       '  transition:opacity .45s ease}',
       '#lptv-splash.lptv-out{opacity:0;pointer-events:none}',
+      /* 首页同款天际线壁纸 */
+      '.lptv-splash-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}',
+      '.lptv-splash-bg svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}',
+      '.lptv-splash-bg .s-back{fill:#1a3c60}',
+      '.lptv-splash-bg .s-mid{fill:#0a1726}',
+      '.lptv-splash-bg .s-front{fill:#234a70}',
+      '.lptv-splash-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.45)}',
       '#lptv-splash::before{content:"";position:absolute;inset:-24%;pointer-events:none;',
       '  background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}',
-      /* 主视觉: 单图标(icon.png)上方上下跳动; 下方一条连续渐变横线(朱红→金→jade绿→云蓝)
-         为加载轨道, 其上高亮段左右往来滑动 → 加载动画 */
-      '.lptv-wave{display:flex;flex-direction:column;align-items:center;gap:clamp(12px,2.6vw,20px)}',
-      '.lptv-wave-ico{width:clamp(84px,20vw,132px);height:clamp(84px,20vw,132px);object-fit:contain;',
-      '  filter:drop-shadow(0 0 24px rgba(120,160,255,.28));',
-      '  animation:lxBounce 1.5s infinite}',
-      '.lptv-wave-bar{width:min(340px,64vw);height:4px;border-radius:2px;position:relative;',
-      '  overflow:hidden;',
-      '  background:linear-gradient(90deg,rgba(255,77,66,.4),rgba(247,201,72,.4),rgba(42,212,137,.4),rgba(79,168,255,.4));',
-      '  box-shadow:0 0 12px rgba(120,160,255,.2)}',
-      '.lptv-wave-bar::after{content:"";position:absolute;top:0;left:0;height:100%;width:42%;',
-      '  border-radius:2px;',
-      '  background:linear-gradient(90deg,#FF4D42,#F7C948,#2AD489,#4FA8FF);',
-      '  box-shadow:0 0 14px rgba(160,190,255,.6);',
-      '  animation:lxSlide 1.4s ease-in-out infinite}',
+      /* 主视觉: 与切台页同一套三色旋转加载环 + 中心图标, 不再上下跳动/横线 */
+      '.lptv-wave{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:18px}',
+      '.lptv-wave-ring{width:320px;height:320px;position:relative}',
+      '.lptv-wave-halo{position:absolute;left:50%;top:50%;width:320px;height:320px;',
+      '  transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);',
+      '  border:1px solid rgba(255,255,255,.06);animation:lxBreath 3.2s ease-in-out infinite}',
+      '.lptv-wave-spin{position:absolute;inset:0;width:320px;height:320px;',
+      '  transform-origin:center;will-change:transform;animation:lxRing 1.6s linear infinite}',
+      '.lptv-wave-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}',
+      '.lptv-wave-ring .num{position:absolute;inset:0;display:flex;align-items:center;',
+      '  justify-content:center}',
+      '.lptv-wave-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;',
+      '  filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
+      '.lptv-ring-label{font-family:sans-serif;font-weight:700;font-size:26px;line-height:1;',
+      '  letter-spacing:-0.04em;color:#eaf2ff;user-select:none}',
       '.lptv-wave-tip{margin-top:4px;font-size:15px;font-family:sans-serif;',
       '  color:rgba(255,255,255,.55);letter-spacing:.5px}',
-      /* 回退(无图标时): 静态 LPTV 字标, 不转圈 */
-      '.lptv-ring-label{font-family:sans-serif;font-weight:700;',
-      '  font-size:clamp(26px,6vw,54px);line-height:1;letter-spacing:-0.04em;color:#eaf2ff;',
-      '  user-select:none;text-shadow:0 10px 36px rgba(60,130,255,.4);animation:lxIn .9s ease backwards}',
-      /* 上下跳动(单次/周期): 上升快起慢顶(ease-out), 下降慢顶快落(ease-in),
-         顶点/触地速度均为0平滑反转 → 丝滑无顿挫; 每周期只跳一次(单程=周期/2),
-         从容不急促。幅度-14%细腻不过冲。百分比相对图标自身高度, 纯 transform
-         不触发重栅格化, 图标全程清晰; 横线高亮段左右往来(lxSlide)不变。 */
-      '@keyframes lxBounce{0%{transform:translateY(0);animation-timing-function:cubic-bezier(.33,0,.66,.33)}',
-      '  50%{transform:translateY(-14%);animation-timing-function:cubic-bezier(.33,.66,.66,1)}',
-      '  100%{transform:translateY(0)}}',
-      '@keyframes lxSlide{0%{transform:translateX(0)}50%{transform:translateX(138%)}100%{transform:translateX(0)}}',
-      '@keyframes lxIn{from{opacity:0}to{opacity:1}}',
+      '@keyframes lxRing{to{transform:rotate(360deg)}}',
+      '@keyframes lxBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}',
+      '  50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}',
+      /* 小屏/移动端: 与切台页 mobile 尺寸一致 */
+      '@media (max-width:900px){',
+      '  .lptv-wave-ring{width:120px;height:120px}',
+      '  .lptv-wave-halo{width:104px;height:104px}',
+      '  .lptv-wave-spin{width:120px;height:120px}',
+      '  .lptv-wave-ring .num img{width:52px;height:52px}}',
       '@media (prefers-reduced-motion:reduce){',
-      '  .lptv-wave-ico{animation:none}',
-      '  .lptv-wave-bar::after{animation:none}}',
+      '  .lptv-wave-spin{animation:none}',
+      '  .lptv-wave-halo{animation:none}}',
       ''
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
@@ -133,28 +162,35 @@
     var mask = document.createElement('div');
     mask.id = 'lptv-splash';
 
-    /* 主视觉: 单图标(icon.png)在上方上下跳动; 下方连续渐变横线加载轨道 + 高亮段
-       左右往来。始终播放加载动画覆盖官方页; quick 只决定淡出时机(首页就绪即淡出),
-       不再退化成纯深色遮罩。无图标时回退静态字标。 */
+    /* 背景: 首页同款天际线 */
+    var bg = document.createElement('div');
+    bg.className = 'lptv-splash-bg';
+    bg.innerHTML = skylineSvg();
+    mask.appendChild(bg);
+
+    /* 主视觉: 三色旋转加载环 + 中心图标 + LPTV LOADING 文案 (与切台页一致)。
+       始终播放加载动画覆盖官方页; quick 只决定淡出时机(首页就绪即淡出)。
+       无图标时中心回退静态 LPTV 字标。 */
+    var wave = document.createElement('div');
+    wave.className = 'lptv-wave';
+    wave.setAttribute('role', 'img');
+    wave.setAttribute('aria-label', TITLE);
+    var ring = document.createElement('div');
+    ring.className = 'lptv-wave-ring';
+    ring.innerHTML =
+      '<div class="lptv-wave-halo"></div><div class="lptv-wave-spin"><svg viewBox="0 0 560 560" fill="none">' +
+      '<circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>' +
+      '<circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>' +
+      '</svg></div><div class="num"></div>';
+    var num = ring.querySelector('.num');
     if (ICON) {
-      var wave = document.createElement('div');
-      wave.className = 'lptv-wave';
-      wave.setAttribute('role', 'img');
-      wave.setAttribute('aria-label', TITLE);
       var img = document.createElement('img');
-      img.className = 'lptv-wave-ico';
       img.src = ICON;
       img.alt = TITLE;
       img.draggable = false;
-      wave.appendChild(img);
-      var bar = document.createElement('div');
-      bar.className = 'lptv-wave-bar';
-      wave.appendChild(bar);
-      var tip = document.createElement('div');
-      tip.className = 'lptv-wave-tip';
-      tip.textContent = 'LPTV正在路上...';
-      wave.appendChild(tip);
-      mask.appendChild(wave);
+      num.appendChild(img);
       /* 共享给 inject.js 频道切换动画复用(同一图标+配色):
          写入共享 DOM, 跨隔离世界读该节点即可取到 data URI。 */
       try {
@@ -170,8 +206,14 @@
       label.textContent = 'LPTV';
       label.setAttribute('aria-label', TITLE);
       label.setAttribute('role', 'img');
-      mask.appendChild(label);
+      num.appendChild(label);
     }
+    wave.appendChild(ring);
+    var tip = document.createElement('div');
+    tip.className = 'lptv-wave-tip';
+    tip.textContent = 'LPTV LOADING ...';
+    wave.appendChild(tip);
+    mask.appendChild(wave);
 
     /* 锁定页面背景/滚动 (全覆盖), 并挂到 <html> 最稳 */
     var dEl = document.documentElement;
@@ -187,8 +229,8 @@
     // 白闪。先把 html/body 内联设暗（早于 splash 样式表生效），canvas 即暗。
     // !important: 官方页 CSS 可能设白底, 用 important 压住防白闪。
     try {
-      if (document.documentElement) document.documentElement.style.setProperty('background', '#04070d', 'important');
-      if (document.body) document.body.style.setProperty('background', '#04070d', 'important');
+      if (document.documentElement) document.documentElement.style.setProperty('background', '#060d16', 'important');
+      if (document.body) document.body.style.setProperty('background', '#060d16', 'important');
     } catch (e) {}
     if (!mask) { try { mask = build(); } catch (e) {} }
   }
