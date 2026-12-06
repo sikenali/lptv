@@ -279,6 +279,9 @@
     trace.setKRowIcon = !!q('.lv-krow .lv-kico');
     click(q('.lv-set-opt[data-tab="about"]'));
     trace.aboutGap = getComputedStyle(q('#lptv-sec-about')).gap;
+    trace.aboutDesc = q('.lv-about-desc') ? q('.lv-about-desc').textContent : '';
+    trace.aboutSlogan = q('.lv-about-slogan') ? q('.lv-about-slogan').textContent : '';
+    trace.aboutSloganFs = q('.lv-about-slogan') ? getComputedStyle(q('.lv-about-slogan')).fontSize : '';
     trace.aboutFootFs = getComputedStyle(q('.lv-about-foot')).fontSize;
     trace.aboutFootColor = getComputedStyle(q('.lv-about-foot')).color;
     click(q('.lv-set-opt[data-tab="keys"]'));
@@ -297,8 +300,10 @@
         Math.abs(parseFloat(trace.setOptBorderW) - 1) > .5 ||
         trace.setCheckBg !== 'rgba(255, 255, 255, 0.2)' ||
         Math.abs(parseFloat(trace.setKbdBorderW) - 1) > .5 || !trace.setKRowIcon ||
-        trace.aboutGap !== '14px' || trace.aboutFootFs !== '12px' ||
-        trace.aboutFootColor !== 'rgb(100, 116, 139)') {
+        trace.aboutGap !== '14px' || trace.aboutFootFs !== '14px' ||
+        trace.aboutDesc !== 'LPTV是一款专门为懒猫微服打造的远程电视直播客户端。' ||
+        trace.aboutSlogan !== '享受懒在沙发上撸着猫看电视' || trace.aboutSloganFs !== '19px' ||
+        trace.aboutFootColor !== 'rgba(255, 255, 255, 0.72)') {
       return finish(false, 'settings');
     }
 
@@ -460,6 +465,9 @@
     trace.epgBookBorderW = q('.lv-right-book:not(.on)') ? getComputedStyle(q('.lv-right-book:not(.on)')).borderTopWidth : '';
     trace.epgBookBorder = q('.lv-right-book:not(.on)') ? getComputedStyle(q('.lv-right-book:not(.on)')).borderTopColor : '';
     trace.epgBookedBorder = q('.lv-right-book.on') ? getComputedStyle(q('.lv-right-book.on')).borderTopColor : '';
+    trace.bookDisplay = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).display : '';
+    trace.bookAlign = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).alignItems : '';
+    trace.bookIcAlign = q('.lv-right-book .ic') ? getComputedStyle(q('.lv-right-book .ic')).alignItems : '';
     click(q('#lv-right-tabs .lv-right-tab[data-off="1"]'));
     await waitFor(function () { return q('#lv-right-empty'); }, 2000);
     trace.epgEmpty = !!q('#lv-right-empty');
@@ -484,6 +492,7 @@
         Math.abs(parseFloat(trace.epgBookBorderW) - 1) > .5 ||
         trace.epgBookBorder !== 'rgb(56, 189, 248)' ||
         trace.epgBookedBorder !== 'rgba(255, 255, 255, 0.25)' ||
+        (trace.bookDisplay !== 'inline-flex' && trace.bookDisplay !== 'flex') || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
                 !trace.epgLightFlat ||
         trace.epgNowBg !== 'rgb(255, 255, 255)' || trace.epgNowTime !== '现在' ||
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
@@ -616,17 +625,20 @@
     trace.lightRightTabOn = _ltStyle('.lv-right-tab.on');
     trace.lightSetTab = _ltStyle('.lv-set-opt:not(.on)');
     trace.lightSetTabOn = _ltStyle('.lv-set-opt.on');
+    trace.lightNavBtn = _ltStyle('.lv-nav-btn');
     root().removeAttribute('data-theme');
     _ltEls.forEach(function (el) { el.style.transition = ''; });
     function _ltOk(x) {
       return !!x && x.bg === 'rgba(255, 255, 255, 0.92)' && x.color === 'rgb(51, 65, 85)';
     }
     function _ltOnOk(x) {
-      return !!x && x.bg === 'rgb(15, 23, 42)' && x.color === 'rgb(255, 255, 255)';
+      return !!x && x.bg === 'rgb(255, 255, 255)' && x.color === 'rgb(15, 23, 42)';
     }
     trace.lightTabsOk = _ltOk(trace.lightLeftTab) && _ltOk(trace.lightRightTab) &&
       _ltOk(trace.lightSetTab) && _ltOnOk(trace.lightLeftTabOn) && _ltOnOk(trace.lightRightTabOn) &&
-      _ltOnOk(trace.lightSetTabOn);
+      _ltOnOk(trace.lightSetTabOn) &&
+      !!trace.lightNavBtn && trace.lightNavBtn.bg === 'rgb(15, 23, 42)' &&
+      trace.lightNavBtn.color === 'rgb(255, 255, 255)';
     if (!trace.lightTabsOk) return finish(false, 'light-tabs');
 
     // 收藏卡片爱心 + 浅色播放控件/切台页
@@ -647,9 +659,51 @@
     trace.lightSwText = q('.lv-sw-loading-t') ? getComputedStyle(q('.lv-sw-loading-t')).color : '';
     root().setAttribute('data-state', 'playing');
     root().removeAttribute('data-theme');
+    // 9) 预约图标与文字水平对齐
+    click(q('#lv-b-epg'));
+    await waitFor(function () { return state() === 'rightPanel'; }, 2000);
+    click(q('#lv-right-tabs .lv-right-tab[data-off="0"]'));
+    await waitFor(function () { return q('.lv-right-book'); }, 2000);
+    trace.bookDisplay = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).display : '';
+    trace.bookAlign = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).alignItems : '';
+    trace.bookIcAlign = q('.lv-right-book .ic') ? getComputedStyle(q('.lv-right-book .ic')).alignItems : '';
+    click(q('#lv-b-epg'));
+    await waitFor(function () { return state() === 'playing'; }, 2000);
+    // 10/12) 浅色选中态深底白字 + 控件导航图标黑底白字
+    var _selEls = Array.prototype.slice.call(document.querySelectorAll(
+      '.lv-left-tab, .lv-set-opt, .lv-nav-btn'));
+    _selEls.forEach(function (el) { el.style.transition = 'none'; });
+    root().setAttribute('data-theme', 'light');
+    trace.lightTabSelBg = q('.lv-left-tab.on') ? getComputedStyle(q('.lv-left-tab.on')).backgroundColor : '';
+    trace.lightOptSelBg = q('.lv-set-opt.on') ? getComputedStyle(q('.lv-set-opt.on')).backgroundColor : '';
+    trace.lightNavBtnBg = q('.lv-nav-btn') ? getComputedStyle(q('.lv-nav-btn')).backgroundColor : '';
+    trace.lightNavBtnColor = q('.lv-nav-btn') ? getComputedStyle(q('.lv-nav-btn')).color : '';
+    root().removeAttribute('data-theme');
+    _selEls.forEach(function (el) { el.style.transition = ''; });
+    // 11) 左右键翻页/边界切标签
+    click(q('#lv-b-home'));
+    await waitFor(function () { return state() === 'home'; }, 2000);
+    click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
+    await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1500);
+    window.__lptv.homePage = 0;
+    for (var i = 0; i < 6; i++) { try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {} }
+    await new Promise(function (res) { setTimeout(res, 120); });
+    trace.pageTurnKey = window.__lptv.homePage === 1;
+    var _tab0 = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
+    for (var i2 = 0; i2 < 40; i2++) {
+      try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
+      var _nowTab = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
+      if (_nowTab !== _tab0) break;
+    }
+    await new Promise(function (res) { setTimeout(res, 120); });
+    trace.tabAtEdge = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
     if (!trace.favHeart || !trace.favRemoved ||
         trace.lightCtrlBg !== 'rgba(245, 248, 254, 0.97)' || trace.lightProgColor !== 'rgb(26, 34, 51)' ||
-        trace.lightSwDim !== 'rgb(238, 243, 250)' || trace.lightSwText !== 'rgb(15, 23, 42)') {
+        trace.lightSwDim !== 'rgb(238, 243, 250)' || trace.lightSwText !== 'rgb(15, 23, 42)' ||
+        trace.bookDisplay !== 'flex' || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
+        trace.lightTabSelBg !== 'rgb(255, 255, 255)' || trace.lightOptSelBg !== 'rgb(255, 255, 255)' ||
+        trace.lightNavBtnBg !== 'rgb(15, 23, 42)' || trace.lightNavBtnColor !== 'rgb(255, 255, 255)' ||
+        !trace.pageTurnKey || trace.tabAtEdge === '央视') {
       return finish(false, 'fav-heart-light');
     }
     finish(true, 'ok');

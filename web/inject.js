@@ -1721,11 +1721,12 @@
     display:inline-flex;align-items:center;gap:6px;background:rgba(77,124,254,.3);
     border:1px solid rgba(77,124,254,.6);color:#fff;font-size:13px;font-weight:600}
   #lptv-view-right .lv-right-badge .dot{width:6px;height:6px;border-radius:3px;background:var(--accent2)}
-  #lptv-view-right .lv-right-book{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;
+  #lptv-view-right .lv-right-book{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;
     padding:4.67px 10.67px;border-radius:9999px;background:transparent;
     border:1px solid rgb(56,189,248);
     color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1.27}
-  #lptv-view-right .lv-right-book .ic{font-size:13px;line-height:1.5}
+  #lptv-view-right .lv-right-book .ic{display:inline-flex;align-items:center;line-height:1;font-size:13px}
+  #lptv-view-right .lv-right-book .ic svg{display:block;vertical-align:middle}
   #lptv-view-right .lv-right-book:hover{background:rgba(56,189,248,.12)}
   #lptv-view-right .lv-right-book.on{color:rgb(226,232,240);font-weight:500;
     border-color:rgba(255,255,255,.25)}
@@ -2383,9 +2384,9 @@
     margin:0;text-align:center;line-height:1.2}
   #lptv-settings .lv-about-desc{font-size:22px;font-weight:700;color:#fff;line-height:1.2;
     text-align:center}
-  #lptv-settings .lv-about-slogan{font-size:14px;font-weight:400;color:rgb(148,163,184);
-    margin:0;text-align:center;line-height:1.2}
-  #lptv-settings .lv-about-foot{font-size:12px;font-weight:400;color:rgb(100,116,139);
+  #lptv-settings .lv-about-slogan{font-size:19px;font-weight:600;color:rgb(203,213,225);
+    margin:0;text-align:center;line-height:1.3}
+  #lptv-settings .lv-about-foot{font-size:14px;font-weight:400;color:rgba(255,255,255,.72);
     margin:0;text-align:center;line-height:1.2}
 
   /* ---------- 设置侧栏 (浅色液态玻璃) ---------- */
@@ -2420,7 +2421,7 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-about-ver,
   #lptv-root[data-theme=light] #lptv-settings .lv-about-slogan{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-settings .lv-about-desc{color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#8a94ab}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#5a6b8c}
 
   /* ---------- 切台页 ---------- */
   /* 原深色遮罩 + 深色玻璃卡在浅色主题下会变成"深底深字"; 改为浅色遮罩 + 白玻璃卡 */
@@ -2697,9 +2698,10 @@
   #lptv-root[data-theme=light] #lptv-view-playing .lv-prog-time{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-playing #lv-prog-end{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-playing .lv-prog-track{background:rgba(15,23,42,.12)}
-  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-btn{background:rgba(15,23,42,.06);color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-ch .lv-nav-btn.on{background:#fff;color:#0f172a}
-  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-label{color:#3a4763}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-btn{background:#0f172a;color:#fff}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-btn:hover{background:#1e293b;color:#fff}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-ch .lv-nav-btn.on{background:#0f172a;color:#fff}
+  #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-label{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-playing .lv-nav-ch .lv-nav-label{color:#0f172a}
   #lptv-root[data-theme=light] #lptv-view-playing .lv-play-chname{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-playing .lv-play-chprog{color:#5a6b8c}
@@ -2751,6 +2753,15 @@
   #lptv-view-home .lv-settings-btn,
   #lptv-root .lv-signal-notice{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+  /* 浅色主题选中态: 深底白字 (与首页选中标签一致; 置于末尾+important, 防止被并发规则覆盖) */
+  #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on,
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{
+    background:rgb(15,23,42)!important;color:#fff!important;
+    border-color:transparent!important;box-shadow:none!important}
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
+    color:rgba(255,255,255,.72)!important}
 
   `;
 
@@ -2939,6 +2950,25 @@
     t.click();   // tabSwitch 容器监听 → onChange 重建当前组
     return true;
   }
+  /* 首页翻页 (左右键在卡片边缘/翻页钮使用): 成功返回 true */
+  function homeTurnPage(delta) {
+    var view = lptv.ui && lptv.ui.home;
+    if (!view) return false;
+    var groups = { "央视": [], "卫视": [], "收藏": [] };
+    channelGroups().forEach(function (g) { if (groups[g.key]) groups[g.key] = g.channels; });
+    groups["收藏"] = (cfg.favs || []).map(function (pid) {
+      return (lptv.channels || []).find(function (c) { return String(c.pid) === String(pid); });
+    }).filter(Boolean);
+    var list = groups[lptv.homeGroup] || [];
+    var pages = Math.max(1, Math.ceil(list.length / 5));
+    var np = (lptv.homePage || 0) + delta;
+    if (np < 0 || np >= pages) return false;
+    lptv.homePage = np;
+    lptv.homeFocusPid = null;
+    renderHome();
+    applyHomeFocus(null);
+    return true;
+  }
   function moveHomeFocus(dir) {
     var cards = homeCardsList();
     var cur = currentHomeFocus();
@@ -2971,8 +3001,13 @@
       else if (dir === "right") { ok = dx > 2; dist = Math.abs(dx) + Math.abs(dy) * 0.6; }
       if (ok && dist < bestScore) { bestScore = dist; best = c; }
     });
-    if (best) applyHomeFocus(best.getAttribute("data-pid"));
-    else focusHomePageBtn(dir);   // 行边缘: 落翻页钮 (设计稿上一组/下一组)
+    if (best) { applyHomeFocus(best.getAttribute("data-pid")); return; }
+    // 行边缘: 左右键直接翻页; 已到末页则切换标签 (央视/卫视/收藏)
+    if (dir === "left" || dir === "right") {
+      if (!homeTurnPage(dir === "left" ? -1 : 1)) switchHomeTab(dir === "left" ? -1 : 1);
+      return;
+    }
+    focusHomePageBtn(dir);
   }
   /* 长按 OK 收藏 (设计稿: 长按OK收藏): 短按播放, 长按 >=650ms 切换收藏 */
   var _homePressT = null;
@@ -4019,8 +4054,8 @@
           '<section class="lv-set-sec" id="lptv-sec-about">' +
             '<img class="lv-about-logo" id="lptv-about-logo-img" alt="LPTV">' +
             '<div class="lv-about-ver" id="lptv-about-ver">版本 --</div>' +
-            '<div class="lv-about-desc">懒猫微视是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
-            '<div class="lv-about-slogan">为慵懒而生，享直播视听。</div>' +
+            '<div class="lv-about-desc">LPTV是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
+            '<div class="lv-about-slogan">享受懒在沙发上撸着猫看电视</div>' +
             '<div class="lv-about-foot">Powered by LightOS · Made for LCMD</div>' +
           '</section>' +
         '</div>' +
@@ -5300,16 +5335,8 @@
       });
     });
     var prevBtn = view.querySelector("#lv-home-prev"), nextBtn = view.querySelector("#lv-home-next");
-    function turnHomePage(delta) {
-      var np = (lptv.homePage || 0) + delta;
-      if (np < 0 || np >= pages) return;
-      lptv.homePage = np;
-      lptv.homeFocusPid = null;
-      renderHome();
-      applyHomeFocus(null);
-    }
-    if (prevBtn) prevBtn.addEventListener("click", function () { turnHomePage(-1); });
-    if (nextBtn) nextBtn.addEventListener("click", function () { turnHomePage(1); });
+    if (prevBtn) prevBtn.addEventListener("click", function () { homeTurnPage(-1); });
+    if (nextBtn) nextBtn.addEventListener("click", function () { homeTurnPage(1); });
     // 标签栏: 复用 tabSwitch; 首页用选中胶囊态, 隐藏滑动指示条
     var tabsEl = view.querySelector("#lv-home-tabs");
     if (tabsEl) {
