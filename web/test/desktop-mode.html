@@ -175,6 +175,7 @@
         '.lv-home-tab, #lv-home-cards .lv-card, #lv-theme-toggle, .lv-home-page-dot, .lv-home-tips, .lv-hbtn-label'));
       _animEls.forEach(function (el) { if (el) el.style.transition = 'none'; });
       root().setAttribute('data-theme', 'light');
+      trace.lightPanelImg = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).backgroundImage : '';
       trace.lightTabColor = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).color : '';
       trace.lightTabBg = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).backgroundColor : '';
       trace.lightCardBg = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).backgroundColor : '';
@@ -194,7 +195,7 @@
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skyline || trace.skyLayers < 3 ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
-        trace.lightTabColor === 'rgb(255, 255, 255)' ||
+        trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
         trace.lightTabColor !== 'rgb(51, 65, 85)' ||
         trace.lightTabBg !== 'rgb(15, 23, 42)' ||
         trace.lightCardBg !== 'rgba(255, 255, 255, 0.94)' ||
@@ -277,6 +278,9 @@
     trace.leftPanelW = q('.lv-left-panel').offsetWidth;
     trace.leftRowH = q('.lv-left-item') ? q('.lv-left-item').offsetHeight : 0;
     trace.leftCount = !!q('#lv-left-count');
+    // 设计稿 0f32-8: 面板无描边/无玻璃高光边 (平涂)
+    trace.leftBorderW = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).borderRightWidth : '';
+    trace.leftBeforeShadow = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel'), '::before').boxShadow : '';
     click(item);
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
@@ -303,6 +307,7 @@
     if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.leftTabs !== 2 ||
         !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
         trace.leftPanelW !== 440 || trace.leftRowH !== 66 || !trace.leftCount ||
+        trace.leftBorderW !== '0px' || trace.leftBeforeShadow !== 'none' ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
         trace.swRingW !== 560 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
         !trace.swIconImg || trace.swAnim === 'none' || trace.swBreath === 'none' ||
@@ -387,6 +392,7 @@
     trace.epgPast = !!q('.lv-right-item .lv-right-status');
     // 设计稿 d542-8: 面板 520 / 行高 58
     trace.epgPanelW = q('.lv-right-panel').offsetWidth;
+    trace.epgBorderW = q('.lv-right-panel') ? getComputedStyle(q('.lv-right-panel')).borderLeftWidth : '';
     trace.epgRowH = q('.lv-right-item') ? q('.lv-right-item').offsetHeight : 0;
     click(q('#lv-right-tabs .lv-right-tab[data-off="1"]'));
     await waitFor(function () { return q('#lv-right-empty'); }, 2000);
@@ -394,7 +400,7 @@
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
-        trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
+        trace.epgPanelW !== 520 || trace.epgRowH !== 58 || trace.epgBorderW !== '0px' ||
         trace.epgNowBg !== 'rgb(255, 255, 255)' || trace.epgNowTime !== '现在' ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px') {
       return finish(false, 'epg');

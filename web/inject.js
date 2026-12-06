@@ -1592,7 +1592,7 @@
   /* 左侧频道面板 (状态4) — 设计稿 dcc-1: 液态玻璃面板 + 圆角控件 */
   #lptv-view-left{position:absolute;inset:0;background:rgba(6,10,18,.5)}
   #lptv-view-left .lv-left-panel{position:absolute;left:0;top:0;bottom:0;width:440px;box-sizing:border-box;
-    background:rgba(17,24,39,.96);border-right:1px solid rgba(255,255,255,.08);
+    background:rgba(17,24,39,.96);border:none;
     box-shadow:24px 0 60px rgba(0,0,0,.5);
     display:flex;flex-direction:column;padding:28px;gap:16px}
   #lptv-view-left .lv-left-head{display:flex;align-items:center;justify-content:space-between;
@@ -1634,7 +1634,7 @@
   /* 右侧节目单面板 (状态5) — 设计稿 d542-8: 透色平涂面板 */
   #lptv-view-right{position:absolute;inset:0;background:rgba(6,10,18,.5)}
   #lptv-view-right .lv-right-panel{position:absolute;right:0;top:0;bottom:0;width:520px;box-sizing:border-box;
-    background:rgba(17,24,39,.96);border-left:1px solid rgba(255,255,255,.08);
+    background:rgba(17,24,39,.96);border:none;
     box-shadow:-24px 0 60px rgba(0,0,0,.5);
     display:flex;flex-direction:column;padding:28px;gap:16px}
   #lptv-view-right .lv-right-head{display:flex;align-items:center;justify-content:space-between;
@@ -2137,17 +2137,11 @@
   #lptv-root[data-theme=light] #lptv-view-right{background:rgba(236,242,250,.55)}
   /* 冷灰玻璃侧栏: 比芯片更重 (更深的底色 + 更强模糊), 芯片叠在其上才有层次 */
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-panel{
-    background:linear-gradient(180deg,rgba(244,248,254,.76),rgba(232,239,249,.64));
-    border-right:1px solid rgba(255,255,255,.60);
-    box-shadow:24px 0 70px rgba(24,40,70,.20),inset 0 1px 0 rgba(255,255,255,.82),
-      inset -1px 0 0 rgba(20,35,60,.05);
-    backdrop-filter:blur(44px) saturate(180%);-webkit-backdrop-filter:blur(44px) saturate(180%)}
+    background:rgba(245,248,254,.97);border:none;
+    box-shadow:24px 0 70px rgba(24,40,70,.20)}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-panel{
-    background:linear-gradient(180deg,rgba(244,248,254,.76),rgba(232,239,249,.64));
-    border-left:1px solid rgba(255,255,255,.60);
-    box-shadow:-24px 0 70px rgba(24,40,70,.20),inset 0 1px 0 rgba(255,255,255,.82),
-      inset 1px 0 0 rgba(20,35,60,.05);
-    backdrop-filter:blur(44px) saturate(180%);-webkit-backdrop-filter:blur(44px) saturate(180%)}
+    background:rgba(245,248,254,.97);border:none;
+    box-shadow:-24px 0 70px rgba(24,40,70,.20)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-title,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-title{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-ch{color:#5a6b8c}
@@ -2642,6 +2636,13 @@
   #lptv-settings .lv-set-row{font-size:18px;font-weight:600}
   #lptv-view-home .lv-home-tips,
   #lptv-view-home .lv-home-last{font-size:13px}
+
+  /* 平涂面板/卡片 (设计稿): 去掉玻璃高光边与光带, 只保留纯色背景 */
+  #lptv-view-left .lv-left-panel::before,
+  #lptv-view-right .lv-right-panel::before,
+  #lptv-settings .lv-set-card-wrap::before,
+  #lptv-view-home .lv-card::before,
+  #lptv-view-home .lv-card::after{box-shadow:none!important;background:none!important}
 
   /* ============ 透色玻璃 (设计稿): 面板/控件背景不做磨砂 ============
      设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"; 用户要求各界面去掉磨砂背景。
