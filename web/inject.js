@@ -1267,32 +1267,41 @@
   #lptv-root,#lptv-root *{font-family:Inter,"Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC","WenQuanYi Micro Hei",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 
   /* ---- 无边框窗口拖动 (本地桌面有真实 WM) ----
-   * 界面重写移除了顶栏及其 -webkit-app-region:drag 后，xpra/lightos 对无边框窗口
-   * 回退"拖任意处移动窗口"，干扰首页卡片点击/列表滚动。这里显式把拖动手柄
-   * 限定到各视图【顶栏】，内容/交互区标 no-drag 保持可点击可滚动。
+   * 用户反馈"首页/播放画面拖动窗口逻辑不对": 此前把拖动手柄限定到各视图顶栏,
+   * 但播放视图重写后没有可见顶栏元素, 播放画面只剩顶边 40px 隐形条可拖;
+   * 首页也只在顶栏可拖。恢复"拖任意处移动窗口"的观感 —— 首页整块内容区
+   * (含背景/空白) 与播放整个画面都是拖动手柄, 仅真正的交互元素标 no-drag
+   * (卡片/标签/翻页钮/页码/控制栏/音量浮层/面板/测试卡), 不干扰点击与滚动。
    * 容器/xpra(无 WM) 不加 .lptv-native-drag，仍走 JS begin_window_drag(见 main.js)。 */
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-content,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
-  #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-top,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-head,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-head,
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-below{-webkit-app-region:drag;app-region:drag}
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-content,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-foot,
-  #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-top,
-  #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-bottom,
+  /* 首页交互元素 no-drag (可点击): 品牌/主题/设置钮/标签/翻页钮/卡片/页码点 */
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top .lv-brand,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-theme-toggle,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-settings-btn,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-tabs,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-tab,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-row,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-cards,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-card,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-card-fav,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-prev,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-next,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-pages,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-page-dot,
+  /* 播放视图 no-drag (可点击): 控制栏/音量浮层/进度条/测试卡 */
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-controls,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-vol-hint,
+  #lptv-root.lptv-native-drag #lptv-view-playing .lv-prog-track,
+  #lptv-root.lptv-native-drag #lptv-view-playing .lv-testcard,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-scene,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-panel,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-scene,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-panel,
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-card{-webkit-app-region:no-drag;app-region:no-drag}
-  /* 首页顶栏: 拖动只保留在顶栏空白区; logo 与 主题/设置按钮 no-drag (可点击)。
-     时间胶囊不做 no-drag: 它 hover 时才显示, 隐藏时若占 no-drag 会在右上形成
-     隐形死区导致"焦点不准" —— 因此胶囊区域保持可拖动。 */
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top .lv-brand,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-theme-toggle,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-settings-btn{-webkit-app-region:no-drag;app-region:no-drag}
 
   /* ---- 顶边不可见拖拽条 (所有视图统一) ----
    * 各视图可见顶栏已有 drag 区; 这条全透明带把拖拽扩展到窗口最顶边, 播放全屏
@@ -4754,14 +4763,19 @@
       bindMobileDragScroll(root.querySelector("#lv-right-list"));
     }
 
-    /* 顶栏拖动窗口 (容器/xpra 无 WM): 本地桌面走原生 -webkit-app-region:drag,
-       这里只给非原生环境兜底。事件委托到 root, 首页重渲染后依然有效。 */
+    /* 顶栏/背景拖动窗口 (容器/xpra 无 WM): 本地桌面走原生 -webkit-app-region:drag,
+       这里只给非原生环境兜底。事件委托到 root, 首页重渲染后依然有效。
+       与原生 drag 区一致: 首页整块内容区 + 播放画面 + 各视图顶栏都是拖动手柄,
+       交互元素 (卡片/标签/翻页钮/页码/控制栏/音量浮层/面板/测试卡) 排除, 可点击。 */
     root.addEventListener("mousedown", function (e) {
       if (e.button !== 0) return;
       var t = e.target;
       if (!t || !t.closest) return;
-      if (!t.closest(".lv-home-top,.lv-play-top,.lv-left-head,.lv-right-head,.lv-sw-below,.lv-drag-strip")) return;
-      if (t.closest("button,input,a")) return;
+      if (!t.closest(".lv-home-top,.lv-play-top,.lv-left-head,.lv-right-head,.lv-sw-below," +
+        ".lv-drag-strip,.lv-home-content,#lptv-view-playing")) return;
+      if (t.closest("button,input,a,.lv-home-tabs,.lv-home-row,.lv-home-pages," +
+        ".lv-card,.lv-play-controls,.lv-vol-hint,.lv-testcard," +
+        ".lv-left-panel,.lv-right-panel,.lv-sw-card")) return;
       if (root.classList.contains("lptv-native-drag")) return;
       var api = window.lptv;
       if (api && api.begin_window_drag) {

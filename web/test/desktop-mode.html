@@ -285,13 +285,46 @@
     trace.aboutFootFs = getComputedStyle(q('.lv-about-foot')).fontSize;
     trace.aboutFootColor = getComputedStyle(q('.lv-about-foot')).color;
     click(q('.lv-set-opt[data-tab="keys"]'));
+    // 播放行为标题已按需求去掉 (仅保留开关行/快捷键/关于内容)
+    trace.noGroupTitle = !document.querySelector('.lv-set-group-title');
     // Esc 关闭
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
+    // 频道/节目单 点击显示/不显示: 从首页按 C 打开频道面板, 再按 C 关闭应回首页
+    // (不是播放) —— 面板来源视图需保留, 否则首页进来的面板按返回会误回播放。
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    await waitFor(function () { return state() === 'leftPanel'; }, 2000);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    await waitFor(function () { return state() === 'home'; }, 2000);
+    trace.panelBackHome = state() === 'home';
+    // 点击面板外 (原 440~620px 死区, 现画面区铺满) 收起面板
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    await waitFor(function () { return state() === 'leftPanel'; }, 2000);
+    // 画面区铺满整屏 (含原 440~620px 死区): 点击面板外任意处收起面板。
+    var _sc = q('.lv-left-scene');
+    var _scRect = _sc ? _sc.getBoundingClientRect() : null;
+    trace.sceneFull = !!(_scRect && _scRect.left <= 0 &&
+      _scRect.right >= window.innerWidth - 1 && _scRect.top <= 0 &&
+      _scRect.bottom >= window.innerHeight - 1);
+    click(_sc);   // 点画面区 → 收起
+    await waitFor(function () { return state() === 'home'; }, 2000);
+    trace.sceneClickHide = state() === 'home';
+    // 原生窗口拖动: 本地桌面加 .lptv-native-drag 后, 首页内容区/播放画面应为 drag,
+    // 卡片/控制栏应为 no-drag (播放画面拖动窗口逻辑)。
+    var _rd = root(); _rd.classList.add('lptv-native-drag');
+    trace.nativeHomeDrag = getComputedStyle(q('.lv-home-content')).webkitAppRegion;
+    trace.nativePlayDrag = getComputedStyle(q('#lptv-view-playing')).webkitAppRegion;
+    trace.nativeCardNoDrag = getComputedStyle(q('.lv-card')).webkitAppRegion;
+    trace.nativeCtrlNoDrag = getComputedStyle(q('.lv-play-controls')).webkitAppRegion;
+    _rd.classList.remove('lptv-native-drag');
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
+        !trace.noGroupTitle || !trace.panelBackHome || !trace.sceneFull ||
+        !trace.sceneClickHide || trace.nativeHomeDrag !== 'drag' ||
+        trace.nativePlayDrag === 'drag' || trace.nativeCardNoDrag !== 'no-drag' ||
+        trace.nativeCtrlNoDrag !== 'no-drag' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
@@ -484,6 +517,16 @@
     root().removeAttribute('data-theme');
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
+    // 容器/非原生路径: 播放画面 mousedown → begin_window_drag (播放画面拖动窗口)。
+    // 原生路径不做整幅画面 drag (会吞掉 mousemove, 控制栏无法悬停呼出), 见 CSS 断言。
+    try {
+      window.__dragCalled = false;
+      window.lptv.begin_window_drag = function () { window.__dragCalled = true; };
+      q('#lptv-view-playing').dispatchEvent(new MouseEvent('mousedown',
+        { bubbles: true, button: 0, clientX: 400, clientY: 300 }));
+      trace.jsDragPlay = window.__dragCalled === true;
+      delete window.lptv.begin_window_drag;
+    } catch (e) { trace.jsDragPlay = false; }
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
         trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
         Math.abs(parseFloat(trace.epgBorderW) - 1) > .5 ||
@@ -497,7 +540,8 @@
         trace.epgNowBg !== 'rgb(255, 255, 255)' || trace.epgNowTime !== '现在' ||
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
         !trace.epgBellIcon ||
-        trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px') {
+        trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px' ||
+        !trace.jsDragPlay) {
       return finish(false, 'epg');
     }
 
