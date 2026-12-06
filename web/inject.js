@@ -1304,16 +1304,21 @@
     filter:none;overflow:hidden}
   #lptv-view-home .lv-home-bg .lv-home-sky{position:absolute;left:0;bottom:0;width:100%;height:100%;
     display:block}
-  #lptv-view-home .lv-home-bg .sky{fill:#0a1726}
+  #lptv-view-home .lv-home-bg .sky-back{fill:#1a3c60}
+  #lptv-view-home .lv-home-bg .sky-mid{fill:#0a1726}
+  #lptv-view-home .lv-home-bg .sky-front{fill:#234a70}
+  /* 背景渐变遮罩 (设计稿 bb01-8): 压暗天际线, 让玻璃卡片有可透色底色 */
+  #lptv-view-home .lv-home-bg::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:rgba(6,10,18,.45)}
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
-    padding:48px 80px 48px;overflow:hidden}
+    padding:56px 100px 56px;overflow:hidden}
   #lptv-view-home .lv-home-top{display:flex;align-items:center;justify-content:space-between;
     height:56px;flex-shrink:0}
-  #lptv-view-home .lv-brand{display:flex;align-items:center;gap:16px}
-  #lptv-view-home .lv-brand-icon{width:56px;height:56px;display:flex;align-items:center;
+  #lptv-view-home .lv-brand{display:flex;align-items:center;gap:10px}
+  #lptv-view-home .lv-brand-icon{width:36px;height:36px;border-radius:11px;overflow:hidden;display:flex;align-items:center;
     justify-content:center;overflow:hidden}
   #lptv-view-home .lv-brand-icon img{width:100%;height:100%;object-fit:contain;display:block}
-  #lptv-view-home .lv-brand-text{font-size:24px;font-weight:700;letter-spacing:.5px}
+  #lptv-view-home .lv-brand-text{font-size:16px;font-weight:800;letter-spacing:.3px}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
   #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:16px}
@@ -1332,15 +1337,17 @@
   /* 悬停标签绝对定位在按钮下方: 不再占布局高度, 避免把主题/设置按钮顶高使其与
      时间胶囊水平错位 (wrap 高度=按钮44px, 与胶囊 44px 对齐)。 */
   #lptv-view-home .lv-hbtn-label{position:absolute;top:calc(100% + 6px);left:50%;
-    transform:translateX(-50%);font-size:11px;font-weight:500;color:transparent;
+    transform:translateX(-50%);font-size:12px;font-weight:500;color:rgba(203,213,225,1);
     letter-spacing:.3px;white-space:nowrap;pointer-events:none;transition:color .2s ease}
   #lptv-view-home .lv-hbtn-wrap:hover .lv-hbtn-label{color:var(--tx)}
   /* 顶栏左侧时间/日期: 纯文字 (设计稿, 无底板/无磨砂) */
   #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:flex-start;
     gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
-  #lptv-view-home .lv-clock-time{font-size:20px;font-weight:600;letter-spacing:.5px;line-height:1.15}
-  #lptv-view-home .lv-clock-date{font-size:14px;font-weight:400;line-height:1.2;color:var(--tx2)}
+  #lptv-view-home .lv-time-row{display:flex;align-items:flex-end;gap:6px}
+  #lptv-view-home .lv-time-area .lv-clock-time{font-size:48px;font-weight:300;letter-spacing:.5px;line-height:1}
+  #lptv-view-home .lv-clock-ampm{font-size:16px;font-weight:400;color:rgba(255,255,255,.6);line-height:1.25}
+  #lptv-view-home .lv-time-area .lv-clock-date{font-size:13px;font-weight:400;line-height:1.31;color:rgba(255,255,255,.5)}
   /* 顶栏按钮: 设计稿为平涂半透色 (不做磨砂) */
   #lptv-view-home .lv-theme-toggle,
   #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1400,7 +1407,13 @@
   #lptv-view-home .lv-card.cur .lv-card-name{color:rgb(15,23,42)}
   #lptv-view-home .lv-card.cur .lv-card-prog{color:rgb(100,116,139)}
   #lptv-view-home .lv-card.cur .lv-card-num{color:rgb(100,116,139)}
-  /* 焦点蓝底卡片: 文字必须转浅色 (焦点优先于白色"正在播放"卡时, 深色文字不可读) */
+  /* 选中+焦点: 保持设计稿白色选中卡, 焦点用蓝色描边环表达 (不覆盖选中样式) */
+  #lptv-view-home .lv-card.focus.cur{background:rgb(255,255,255);border:2px solid var(--accent2);
+    box-shadow:0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45)}
+  #lptv-view-home .lv-card.focus.cur .lv-card-name{color:rgb(15,23,42)}
+  #lptv-view-home .lv-card.focus.cur .lv-card-prog{color:rgb(100,116,139)}
+  #lptv-view-home .lv-card.focus.cur .lv-card-num{color:rgb(100,116,139)}
+  /* 未选中卡的焦点: 蓝色半透明底 (遥控焦点可见) */
   #lptv-view-home .lv-card.focus .lv-card-name{color:var(--tx)}
   #lptv-view-home .lv-card.focus .lv-card-prog{color:rgba(203,213,225,1)}
   #lptv-view-home .lv-card.focus .lv-card-num{color:rgba(148,163,184,1)}
@@ -2030,7 +2043,9 @@
       radial-gradient(760px 360px at 92% 94%,rgba(79,209,197,.08),transparent 72%),
       linear-gradient(180deg,rgba(242,246,252,.60) 0%,rgba(226,234,246,.74) 100%);
     filter:none}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg .sky{fill:rgba(15,23,42,.07)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg .sky-back{fill:rgba(15,23,42,.05)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg .sky-mid{fill:rgba(15,23,42,.08)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg .sky-front{fill:rgba(15,23,42,.12)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-content{text-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-text{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:#3a4763}
@@ -4841,12 +4856,15 @@
   /* 设计稿首页: 频道卡片网格 (状态1) */
   function _homeClock() {
     var d = new Date();
-    var hh = String(d.getHours()).padStart(2, "0");
+    var h = d.getHours();
+    var ap = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
     var mm = String(d.getMinutes()).padStart(2, "0");
     var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
-    // 设计稿顶栏左侧: 时间在上、日期在下 (纯文字, 无底板/无磨砂)
-    return '<span class="lv-clock-time">' + hh + ':' + mm + '</span>' +
-      '<span class="lv-clock-date">' + wd + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + '</span>';
+    // 设计稿 bb01-8 顶栏左侧: 12小时制 48px + AM/PM, 日期 "M月D日 周X"
+    return '<span class="lv-time-row"><span class="lv-clock-time">' + h12 + ':' + mm +
+      '</span><span class="lv-clock-ampm">' + ap + '</span></span>' +
+      '<span class="lv-clock-date">' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd + '</span>';
   }
   /* 主题切换图标: sun=切到浅色, moon=切回深色 */
   function _themeIcon(kind) {
@@ -5017,6 +5035,7 @@
   /* 首页天际线矢量背景 (设计稿"世界高楼天际线": 深色 #0a1726 建筑剪影;
      计划允许等价简化, 色值必须一致)。浅色变体由主题 CSS 换 fill。 */
   function _skylineSvg() {
+    // 分层天际线 (设计稿多色建筑剪影: #1a3c60 远景 / #0a1726 中景 / #234a70 近景)
     var b = [
       [0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
       [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
@@ -5025,14 +5044,20 @@
       [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
       [1806,720,60,360],[1872,620,48,460]
     ];
-    var rects = b.map(function (r) {
-      return '<rect class="sky" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"/>';
-    }).join('');
+    var back = [], mid = [], front = [];
+    b.forEach(function (r) {
+      var y = r[1];
+      var cls = y <= 380 ? "sky-back" : (y <= 620 ? "sky-mid" : "sky-front");
+      var rect = '<rect class="' + cls + '" x="' + r[0] + '" y="' + y + '" width="' + r[2] + '" height="' + r[3] + '"/>';
+      if (cls === "sky-back") back.push(rect);
+      else if (cls === "sky-mid") mid.push(rect);
+      else front.push(rect);
+    });
     // 两根细天线塔 (设计稿里少数超高层)
-    rects += '<rect class="sky" x="200" y="86" width="6" height="40"/>' +
-             '<rect class="sky" x="800" y="266" width="4" height="40"/>';
+    back.push('<rect class="sky-back" x="200" y="86" width="6" height="40"/>');
+    back.push('<rect class="sky-back" x="800" y="266" width="4" height="40"/>');
     return '<svg class="lv-home-sky" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
-      rects + '</svg>';
+      back.join("") + mid.join("") + front.join("") + '</svg>';
   }
   function renderHome() {
     var _rht = performance.now();
@@ -5083,7 +5108,7 @@
           '<span class="lv-hbtn-label">设置</span></div>' +
         '<div class="lv-brand"><div class="lv-brand-icon"><img src="' +
           (window.__LPTV_ICON_SRC || 'icon.png') + '" alt=""></div>' +
-        '<div><div class="lv-brand-text">懒猫微视</div><div class="lv-brand-sub">在线直播电视软件</div></div></div>' +
+        '<div class="lv-brand-text">LPTV</div></div>' +
         '</div></div>';
     // 标签栏 (设计稿: 央视/卫视/收藏)
     html += '<div class="lv-home-center">' +
