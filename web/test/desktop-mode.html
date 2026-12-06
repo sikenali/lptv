@@ -169,18 +169,24 @@
     trace.skyline = !!q('.lv-home-bg svg');
     trace.skyLayers = document.querySelectorAll('.lv-home-sky .sky-back, .lv-home-sky .sky-mid, .lv-home-sky .sky-front').length;
     try {
+      // 无头 Chrome 下 background 过渡的动画时钟不随 virtual-time 推进, 读 computed
+      // 会拿到切换前的颜色。测试期间临时关掉过渡, 读最终值后再恢复。
+      var _animEls = Array.prototype.slice.call(document.querySelectorAll(
+        '.lv-home-tab, #lv-home-cards .lv-card, #lv-theme-toggle, .lv-home-page-dot, .lv-home-tips, .lv-hbtn-label'));
+      _animEls.forEach(function (el) { if (el) el.style.transition = 'none'; });
       root().setAttribute('data-theme', 'light');
-      trace.lightTabColor = q('.lv-home-tab') ? getComputedStyle(q('.lv-home-tab')).color : '';
+      trace.lightTabColor = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).color : '';
       trace.lightTabBg = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).backgroundColor : '';
-      trace.lightCardBg = q('#lv-home-cards .lv-card') ? getComputedStyle(q('#lv-home-cards .lv-card')).backgroundColor : '';
-      trace.lightCardBorder = q('#lv-home-cards .lv-card') ? getComputedStyle(q('#lv-home-cards .lv-card')).borderTopColor : '';
+      trace.lightCardBg = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).backgroundColor : '';
+      trace.lightCardBorder = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).borderTopColor : '';
       trace.lightTopBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
       trace.lightTopBtnBorder = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopColor : '';
       trace.lightClockColor = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).color : '';
       trace.lightLabelColor = q('.lv-hbtn-label') ? getComputedStyle(q('.lv-hbtn-label')).color : '';
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
-      trace.lightDotBg = q('.lv-home-page-dot:not(.on)') ? getComputedStyle(q('.lv-home-page-dot:not(.on)')).backgroundColor : '';
+      trace.lightDotBg = q('.lv-home-page-dot.on') ? getComputedStyle(q('.lv-home-page-dot.on')).backgroundColor : '';
       trace.lightTipsColor = q('.lv-home-tips') ? getComputedStyle(q('.lv-home-tips')).color : '';
+      _animEls.forEach(function (el) { if (el) el.style.transition = ''; });
       root().removeAttribute('data-theme');
     } catch (e) { trace.lightTabColor = ''; }
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
@@ -189,6 +195,17 @@
         !trace.tabByKey || !trace.topOk || !trace.skyline || trace.skyLayers < 3 ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' ||
+        trace.lightTabColor !== 'rgb(51, 65, 85)' ||
+        trace.lightTabBg !== 'rgb(15, 23, 42)' ||
+        trace.lightCardBg !== 'rgba(255, 255, 255, 0.94)' ||
+        trace.lightCardBorder !== 'rgba(15, 23, 42, 0.08)' ||
+        trace.lightTopBtnBg !== 'rgba(255, 255, 255, 0.9)' ||
+        trace.lightTopBtnBorder !== 'rgba(15, 23, 42, 0.12)' ||
+        trace.lightClockColor !== 'rgb(15, 23, 42)' ||
+        trace.lightLabelColor !== 'rgb(71, 85, 105)' ||
+        trace.lightBrandDir !== 'column' ||
+        trace.lightDotBg !== 'rgb(15, 23, 42)' ||
+        trace.lightTipsColor !== 'rgb(100, 116, 139)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
@@ -213,13 +230,37 @@
     trace.paneKeys = !!(q('#lptv-sec-keys') && q('#lptv-sec-keys').offsetParent !== null);
     trace.panePlayHidden = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent === null);
     trace.autoplayKept = !!q('#lptv-s-autoplay');
+    // Task 7 精细样式: 917-a/d74-a/e55-a 的面板描边/行描边/键帽描边/关于排版
+    trace.setMaskBg = getComputedStyle(q('#lptv-settings')).backgroundColor;
+    trace.setCardBorder = getComputedStyle(q('#lptv-settings .lv-set-card-wrap')).borderLeftColor;
+    trace.setRowBorderW = getComputedStyle(q('.lv-set-row')).borderTopWidth;
+    trace.setRowBorder = getComputedStyle(q('.lv-set-row')).borderTopColor;
+    trace.setCloseBorderW = getComputedStyle(q('#lv-set-close')).borderTopWidth;
+    trace.setOptBorderW = getComputedStyle(q('.lv-set-opt:not(.on)')).borderTopWidth;
+    trace.setCheckBg = getComputedStyle(q('#lptv-s-autoplay')).backgroundColor;
+    trace.setKbdBorderW = getComputedStyle(q('.lv-krow kbd')).borderTopWidth;
+    trace.setKRowIcon = !!q('.lv-krow .lv-kico');
+    click(q('.lv-set-opt[data-tab="about"]'));
+    trace.aboutGap = getComputedStyle(q('#lptv-sec-about')).gap;
+    trace.aboutFootFs = getComputedStyle(q('.lv-about-foot')).fontSize;
+    trace.aboutFootColor = getComputedStyle(q('.lv-about-foot')).color;
+    click(q('.lv-set-opt[data-tab="keys"]'));
     // Esc 关闭
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
-        !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed) {
+        !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
+        trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
+        trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
+        Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
+        Math.abs(parseFloat(trace.setCloseBorderW) - 1) > .5 ||
+        Math.abs(parseFloat(trace.setOptBorderW) - 1) > .5 ||
+        trace.setCheckBg !== 'rgba(255, 255, 255, 0.2)' ||
+        Math.abs(parseFloat(trace.setKbdBorderW) - 1) > .5 || !trace.setKRowIcon ||
+        trace.aboutGap !== '14px' || trace.aboutFootFs !== '12px' ||
+        trace.aboutFootColor !== 'rgb(100, 116, 139)') {
       return finish(false, 'settings');
     }
 
