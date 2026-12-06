@@ -1316,13 +1316,13 @@
   #lptv-view-home .lv-brand-text{font-size:24px;font-weight:700;letter-spacing:.5px}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
-  #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:12px}
-  #lptv-view-home .lv-theme-toggle{width:44px;height:44px;border-radius:22px;
+  #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:16px}
+  #lptv-view-home .lv-theme-toggle{width:40px;height:40px;border-radius:20px;
     background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);color:var(--tx);
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
   #lptv-view-home .lv-theme-toggle:hover{background:var(--glass-2-hover-fill);transform:scale(1.06)}
-  #lptv-view-home .lv-settings-btn{width:44px;height:44px;border-radius:22px;
+  #lptv-view-home .lv-settings-btn{width:40px;height:40px;border-radius:20px;
     background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);color:var(--tx);
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
@@ -1485,7 +1485,7 @@
   #lptv-view-playing .lv-time-date{font-size:14px;font-weight:400;color:var(--tx3)}
   /* 音量组件: 点击音量图标后浮出 (设计稿 cb42-8 音量组: 横向轨道+数值+静音图标),
      音量逻辑不变 (TV=video 元素音量; mobile=系统媒体音量, 组件隐藏)。 */
-  #lptv-view-playing .lv-vol-hint{position:absolute;bottom:150px;right:64px;z-index:3;
+  #lptv-view-playing .lv-vol-hint{position:absolute;bottom:240px;right:64px;z-index:3;
     padding:10px 16px;border-radius:9999px;
     /* 设计稿音量提示: 黑 0.25 透色玻璃 + 白色 0.2 发丝边 */
     background:rgba(0,0,0,.35);border:1px solid var(--glass-2-stroke);
@@ -2307,24 +2307,27 @@
     transition:transform .18s}
   #lptv-settings .lv-set-row input[type=checkbox]:checked{background:rgb(14,165,233)}
   #lptv-settings .lv-set-row input[type=checkbox]:checked::after{transform:translateX(24px)}
-  #lptv-settings .lv-krow{display:flex;align-items:center;justify-content:space-between;padding:11px 4px;
-    border-bottom:1px solid rgba(255,255,255,.08);font-size:17px;color:var(--tx)}
+  /* 快捷键行 (设计稿 d74-a): 62px / 圆角12 / 白5% 底 / 键帽32px 圆角8 */
+  #lptv-settings .lv-krow{display:flex;align-items:center;justify-content:space-between;
+    height:62px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.05);
+    border:none;font-size:15px;font-weight:500;color:#fff}
+  #lptv-settings .lv-krow + .lv-krow{margin-top:6px}
   #lptv-settings .lv-krow:last-child{border-bottom:none}
   #lptv-settings .lv-kkeys{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  #lptv-settings kbd{font-family:inherit;font-size:13px;font-weight:600;color:var(--tx);
-    background:var(--glass-2-fill);border:1px solid var(--glass-2-stroke);border-radius:6px;
-    padding:3px 9px;line-height:1.3}
+  #lptv-settings kbd{font-family:inherit;font-size:13px;font-weight:700;color:#fff;
+    background:rgba(255,255,255,.1);border:none;border-radius:8px;
+    height:32px;padding:0 12.67px;line-height:32px;display:inline-block}
+  /* 关于页 (设计稿 e55-a): 品牌图标88 / 版本14-600 / 主描述22-700 / 副标题灰 / 版权 */
   #lptv-settings .lv-about-logo{width:88px;height:88px;object-fit:contain;display:block;
-    margin:0 auto 14px}
-  #lptv-settings .lv-about-ver{font-size:16px;color:var(--tx2);margin-bottom:16px;
+    margin:0 auto 14px;border-radius:24px}
+  #lptv-settings .lv-about-ver{font-size:14px;font-weight:600;color:rgb(203,213,225);
+    margin-bottom:14px;text-align:center}
+  #lptv-settings .lv-about-desc{font-size:22px;font-weight:700;color:#fff;line-height:1.35;
     text-align:center}
-  /* 关于描述: 居中 + 不换行 (卡片 640px 内单行放得下, nowrap 防折行) */
-  #lptv-settings .lv-about-desc{font-size:18px;color:var(--tx);line-height:1.7;
-    text-align:center;white-space:nowrap}
-  #lptv-settings .lv-about-slogan{font-size:17px;color:var(--tx2);margin-top:10px;
-    text-align:center}
-  #lptv-settings .lv-about-foot{font-size:14px;color:var(--tx3);margin-top:26px;
-    text-align:center}
+  #lptv-settings .lv-about-slogan{font-size:14px;font-weight:400;color:rgb(148,163,184);
+    margin-top:10px;text-align:center}
+  #lptv-settings .lv-about-foot{font-size:13px;font-weight:400;color:rgb(148,163,184);
+    margin-top:26px;text-align:center}
 
   /* ---------- 设置侧栏 (浅色液态玻璃) ---------- */
   /* 遮罩改为压暗 (dim to focus), 而不是再用一层白把背景提亮 —— 白色侧栏才有边界 */
