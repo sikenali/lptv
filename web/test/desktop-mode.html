@@ -325,6 +325,19 @@
     if (!trace.playChInfo || trace.volPopup !== 'flex' || !trace.volTrackHorizontal || !trace.volVal) {
       return finish(false, 'volume');
     }
+    // 设计稿透色玻璃: 面板/控件/卡片不得有磨砂 (backdrop-filter:none)
+    root().classList.remove('perf');   // 强制 full 档, 避免 perf 降级掩盖磨砂
+    var _frostEls = [
+      '#lptv-view-left .lv-left-panel', '#lptv-view-right .lv-right-panel',
+      '#lptv-settings .lv-set-card-wrap', '#lptv-view-playing .lv-glass-bar',
+      '#lptv-view-playing .lv-vol-hint', '#lptv-view-switching .lv-sw-card',
+      '#lptv-view-home .lv-card', '#lptv-view-home .lv-home-tab'
+    ];
+    trace.frosted = _frostEls.map(function (s) {
+      var el = q(s); return el ? getComputedStyle(el).backdropFilter : 'missing';
+    });
+    trace.noFrosted = trace.frosted.every(function (v) { return v === 'none'; });
+    if (!trace.noFrosted) return finish(false, 'frosted');
     finish(true, 'ok');
   })();
 })();

@@ -2590,6 +2590,36 @@
   #lptv-view-home .lv-home-tips,
   #lptv-view-home .lv-home-last{font-size:13px}
 
+  /* ============ 透色玻璃 (设计稿): 面板/控件背景不做磨砂 ============
+     设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"; 用户要求各界面去掉磨砂背景。
+     统一覆盖所有面板/控件/卡片的 backdrop-filter, 保留半透明底色。 */
+  #lptv-view-left .lv-left-panel,
+  #lptv-view-left .lv-left-tab,
+  #lptv-view-left .lv-left-item,
+  #lptv-view-right .lv-right-panel,
+  #lptv-view-right .lv-right-tab,
+  #lptv-view-right .lv-right-item,
+  #lptv-view-right .lv-right-book,
+  #lptv-settings,
+  #lptv-settings .lv-set-card-wrap,
+  #lptv-settings .lv-set-row,
+  #lptv-settings .lv-set-opt,
+  #lptv-view-playing .lv-glass-bar,
+  #lptv-view-playing .lv-bar-btn,
+  #lptv-view-playing .lv-vol-hint,
+  #lptv-view-playing .lv-time-hint,
+  #lptv-view-switching .lv-sw-card,
+  #lptv-view-home .lv-card,
+  #lptv-view-home .lv-home-tab,
+  #lptv-view-home .lv-home-prev,
+  #lptv-view-home .lv-home-next,
+  #lptv-view-home .lv-home-tips,
+  #lptv-view-home .lv-home-last,
+  #lptv-view-home .lv-theme-toggle,
+  #lptv-view-home .lv-settings-btn,
+  #lptv-root .lv-signal-notice{
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
   `;
 
   function el(tag, attrs) {
