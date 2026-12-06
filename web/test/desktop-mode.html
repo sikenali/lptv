@@ -632,7 +632,7 @@
       return !!x && x.bg === 'rgba(255, 255, 255, 0.92)' && x.color === 'rgb(51, 65, 85)';
     }
     function _ltOnOk(x) {
-      return !!x && x.bg === 'rgb(255, 255, 255)' && x.color === 'rgb(15, 23, 42)';
+      return !!x && x.bg === 'rgb(15, 23, 42)' && x.color === 'rgb(255, 255, 255)';
     }
     trace.lightTabsOk = _ltOk(trace.lightLeftTab) && _ltOk(trace.lightRightTab) &&
       _ltOk(trace.lightSetTab) && _ltOnOk(trace.lightLeftTabOn) && _ltOnOk(trace.lightRightTabOn) &&
@@ -701,7 +701,7 @@
         trace.lightCtrlBg !== 'rgba(245, 248, 254, 0.97)' || trace.lightProgColor !== 'rgb(26, 34, 51)' ||
         trace.lightSwDim !== 'rgb(238, 243, 250)' || trace.lightSwText !== 'rgb(15, 23, 42)' ||
         trace.bookDisplay !== 'flex' || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
-        trace.lightTabSelBg !== 'rgb(255, 255, 255)' || trace.lightOptSelBg !== 'rgb(255, 255, 255)' ||
+        trace.lightTabSelBg !== 'rgb(15, 23, 42)' || trace.lightOptSelBg !== 'rgb(15, 23, 42)' ||
         trace.lightNavBtnBg !== 'rgb(15, 23, 42)' || trace.lightNavBtnColor !== 'rgb(255, 255, 255)' ||
         !trace.pageTurnKey || trace.tabAtEdge === '央视') {
       return finish(false, 'fav-heart-light');

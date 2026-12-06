@@ -2754,14 +2754,14 @@
   #lptv-root .lv-signal-notice{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-  /* 浅色主题选中态: 深底白字 (与首页选中标签一致; 置于末尾+important, 防止被并发规则覆盖) */
+  /* 浅色主题选中态: 白底深字 (设计稿; 置于末尾+important, 防止被并发规则覆盖) */
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on,
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{
-    background:rgb(15,23,42)!important;color:#fff!important;
+    background:#fff!important;color:rgb(15,23,42)!important;
     border-color:transparent!important;box-shadow:none!important}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
-    color:rgba(255,255,255,.72)!important}
+    color:rgb(71,85,105)!important}
 
   `;
 
