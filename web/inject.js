@@ -1773,8 +1773,11 @@
   #lptv-root[data-state=switching] #lptv-view-playing .lv-play-controls{display:none}
   /* 切台页只保留最内圈: 220 圆 + 图标 + 弧; 外层 620/420 两圈已去掉。 */
   #lptv-view-switching .lv-sw-halo3{position:absolute;left:50%;top:50%;
-    width:220px;height:220px;transform:translate(-50%,-50%);border-radius:50%;
-    background:var(--glass-2-fill-weak);border:1px solid var(--glass-2-stroke-weak)}
+    width:560px;height:560px;transform:translate(-50%,-50%);border-radius:50%;
+    background:rgba(56,189,248,.05);border:1px solid rgba(255,255,255,.06);
+    animation:lvswbreath 3.2s ease-in-out infinite}
+  @keyframes lvswbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
+    50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
   /* 圆+图标+信息卡作为一组垂直居中, 不再让卡片单独贴屏幕底部。 */
   #lptv-view-switching .lv-sw-stack{position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
@@ -1834,34 +1837,42 @@
     color:var(--tx2)}
   #lptv-view-switching .lv-sw-center{position:relative;left:auto;top:auto;transform:none;
     display:flex;flex-direction:column;align-items:center;gap:0;animation:none}
-  #lptv-view-switching .lv-sw-ring{width:260px;height:260px;position:relative}
+  #lptv-view-switching .lv-sw-ring{width:560px;height:560px;position:relative}
   /* 转动的不是 SVG 圆而是包它的 HTML 层 (.lv-sw-spin): HTML 层变换在软件合成
      (智慧屏 xpra) 下也会被合成到独立图层, 旋转平滑; 直接转 SVG 圆会每帧重栅格化
      导致"卡卡"。SVG 内只保留静态 -90° 让弧线从顶部起画, 弧线自身不再旋转。 */
-  #lptv-view-switching .lv-sw-spin{position:absolute;inset:-2px;width:264px;height:264px;
-    transform-origin:center;will-change:transform;animation:lvswring 1.2s linear infinite}
+  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:560px;height:560px;
+    transform-origin:center;will-change:transform;animation:lvswring 1.6s linear infinite}
   #lptv-view-switching .lv-sw-ring svg{display:block;width:100%;height:100%;
     transform:rotate(-90deg)}
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
-  #lptv-view-switching .lv-sw-ring .num img{width:108px;height:108px;object-fit:contain;
+  #lptv-view-switching .lv-sw-ring .num img{width:132px;height:132px;object-fit:contain;border-radius:40px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
-  #lptv-view-switching .lv-sw-info{position:absolute;top:48px;right:64px;display:flex;
-    flex-direction:column;align-items:flex-end;gap:10px;z-index:2}
-  #lptv-view-switching .lv-sw-num-row{display:flex;align-items:baseline;gap:8px}
-  #lptv-view-switching .lv-sw-num-big{font-family:Inter,sans-serif;font-size:40px;font-weight:800;
-    color:var(--tx);letter-spacing:.02em;line-height:1}
-  #lptv-view-switching .lv-sw-num-tag{font-size:14px;font-weight:500;color:var(--tx3)}
-  #lptv-view-switching .lv-sw-info-name-row{display:flex;align-items:center;gap:10px;
-    padding:8px 14px;border-radius:9999px;background:var(--glass-2-fill);
-    border:1px solid var(--glass-2-stroke)}
+  #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
+    flex-direction:column;align-items:flex-end;gap:8px;z-index:2}
+  #lptv-view-switching .lv-sw-num-row{display:flex;align-items:flex-end;gap:12px}
+  #lptv-view-switching .lv-sw-num-tag{border-radius:8px;padding:4.67px 10.67px;
+    font-size:12px;font-weight:600;color:rgb(203,213,225);background:rgba(255,255,255,.08)}
+  #lptv-view-switching .lv-sw-num-big{font-family:Inter,sans-serif;font-size:104px;font-weight:700;
+    color:#fff;letter-spacing:.01em;line-height:1}
+
+  #lptv-view-switching .lv-sw-info-name-row{display:flex;align-items:center;gap:10px}
   #lptv-view-switching .lv-sw-info-logo{width:32px;height:32px;border-radius:9px;background:var(--logo);
     display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
   #lptv-view-switching .lv-sw-info-logo img{width:100%;height:100%;object-fit:contain}
-  #lptv-view-switching .lv-sw-info-name{font-size:16px;font-weight:600;color:var(--tx);
-    max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #lptv-view-switching .lv-sw-info-name{font-size:28px;font-weight:700;color:#fff;
+    max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.21}
+  #lptv-view-switching .lv-sw-info-prog{font-size:14px;font-weight:400;color:rgb(148,163,184);
+    max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.36}
+  /* 中部加载文字 + 底部提示 (设计稿 be42-8) */
+  #lptv-view-switching .lv-sw-loading{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #lptv-view-switching .lv-sw-loading-t{font-size:26px;font-weight:700;color:#fff;line-height:1.2}
+  #lptv-view-switching .lv-sw-loading-s{font-size:13px;font-weight:400;color:rgb(148,163,184);line-height:1.38}
+  #lptv-view-switching .lv-sw-bottom{position:absolute;left:0;right:0;bottom:40px;
+    text-align:center;font-size:12px;font-weight:400;color:rgb(148,163,184)}
   #lptv-root.mobile #lptv-view-switching .lv-sw-info{top:16px;right:16px;gap:6px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-num-big{font-size:26px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-info-name{font-size:13px;max-width:180px}
@@ -3490,7 +3501,9 @@
     // 右上角频道信息 (设计稿 be42-8): 目标频道数字 + 名称 + 台标
     var swNoInfo = ch ? (lptv.channels.indexOf(ch) + 1) : 0;
     var numBigEl = v.querySelector("#lv-sw-num-big");
-    if (numBigEl) numBigEl.textContent = swNoInfo ? String(swNoInfo).padStart(2, "0") : "--";
+    if (numBigEl) numBigEl.textContent = swNoInfo ? String(swNoInfo) : "--";
+    var infoProgEl = v.querySelector("#lv-sw-info-prog");
+    if (infoProgEl) infoProgEl.textContent = nowProgOf(pid) || "";
     var infoNameEl = v.querySelector("#lv-sw-info-name");
     if (infoNameEl) infoNameEl.textContent = chName;
     var infoLogoEl = v.querySelector("#lv-sw-info-logo");
@@ -3812,36 +3825,28 @@
     // 设计稿视图: 切换台加载中 (状态6)
     var switchView = el("div", { id: "lptv-view-switching", "data-view": "switching", html:
       '<div class="lv-sw-dim"></div>' +
-      // 右上角频道信息 (设计稿 be42-8: 频道数字行 + 频道名称行+台标, 数据=目标频道)
+      // 右上角频道信息 (设计稿 be42-8: 央视频道标签+104px频道号 / 台标+28px名称 / 节目行)
       '<div class="lv-sw-info">' +
         '<div class="lv-sw-num-row" id="lv-sw-num-row">' +
-          '<span class="lv-sw-num-big" id="lv-sw-num-big">--</span>' +
-          '<span class="lv-sw-num-tag">频道</span></div>' +
+          '<span class="lv-sw-num-tag">央视频道</span>' +
+          '<span class="lv-sw-num-big" id="lv-sw-num-big">--</span></div>' +
         '<div class="lv-sw-info-name-row" id="lv-sw-name-row">' +
           '<span class="lv-sw-info-logo" id="lv-sw-info-logo"></span>' +
-          '<span class="lv-sw-info-name" id="lv-sw-info-name">--</span></div>' +
+          '<span class="lv-sw-info-name" id="lv-sw-name">--</span></div>' +
+        '<div class="lv-sw-info-prog" id="lv-sw-info-prog"></div>' +
       '</div>' +
+      // 中部加载区: 三段彩色呼吸环 + 中心品牌 logo 文件 + 加载文字
       '<div class="lv-sw-stack">' +
-      '<div class="lv-sw-center">' +
-        '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><div class="lv-sw-spin"><svg viewBox="0 0 264 264" width="264" height="264" fill="none">' +
-          '<circle cx="132" cy="132" r="112" stroke="rgba(255,255,255,.12)" stroke-width="10"/>' +
-          '<circle class="lv-sw-arc arc-blue" cx="132" cy="132" r="112" stroke="#6AA8FF" stroke-width="10" stroke-linecap="round" stroke-dasharray="110 594"/>' +
-          '<circle class="lv-sw-arc arc-purple" cx="132" cy="132" r="112" stroke="#A78BFA" stroke-width="10" stroke-linecap="round" stroke-dasharray="84 594" stroke-dashoffset="-150"/>' +
-          '<circle class="lv-sw-arc arc-cyan" cx="132" cy="132" r="112" stroke="#22D3EE" stroke-width="10" stroke-linecap="round" stroke-dasharray="64 594" stroke-dashoffset="-300"/>' +
+        '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><div class="lv-sw-spin"><svg viewBox="0 0 560 560" width="560" height="560" fill="none">' +
+          '<circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>' +
+          '<circle class="lv-sw-arc arc-blue" cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>' +
+          '<circle class="lv-sw-arc arc-purple" cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>' +
+          '<circle class="lv-sw-arc arc-cyan" cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>' +
         '</svg></div><div class="num" id="lv-sw-num"><img id="lv-sw-icon" src="" alt=""></div></div>' +
+        '<div class="lv-sw-loading"><div class="lv-sw-loading-t">频道切换中…</div>' +
+          '<div class="lv-sw-loading-s">按返回键取消切换</div></div>' +
       '</div>' +
-      // 切换信息卡: 与圆环/图标同属一个居中的 .lv-sw-stack 组合 (用户要求)
-      '<div class="lv-sw-below"><div class="lv-sw-card">' +
-          '<div class="lv-sw-card-main"><div class="lv-sw-logo" id="lv-sw-logo"></div>' +
-            '<div style="flex:1;min-width:0"><div class="lv-sw-name-row">' +
-              '<span class="lv-sw-name" id="lv-sw-name">--</span>' +
-              '<span class="lv-sw-status lv-sw-num-pill" id="lv-sw-num-pill">--</span></div>' +
-            '<div class="lv-sw-from-row"><span class="lv-sw-from" id="lv-sw-from"></span>' +
-              '<span class="lv-sw-arrow">' + RI.arrow + '</span>' +
-              '<span class="lv-sw-to" id="lv-sw-to">--</span></div></div></div>' +
-          '<div class="lv-sw-pct-row"><span class="pct" id="lv-sw-pct">8%</span></div>' +
-          '<div class="lv-sw-track"><div class="lv-sw-fill" id="lv-sw-fill" style="transform:scaleX(.08)"></div></div>' +
-          '</div></div></div>' });
+      '<div class="lv-sw-bottom">上下键 继续换台 · 返回键 取消切换</div>' });
     root.appendChild(switchView);
     // 数字键输入 OSD (右上角)
     root.appendChild(el("div", { id: "lptv-digit-osd", html: '<span id="lptv-digit-val"></span>' }));

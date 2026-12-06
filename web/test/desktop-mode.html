@@ -219,6 +219,14 @@
     trace.swNumRow = !!q('#lv-sw-num-row');
     trace.swName = (q('#lv-sw-name-row') || {}).textContent || '';
     trace.swArcs = document.querySelectorAll('.lv-sw-ring .lv-sw-arc').length;
+    // 设计稿 be42-8: 560 呼吸环 + 中心 logo 文件 + 加载文字 + 底部提示 + 动画
+    trace.swRingW = q('.lv-sw-ring') ? Math.round(parseFloat(getComputedStyle(q('.lv-sw-ring')).width)) : 0;
+    trace.swLoading = !!q('.lv-sw-loading-t');
+    trace.swBottom = !!q('.lv-sw-bottom');
+    trace.swTag = !!q('.lv-sw-num-tag');
+    trace.swIconImg = !!(q('#lv-sw-icon') && q('#lv-sw-icon').tagName === 'IMG');
+    trace.swAnim = q('.lv-sw-spin') ? getComputedStyle(q('.lv-sw-spin')).animationName : '';
+    trace.swBreath = q('.lv-sw-halo3') ? getComputedStyle(q('.lv-sw-halo3')).animationName : '';
     // Task 3: 当前频道行 = 节目文字 + 正在播放标记 (设计稿 频道行-CCTV5当前)
     click(q('#lv-b-ch'));
     await waitFor(function () { return state() === 'leftPanel'; }, 2000);
@@ -230,6 +238,8 @@
         !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
         trace.leftPanelW !== 440 || trace.leftRowH !== 66 || !trace.leftCount ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
+        trace.swRingW !== 560 || !trace.swLoading || !trace.swBottom || !trace.swTag ||
+        !trace.swIconImg || trace.swAnim === 'none' || trace.swBreath === 'none' ||
         trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');
     }
@@ -348,7 +358,7 @@
     var _frostEls = [
       '#lptv-view-left .lv-left-panel', '#lptv-view-right .lv-right-panel',
       '#lptv-settings .lv-set-card-wrap', '#lptv-view-playing .lv-play-controls', '#lptv-view-playing .lv-nav-btn',
-      '#lptv-view-playing .lv-vol-hint', '#lptv-view-switching .lv-sw-card',
+      '#lptv-view-playing .lv-vol-hint', '#lptv-view-switching .lv-sw-ring',
       '#lptv-view-home .lv-card', '#lptv-view-home .lv-home-tab'
     ];
     trace.frosted = _frostEls.map(function (s) {
