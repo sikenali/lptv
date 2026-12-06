@@ -1748,10 +1748,14 @@
     color:var(--tx2);font-size:14px;
     backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}
   #lptv-root .lv-hint-capsule svg{opacity:.7}
-  #lptv-view-left .lv-left-scene{position:absolute;left:620px;right:0;top:0;bottom:0;
+  /* 面板画面区 (点击收起): 铺满整屏, 面板叠在其上 (DOM 在后, 天然更高)。
+     铺满而非只占"面板右侧余量" —— 否则面板与视频区之间留有 180~260px 死区,
+     点击既不收起面板也不选中任何内容, 用户以为"点击不显示"失效。
+     点击面板外部任意处 (含顶部/底部/左右) 都收起面板, 符合"点击显示、点击隐藏"。 */
+  #lptv-view-left .lv-left-scene{position:absolute;inset:0;
     padding:48px 56px;display:flex;flex-direction:column;justify-content:flex-end;
     pointer-events:auto;cursor:pointer}
-  #lptv-view-right .lv-right-scene{position:absolute;left:0;top:0;bottom:0;width:1140px;
+  #lptv-view-right .lv-right-scene{position:absolute;inset:0;
     padding:48px 56px;display:flex;flex-direction:column;justify-content:flex-end;
     pointer-events:auto;cursor:pointer}
   /* 面板/播放控制栏不再做 --lv-panel-dx 平移补偿 (已移除): 该补偿按单一环境实测
@@ -2337,7 +2341,6 @@
     flex-direction:column;align-items:stretch;padding:0}
   #lptv-settings .lv-set-sec{display:none;width:100%;flex-direction:column;align-items:stretch;gap:12px}
   #lptv-settings .lv-set-sec.on{display:flex}
-  #lptv-settings .lv-set-group-title{font-size:13px;font-weight:600;color:rgb(148,163,184);line-height:1.38}
   /* 选项行 (设计稿: 图标 + 标题/说明 + 开关) */
   #lptv-settings .lv-set-row{width:100%;box-sizing:border-box;
     display:flex;align-items:center;justify-content:space-between;
@@ -2405,7 +2408,6 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:not(.on):hover{background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:rgb(15,23,42);
     border-color:transparent;color:#fff}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-group-title{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.08);box-shadow:none}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row:hover{background:rgba(15,23,42,.09)}
@@ -3398,14 +3400,22 @@
   /* 面板打开 (唯一入口 openLeftPanel/openRightPanel): 用户要求点击显示、无动画。
      直接 resetPanelInline 清掉上次关闭残留的内联样式, 再切视图让面板瞬间出现。
      关闭同理见 closeOverlay (立即 setView 回去)。 */
+  /* 面板打开 (唯一入口): 记录来源视图用于关闭返回。若当前已在某个面板, 说明是
+     频道↔节目单互相切换 (C/E 键), 保留最初来源 (home/playing), 关闭时才回到
+     打开面板前所在视图, 而不是落到 playing —— 否则首页进来的面板按返回会误回播放。 */
+  function _rememberPanelFrom() {
+    var s = uiState;
+    if (s === "leftPanel" || s === "rightPanel") return;   // 已有来源, 保留
+    lptv._panelFrom = s;
+  }
   function openLeftPanel() {
-    if (uiState !== "leftPanel") lptv._panelFrom = uiState;
+    _rememberPanelFrom();
     resetPanelInline(lptv.ui && lptv.ui.left);
     setView("leftPanel");
     renderLeftPanel();
   }
   function openRightPanel() {
-    if (uiState !== "rightPanel") lptv._panelFrom = uiState;
+    _rememberPanelFrom();
     var rv = lptv.ui && lptv.ui.right;
     if (rv) rv._epgFocus = false;   // 每次打开重新定位到"正在播出"行
     resetPanelInline(rv);
@@ -4038,7 +4048,6 @@
         '</div>' +
         '<div class="lv-set-body">' +
           '<section class="lv-set-sec on" id="lptv-sec-play">' +
-            '<div class="lv-set-group-title">播放行为 · 2 项</div>' +
             '<label class="lv-set-row"><span class="lv-set-ico">' + RI.play + '</span>' +
               '<span class="lv-set-txt"><span class="lv-set-title-t">运行程序自动播放</span>' +
                 '<span class="lv-set-desc">启动时自动播放上次频道</span></span>' +
