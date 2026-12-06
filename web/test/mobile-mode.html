@@ -92,7 +92,7 @@
     var tr = out.trace || {};
     var vol = tr.volAfter || {};
     out.pass = out.mobileClass && out.state === 'leftPanel' && out.zoom === '1'
-      && out.centerDisplay === 'none'
+      && out.centerDisplay === 'flex'
       && (out.leftBg === 'rgba(0, 0, 0, 0)' || out.leftBg === 'transparent')
       && (out.leftBgLight === 'rgba(0, 0, 0, 0)' || out.leftBgLight === 'transparent')
       && Math.abs(out.leftPanelW - vw * 0.55) <= 4

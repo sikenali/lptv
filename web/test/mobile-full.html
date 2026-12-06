@@ -150,7 +150,7 @@
     };
     var m = out.measure;
     var rotateOk = m.portrait ? (m.rotatePromptDisplay === 'flex') : (m.rotatePromptDisplay === 'none');
-    m.pass = m.mobileClass && m.zoom === '1' && m.centerDisplay === 'none'
+    m.pass = m.mobileClass && m.zoom === '1' && m.centerDisplay === 'flex'
       && (m.leftBg === 'rgba(0, 0, 0, 0)' || m.leftBg === 'transparent')
       && (m.leftBgLight === 'rgba(0, 0, 0, 0)' || m.leftBgLight === 'transparent')
       && Math.abs(m.leftPanelW - vw * 0.55) <= 4

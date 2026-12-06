@@ -175,6 +175,9 @@
     // Task 7: 右侧面板 + 三 tab 切换 (播放/快捷键/关于), 保留现有开关
     trace.setOpts = document.querySelectorAll('.lv-set-opt').length;
     trace.setClose = !!q('#lv-set-close');
+    // 设计稿 917-a: 面板 620 / 选项 46
+    trace.setPanelW = q('#lptv-settings .lv-set-card-wrap').offsetWidth;
+    trace.setOptH = q('.lv-set-opt') ? q('.lv-set-opt').offsetHeight : 0;
     trace.panePlay = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent !== null);
     // Task 8 fix: 设置 tab 可用左右键切换 (遥控可达)
     var _ob = q('.lv-set-opt.on') ? q('.lv-set-opt.on').getAttribute('data-tab') : '';
@@ -190,7 +193,7 @@
     await waitFor(function () { var s = q('#lptv-settings'); return s && !s.classList.contains('open'); }, 2000);
     trace.settingsClosed = !(q('#lptv-settings') && q('#lptv-settings').classList.contains('open'));
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
-        !trace.setTabByKey ||
+        !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed) {
       return finish(false, 'settings');
     }
@@ -204,6 +207,10 @@
     // Task 3: 行结构 = 台标+频道文字+当前节目(含当前行), tab 数 = 2 (央视/卫视)
     trace.leftTabs = document.querySelectorAll('#lv-left-tabs .lv-left-tab').length;
     trace.leftRowMeta = !!q('.lv-left-item .lv-left-meta');
+    // 设计稿 ce32-8: 面板 440 / 行高 66 / 头部"共 N 个频道"
+    trace.leftPanelW = q('.lv-left-panel').offsetWidth;
+    trace.leftRowH = q('.lv-left-item') ? q('.lv-left-item').offsetHeight : 0;
+    trace.leftCount = !!q('#lv-left-count');
     click(item);
     await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 8000);
     trace.afterChannel = state();
@@ -216,11 +223,12 @@
     click(q('#lv-b-ch'));
     await waitFor(function () { return state() === 'leftPanel'; }, 2000);
     trace.leftCurProg = !!q('.lv-left-item.cur .lv-left-prog');
-    trace.leftCurPlaying = !!q('.lv-left-item.cur .lv-left-playing');
+    trace.leftCurPlaying = !!(q('.lv-left-item.cur .lv-left-sub') && q('.lv-left-item.cur .lv-left-sub').textContent.indexOf('播放中') >= 0);
     click(q('#lv-b-ch'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
     if (trace.leftPanel !== 'leftPanel' || !trace.leftItem || trace.leftTabs !== 2 ||
         !trace.leftRowMeta || !trace.leftCurProg || !trace.leftCurPlaying ||
+        trace.leftPanelW !== 440 || trace.leftRowH !== 66 || !trace.leftCount ||
         !trace.swNumRow || trace.swName.indexOf('CCTV-2') < 0 || trace.swArcs !== 3 ||
         trace.afterChannel !== 'playing' || trace.pidAfterChannel !== '600001802') {
       return finish(false, 'channel');
@@ -295,12 +303,16 @@
     trace.epgBooked = !!q('.lv-right-item .lv-right-book.on');
     trace.epgNow = !!q('.lv-right-item.now');
     trace.epgPast = !!q('.lv-right-item .lv-right-status');
+    // 设计稿 d542-8: 面板 520 / 行高 58
+    trace.epgPanelW = q('.lv-right-panel').offsetWidth;
+    trace.epgRowH = q('.lv-right-item') ? q('.lv-right-item').offsetHeight : 0;
     click(q('#lv-right-tabs .lv-right-tab[data-off="1"]'));
     await waitFor(function () { return q('#lv-right-empty'); }, 2000);
     trace.epgEmpty = !!q('#lv-right-empty');
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
-    if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty) {
+    if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
+        trace.epgPanelW !== 520 || trace.epgRowH !== 58) {
       return finish(false, 'epg');
     }
 
@@ -317,19 +329,25 @@
       await waitFor(function () { return state() === 'playing'; }, 3000);
     }
     trace.playChInfo = !!(q('#lv-play-logo') && q('#lv-play-name'));
+    // 设计稿 cb42-8: 三段控件导航钮 52x52 / 进度行 start+end
+    root().classList.add('show-controls');
+    trace.navBtnW = q('#lv-b-ch') ? q('#lv-b-ch').offsetWidth : 0;
+    trace.navBtnH = q('#lv-b-ch') ? q('#lv-b-ch').offsetHeight : 0;
+    trace.progRow = !!(q('#lv-prog-start') && q('#lv-prog-end') && q('#lv-play-prog'));
     click(q('#lv-b-vol'));
     trace.volPopup = q('#lv-vol-hint') ? getComputedStyle(q('#lv-vol-hint')).display : '';
     var _tr = q('#lv-vol-hint .lv-vol-track');
     trace.volTrackHorizontal = _tr ? (_tr.offsetWidth > _tr.offsetHeight) : false;
     trace.volVal = !!q('#lv-vol-val');
-    if (!trace.playChInfo || trace.volPopup !== 'flex' || !trace.volTrackHorizontal || !trace.volVal) {
+    if (!trace.playChInfo || trace.volPopup !== 'flex' || !trace.volTrackHorizontal || !trace.volVal ||
+        trace.navBtnW !== 52 || trace.navBtnH !== 52 || !trace.progRow) {
       return finish(false, 'volume');
     }
     // 设计稿透色玻璃: 面板/控件/卡片不得有磨砂 (backdrop-filter:none)
     root().classList.remove('perf');   // 强制 full 档, 避免 perf 降级掩盖磨砂
     var _frostEls = [
       '#lptv-view-left .lv-left-panel', '#lptv-view-right .lv-right-panel',
-      '#lptv-settings .lv-set-card-wrap', '#lptv-view-playing .lv-glass-bar',
+      '#lptv-settings .lv-set-card-wrap', '#lptv-view-playing .lv-play-controls', '#lptv-view-playing .lv-nav-btn',
       '#lptv-view-playing .lv-vol-hint', '#lptv-view-switching .lv-sw-card',
       '#lptv-view-home .lv-card', '#lptv-view-home .lv-home-tab'
     ];
