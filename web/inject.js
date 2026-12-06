@@ -119,22 +119,22 @@
       "#lptv-bootmask .sky-back{fill:#1a3c60}\n" +
       "#lptv-bootmask .sky-mid{fill:#0a1726}\n" +
       "#lptv-bootmask .sky-front{fill:#234a70}\n" +
-      "#lptv-bootmask .lptv-bmask-ring{width:320px;height:320px;position:relative;z-index:1}\n" +
-      "#lptv-bootmask .lptv-bmask-halo{position:absolute;left:50%;top:50%;width:320px;height:320px;" +
+      "#lptv-bootmask .lptv-bmask-ring{width:180px;height:180px;position:relative;z-index:1}\n" +
+      "#lptv-bootmask .lptv-bmask-halo{position:absolute;left:50%;top:50%;width:180px;height:180px;" +
       "transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);" +
       "border:1px solid rgba(255,255,255,.06);animation:lptvbmaskbreath 3.2s ease-in-out infinite}\n" +
-      "#lptv-bootmask .lptv-bmask-spin{position:absolute;inset:0;width:320px;height:320px;" +
+      "#lptv-bootmask .lptv-bmask-spin{position:absolute;inset:0;width:180px;height:180px;" +
       "transform-origin:center;will-change:transform;animation:lptvbmaskring 1.6s linear infinite}\n" +
       "#lptv-bootmask .lptv-bmask-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}\n" +
       "#lptv-bootmask .lptv-bmask-ring .num{position:absolute;inset:0;display:flex;" +
       "align-items:center;justify-content:center}\n" +
-      "#lptv-bootmask .lptv-bmask-ring .num img{width:72px;height:72px;object-fit:contain;" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:44px;height:44px;object-fit:contain;" +
       "border-radius:22px;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}\n" +
       "#lptv-bootmask .lptv-bmask-tip{position:relative;z-index:1;font-size:15px;font-family:sans-serif;" +
       "color:rgba(255,255,255,.55);letter-spacing:.5px}\n" +
-      "@media (max-width:900px){#lptv-bootmask .lptv-bmask-ring{width:120px;height:120px}" +
-      "#lptv-bootmask .lptv-bmask-halo{width:104px;height:104px}" +
-      "#lptv-bootmask .lptv-bmask-spin{width:120px;height:120px}" +
+      "@media (max-width:900px){#lptv-bootmask .lptv-bmask-ring{width:90px;height:90px}" +
+      "#lptv-bootmask .lptv-bmask-halo{width:78px;height:78px}" +
+      "#lptv-bootmask .lptv-bmask-spin{width:90px;height:90px}" +
       "#lptv-bootmask .lptv-bmask-ring .num img{width:52px;height:52px}}\n" +
       "@keyframes lptvbmaskring{to{transform:rotate(360deg)}}\n" +
       "@keyframes lptvbmaskbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}" +
@@ -1832,7 +1832,7 @@
   #lptv-root[data-state=switching] #lptv-view-playing .lv-play-controls{display:none}
   /* 切台页只保留最内圈: 220 圆 + 图标 + 弧; 外层 620/420 两圈已去掉。 */
   #lptv-view-switching .lv-sw-halo3{position:absolute;left:50%;top:50%;
-    width:260px;height:260px;transform:translate(-50%,-50%);border-radius:50%;
+    width:320px;height:320px;transform:translate(-50%,-50%);border-radius:50%;
     background:rgba(56,189,248,.05);border:1px solid rgba(255,255,255,.06);
     animation:lvswbreath 3.2s ease-in-out infinite}
   @keyframes lvswbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
@@ -1896,18 +1896,18 @@
     color:var(--tx2)}
   #lptv-view-switching .lv-sw-center{position:relative;left:auto;top:auto;transform:none;
     display:flex;flex-direction:column;align-items:center;gap:0;animation:none}
-  #lptv-view-switching .lv-sw-ring{width:260px;height:260px;position:relative}
+  #lptv-view-switching .lv-sw-ring{width:320px;height:320px;position:relative}
   /* 转动的不是 SVG 圆而是包它的 HTML 层 (.lv-sw-spin): HTML 层变换在软件合成
      (智慧屏 xpra) 下也会被合成到独立图层, 旋转平滑; 直接转 SVG 圆会每帧重栅格化
      导致"卡卡"。SVG 内只保留静态 -90° 让弧线从顶部起画, 弧线自身不再旋转。 */
-  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:260px;height:260px;
+  #lptv-view-switching .lv-sw-spin{position:absolute;inset:0;width:320px;height:320px;
     transform-origin:center;will-change:transform;animation:lvswring 1.6s linear infinite}
   #lptv-view-switching .lv-sw-ring svg{display:block;width:100%;height:100%;
     transform:rotate(-90deg)}
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
-  #lptv-view-switching .lv-sw-ring .num img{width:60px;height:60px;object-fit:contain;border-radius:18px;
+  #lptv-view-switching .lv-sw-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
