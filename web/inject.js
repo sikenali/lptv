@@ -2773,6 +2773,10 @@
     border-color:transparent!important;box-shadow:none!important}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
     color:rgb(71,85,105)!important}
+  /* 滑动指示条 (lv-tab-ind) 浅色也白底: 否则深色指示条盖住选中标签, 视觉变深色选中 */
+  #lptv-root[data-theme=light] .lv-tab-ind{
+    background:#fff!important;border-color:rgba(15,23,42,.08)!important;
+    box-shadow:0 10px 26px rgba(30,45,80,.16)!important}
 
   `;
 
