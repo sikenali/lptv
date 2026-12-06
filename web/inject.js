@@ -1642,7 +1642,14 @@
     border-radius:12px;background:transparent;border:none;padding:0 12px;cursor:pointer;
     transition:background .14s}
   #lptv-view-right .lv-right-item:hover{background:rgba(255,255,255,.06)}
-  #lptv-view-right .lv-right-item.now{background:rgba(255,255,255,.10)}
+  #lptv-view-right .lv-right-item.now{background:rgb(255,255,255)}
+  #lptv-view-right .lv-right-item.now .lv-right-time{color:rgb(2,132,199);font-weight:700}
+  #lptv-view-right .lv-right-item.now .lv-right-pt{color:rgb(15,23,42);font-weight:700}
+  #lptv-view-right .lv-right-nowbar{display:flex;align-items:center;flex-shrink:0}
+  #lptv-view-right .lv-right-nowbar .track{width:44px;height:4px;border-radius:9999px;
+    background:rgb(203,213,225);position:relative;overflow:hidden}
+  #lptv-view-right .lv-right-nowbar .fill{position:absolute;left:0;top:0;height:100%;
+    border-radius:9999px;background:rgb(2,132,199)}
   #lptv-view-right .lv-right-item.focus{box-shadow:0 0 0 2px rgba(56,189,248,.55)}
   #lptv-view-right .lv-right-time{width:46px;flex-shrink:0;font-family:Inter,sans-serif;
     font-size:12px;font-weight:500;color:rgb(148,163,184)}
@@ -1662,11 +1669,13 @@
     display:inline-flex;align-items:center;gap:6px;background:rgba(77,124,254,.3);
     border:1px solid rgba(77,124,254,.6);color:#fff;font-size:13px;font-weight:600}
   #lptv-view-right .lv-right-badge .dot{width:6px;height:6px;border-radius:3px;background:var(--accent2)}
-  #lptv-view-right .lv-right-book{flex-shrink:0;height:36px;padding:0 16px;border-radius:18px;
-    display:inline-flex;align-items:center;gap:6px;background:var(--glass-2-fill);
-    border:1px solid var(--glass-2-stroke);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-  #lptv-view-right .lv-right-book.on{background:var(--accent);border-color:var(--accent2);
-    box-shadow:0 0 20px rgba(77,124,254,.35)}
+  #lptv-view-right .lv-right-book{flex-shrink:0;display:inline-flex;align-items:center;gap:5px;
+    padding:4.67px 10.67px;border-radius:9999px;border:none;background:transparent;
+    color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1.27}
+  #lptv-view-right .lv-right-book .ic{font-size:13px;line-height:1.5}
+  #lptv-view-right .lv-right-book:hover{background:rgba(56,189,248,.12)}
+  #lptv-view-right .lv-right-book.on{color:rgb(226,232,240);font-weight:500}
+  #lptv-view-right .lv-right-book.on:hover{background:rgba(255,255,255,.08)}
   #lptv-view-right .lv-right-empty{display:flex;align-items:center;justify-content:center;
     padding:40px 0;font-size:14px;font-weight:400;color:var(--tx3)}
   #lptv-view-right .lv-right-foot{height:24px;flex-shrink:0;margin-top:18px;display:flex;
@@ -5410,17 +5419,18 @@
       if (isNow && p.e0 > p.s0) pct = Math.round((now - p.s0) / (p.e0 - p.s0) * 100);
       var bk = pid + "|" + ymd + "|" + p.s0;
       var booked = !!cfg.epgBooks[bk];
+      // 设计稿 d542-8: 正在播出=白底深字+小进度标记; 预约/已预约=纯文字按钮(无底色)
       var right = isNow
-        ? '<span class="lv-right-badge"><i class="dot"></i>正在播出</span>'
+        ? '<span class="lv-right-nowbar"><span class="track"><i class="fill" style="width:' +
+          pct + '%"></i></span></span>'
         : (isPast ? '<span class="lv-right-status">已结束</span>'
           : '<button class="lv-right-book' + (booked ? ' on' : '') + '" data-key="' + bk + '">' +
-            (booked ? '✓ 已预约' : '＋ 预约') + '</button>');
+            '<span class="ic">' + (booked ? '✓' : '＋') + '</span>' +
+            (booked ? '已预约' : '预约') + '</button>');
       return '<div class="lv-right-item' + (isNow ? ' now' : '') + '">' +
-        '<span class="lv-right-time">' + _epgTime(p.s0) + '</span>' +
-        '<div class="lv-right-meta"><div class="lv-right-pt">' + p.name + '</div>' +
-        (isNow ? '<div class="lv-right-prog"><span class="track"><i class="fill" style="width:' +
-          pct + '%"></i></span><span class="pct">' + pct + '%</span></div>' : '') +
-        '</div>' + right + '</div>';
+        '<span class="lv-right-time">' + (isNow ? '现在' : _epgTime(p.s0)) + '</span>' +
+        '<div class="lv-right-meta"><div class="lv-right-pt">' + p.name + '</div></div>' +
+        right + '</div>';
     }).join("");
     listEl.innerHTML = items;
     listEl.querySelectorAll(".lv-right-book").forEach(function (b) {
