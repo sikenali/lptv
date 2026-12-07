@@ -145,6 +145,11 @@
     trace.cardBorderW = _nc ? getComputedStyle(_nc).borderTopWidth : '';
     try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
     trace.homeFocusCard = !!q('#lv-home-cards .lv-card.focus');
+    // 两排卡片: 下键从首排移到第二排
+    var _r1 = q('#lv-home-cards .lv-card.focus') ? Math.round(q('#lv-home-cards .lv-card.focus').getBoundingClientRect().top) : -1;
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); } catch (e) {}
+    var _r2 = q('#lv-home-cards .lv-card.focus') ? Math.round(q('#lv-home-cards .lv-card.focus').getBoundingClientRect().top) : -1;
+    trace.homeRowMove = !!(_r1 >= 0 && _r2 > _r1 + 20);
     var _ftab = q('#lv-home-tabs .lv-home-tab[data-group="收藏"]');
     click(_ftab);
     await waitFor(function () { return q('#lv-home-empty'); }, 1000);
@@ -152,9 +157,12 @@
     var _ctab = q('#lv-home-tabs .lv-home-tab[data-group="央视"]');
     click(_ctab);
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
-    // Task 8 fix: 上下键切换标签 (遥控可达 卫视/收藏)
+    // Task 8 fix: 首排再向上 → 顶栏标签焦点, 左右键切组 (遥控可达 卫视/收藏)
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); } catch (e) {}
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); } catch (e) {}
+    trace.homeTabFocus = !!q('#lv-home-tabs .lv-home-tab.focus');
     var _tb = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
-    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); } catch (e) {}
+    try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
     var _ta = q('#lv-home-tabs .lv-home-tab.on') ? q('#lv-home-tabs .lv-home-tab.on').getAttribute('data-group') : '';
     trace.tabByKey = !!(_tb && _ta && _tb !== _ta);
     click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
@@ -224,8 +232,9 @@
     // 首页卡片台标应放大 (用户: "台标logo显示的大点 更加清晰点")
     trace.cardLogoW = q('.lv-card-logo') ? q('.lv-card-logo').offsetWidth : 0;
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
-    if (trace.homeTabs !== 3 || trace.homePageCards > 5 || trace.homeDots < 1 ||
-        !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeFavEmpty ||
+    if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
+        !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
+        !trace.homeTabFocus || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skylineOk ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
         trace.homeBgColor !== 'rgb(6, 13, 22)' ||
