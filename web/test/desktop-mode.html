@@ -314,7 +314,7 @@
         trace.lightSkyImg.indexOf('data:image/webp') < 0 ||
         trace.lightSkyBg !== 'rgb(233, 241, 250)' ||
         !trace.noHomeTips || trace.homeLastShadow !== 'none' ||
-        trace.cardLogoW < 60 || trace.cardLogoBg !== 'rgb(255, 255, 255)' ||
+        trace.cardLogoW < 60 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
         trace.cardLogoFilter.indexOf('drop-shadow') < 0 ||
         trace.lightCardLogoFilter !== 'none' ||
         trace.lightCardNumColor !== 'rgb(51, 65, 85)' ||
@@ -407,8 +407,9 @@
     trace.nativeCardNoDrag = getComputedStyle(q('.lv-card')).webkitAppRegion;
     trace.nativeCtrlNoDrag = getComputedStyle(q('.lv-play-controls')).webkitAppRegion;
     _rd.classList.remove('lptv-native-drag');
-    // 小手光标: 悬停标题栏显示 grab (拖动反馈); 顶栏交互区不显示 grab
+    // 小手光标: 标题栏/顶栏都显示 grab (拖动反馈), 按住变 grabbing
     trace.homeGrabCursor = getComputedStyle(q('.lv-home-titlebar')).cursor;
+    trace.homeTopGrabCursor = getComputedStyle(q('.lv-home-top')).cursor;
     trace.playGrabCursor = getComputedStyle(q('.lv-play-mask-top')).cursor;
     // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示 grab, 否则悬停顶部
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
@@ -419,9 +420,10 @@
         !trace.noGroupTitle || !trace.panelBackHome || !trace.sceneFull ||
         !trace.sceneClickHide || trace.nativeHomeDrag !== 'drag' ||
         trace.nativePlayDrag !== 'drag' || trace.nativeHomeContent === 'drag' ||
-        trace.nativeHomeTop === 'drag' ||
+        trace.nativeHomeTop !== 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
-        trace.homeGrabCursor !== 'grab' || trace.playGrabCursor !== 'grab' ||
+        trace.homeGrabCursor !== 'grab' || trace.homeTopGrabCursor !== 'grab' ||
+        trace.playGrabCursor !== 'grab' ||
         trace.stripGrabCursor !== 'grab' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
@@ -668,7 +670,7 @@
       document.dispatchEvent(new MouseEvent('mousemove',
         { bubbles: true, screenX: 440, screenY: 80 }));
       trace.jsDragVideoOnly = window.__mv.length === 0;
-      // 首页: 拖动区 = 顶栏上方的空白标题栏; 顶栏本身 (时间/标签/按钮/logo) 不可拖。
+      // 首页: 标题栏与整条顶栏都可拖动 (顶栏按钮 no-drag 保持可点击)。
       window.__mv.length = 0;
       q('.lv-home-titlebar').dispatchEvent(new MouseEvent('mousedown',
         { bubbles: true, button: 0, clientX: 400, clientY: 20, screenX: 400, screenY: 20 }));
@@ -683,10 +685,10 @@
       await new Promise(function (r) { setTimeout(r, 80); });
       document.dispatchEvent(new MouseEvent('mousemove',
         { bubbles: true, screenX: 460, screenY: 60 }));
-      trace.jsHomeTopNoDrag = window.__mv.length === 0;
+      trace.jsHomeTopDrag = !!(window.__mv.length && window.__mv[0][0] === 160);
       document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
       delete window.lptv.move_win; delete window.lptv.win_pos;
-    } catch (e) { trace.jsDragFollow = false; trace.jsDragRelease = false; trace.jsDragVideoOnly = false; trace.jsHomeTitleDrag = false; trace.jsHomeTopNoDrag = false; }
+    } catch (e) { trace.jsDragFollow = false; trace.jsDragRelease = false; trace.jsDragVideoOnly = false; trace.jsHomeTitleDrag = false; trace.jsHomeTopDrag = false; }
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
         trace.epgFocusShadow.indexOf('inset') < 0 ||
         trace.epgFocusShadowLight.indexOf('inset') < 0 ||
@@ -705,7 +707,7 @@
         !trace.epgBellIcon ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px' ||
         !trace.jsDragFollow || !trace.jsDragRelease || !trace.jsDragVideoOnly ||
-        !trace.jsHomeTitleDrag || !trace.jsHomeTopNoDrag) {
+        !trace.jsHomeTitleDrag || !trace.jsHomeTopDrag) {
       return finish(false, 'epg');
     }
 
@@ -829,7 +831,7 @@
       return finish(false, 'home-mute');
     }
 
-    // 9) 浅色主题标签: 频道/节目单/设置标签与首页一致白底黑字
+    // 9) 浅色主题标签: 频道/节目单/设置标签与首页一致; 选中态统一为主题蓝底白字
     var _ltEls = Array.prototype.slice.call(document.querySelectorAll('.lv-left-tab,.lv-right-tab,.lv-set-opt'));
     _ltEls.forEach(function (el) { el.style.transition = 'none'; });
     root().setAttribute('data-theme', 'light');
@@ -844,7 +846,8 @@
     trace.lightSetTab = _ltStyle('.lv-set-opt:not(.on)');
     trace.lightSetTabOn = _ltStyle('.lv-set-opt.on');
     trace.lightNavBtn = _ltStyle('.lv-nav-btn');
-    // 滑动指示条 (lv-tab-ind): 浅色下也必须是白底 (否则选中标签被深色指示条覆盖)
+    // 滑动指示条 (lv-tab-ind): 浅色下也必须与选中标签同色 (主题蓝),
+    // 否则滑动途中会露出另一种底色
     trace.lightIndLeft = q('#lv-left-tabs .lv-tab-ind') ? getComputedStyle(q('#lv-left-tabs .lv-tab-ind')).backgroundColor : '';
     trace.lightIndRight = q('#lv-right-tabs .lv-tab-ind') ? getComputedStyle(q('#lv-right-tabs .lv-tab-ind')).backgroundColor : '';
     root().removeAttribute('data-theme');
@@ -852,8 +855,9 @@
     function _ltOk(x) {
       return !!x && x.bg === 'rgba(255, 255, 255, 0.92)' && x.color === 'rgb(51, 65, 85)';
     }
+    // 频道/节目单选中标签与设置标签一致: 主题蓝底白字
     function _ltOnOk(x) {
-      return !!x && x.bg === 'rgb(255, 255, 255)' && x.color === 'rgb(15, 23, 42)';
+      return !!x && x.bg === 'rgb(77, 124, 254)' && x.color === 'rgb(255, 255, 255)';
     }
     // 设置标签选中态: 主题蓝底白字 (用户要求三标签文字均为白色)
     function _ltSetOnOk(x) {
@@ -862,7 +866,7 @@
     trace.lightTabsOk = _ltOk(trace.lightLeftTab) && _ltOk(trace.lightRightTab) &&
       _ltOk(trace.lightSetTab) && _ltOnOk(trace.lightLeftTabOn) && _ltOnOk(trace.lightRightTabOn) &&
       _ltSetOnOk(trace.lightSetTabOn) &&
-      trace.lightIndLeft === 'rgb(255, 255, 255)' && trace.lightIndRight === 'rgb(255, 255, 255)' &&
+      trace.lightIndLeft === 'rgb(77, 124, 254)' && trace.lightIndRight === 'rgb(77, 124, 254)' &&
       !!trace.lightNavBtn && trace.lightNavBtn.bg === 'rgb(15, 23, 42)' &&
       trace.lightNavBtn.color === 'rgb(255, 255, 255)';
     if (!trace.lightTabsOk) return finish(false, 'light-tabs');
@@ -927,7 +931,7 @@
         trace.lightCtrlBg !== 'rgba(245, 248, 254, 0.97)' || trace.lightProgColor !== 'rgb(26, 34, 51)' ||
         trace.lightSwDim !== 'rgb(238, 243, 250)' || trace.lightSwText !== 'rgb(15, 23, 42)' ||
         trace.bookDisplay !== 'flex' || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
-        trace.lightTabSelBg !== 'rgb(255, 255, 255)' || trace.lightOptSelBg !== 'rgb(77, 124, 254)' ||
+        trace.lightTabSelBg !== 'rgb(77, 124, 254)' || trace.lightOptSelBg !== 'rgb(77, 124, 254)' ||
         trace.lightNavBtnBg !== 'rgb(15, 23, 42)' || trace.lightNavBtnColor !== 'rgb(255, 255, 255)' ||
         !trace.pageTurnKey || trace.tabAtEdge === '央视') {
       return finish(false, 'fav-heart-light');

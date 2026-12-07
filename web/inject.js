@@ -1222,7 +1222,7 @@
     --glass-3-fill:rgba(0,0,0,.35);
     --glass-3-stroke:rgba(255,255,255,.20);
     --glass-sel-stroke:rgba(255,255,255,.40);
-    --tab-ind-fill:#fff;
+    --tab-ind-fill:var(--accent);
     --grain:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc5NicgaGVpZ2h0PSc5Nic+PGZpbHRlciBpZD0nbic+PGZlVHVyYnVsZW5jZSB0eXBlPSdmcmFjdGFsTm9pc2UnIGJhc2VGcmVxdWVuY3k9Jy44NScgbnVtT2N0YXZlcz0nMicgc3RpdGNoVGlsZXM9J3N0aXRjaCcvPjxmZUNvbG9yTWF0cml4IHZhbHVlcz0nMCAwIDAgMCAxICAwIDAgMCAwIDEgIDAgMCAwIDAgMSAgMCAwIDAgLjMwIDAnLz48L2ZpbHRlcj48cmVjdCB3aWR0aD0nMTAwJScgaGVpZ2h0PScxMDAlJyBmaWx0ZXI9J3VybCgjbiknLz48L3N2Zz4=");
     --sheen:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.10) 45%,transparent 60%);
     --line:rgba(255,255,255,.09);
@@ -1268,18 +1268,18 @@
 
   /* ---- 无边框窗口拖动 (本地桌面有真实 WM) ----
    * 用户记忆"小手可拖动顶部组件": 拖动手柄 = 各视图【顶部组件】, 悬停出现小手
-   * 光标 (cursor:grab, 见对应元素基础样式), 按住即移动窗口。首页=顶栏上方的空白
-   * 标题栏 .lv-home-titlebar (用户: 拖动区是时间/主题/设置/logo 上面的空白区域),
-   * 播放=顶部渐变压暗条 .lv-play-mask-top (重写后播放视图无可见顶栏, 顶部组件即
-   * 画面顶部渐变区), 面板/切台=各自头部。内容/交互区 no-drag 保持可点击可滚动。
+   * 光标 (cursor:grab, 见对应元素基础样式), 按住即移动窗口。首页=标题栏 + 顶栏
+   * (顶栏按钮 no-drag 保持可点击), 播放=顶部渐变压暗条 .lv-play-mask-top (重写后
+   * 播放视图无可见顶栏, 顶部组件即画面顶部渐变区), 面板/切台=各自头部。
+   * 内容/交互区 no-drag 保持可点击可滚动。
    * 容器/xpra(无 WM) 不加 .lptv-native-drag，仍走 JS move_win 实时跟随拖动(见 bindEvents)。 */
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-titlebar,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-top,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-head,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-head,
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-below{-webkit-app-region:drag;app-region:drag}
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-content,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-foot,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-controls,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-bottom,
@@ -1289,11 +1289,11 @@
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-scene,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-panel,
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-card{-webkit-app-region:no-drag;app-region:no-drag}
-  /* 首页顶栏: 拖动只保留在顶栏空白区; logo 与 主题/设置按钮 no-drag (可点击)。
-     时间胶囊不做 no-drag: 它 hover 时才显示, 隐藏时若占 no-drag 会在右上形成
-     隐形死区导致"焦点不准" —— 因此胶囊区域保持可拖动。 */
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top .lv-brand,
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-tabs,
+  /* 首页顶栏: 整条顶栏都是拖动手柄 (悬停 grab / 按住 grabbing), 只有可交互的
+     标签按钮与 主题/设置按钮 no-drag (保持可点击)。时间胶囊不做 no-drag: 它
+     hover 时才显示, 隐藏时若占 no-drag 会在右上形成隐形死区导致"焦点不准"
+     —— 因此胶囊区域保持可拖动。 */
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-tab,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-theme-toggle,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-settings-btn{-webkit-app-region:no-drag;app-region:no-drag}
 
@@ -1341,15 +1341,16 @@
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
     padding:0 100px 56px;overflow:hidden}
   /* 标题栏 (顶栏上方空白) = 窗口拖动手柄: 悬停出现小手光标, :active 变握拳。
-     用户要求拖动区是"时间/主题/设置/logo 这一块上面的空白区域", 所以顶栏本身
-     (含按钮/标签) 不拖, 只有这条空白带可拖。高度 56px 与原顶部留白一致,
-     左右负边距铺满窗口宽度, 侧边留白也可拖。 */
+     高度 56px 与原顶部留白一致, 左右负边距铺满窗口宽度, 侧边留白也可拖。 */
   #lptv-view-home .lv-home-titlebar{height:56px;flex-shrink:0;cursor:grab;
     margin:0 -100px}
   #lptv-view-home .lv-home-titlebar:active{cursor:grabbing}
-  /* 顶栏: 交互区 (时间/标签/按钮/品牌), 不参与拖动 */
+  /* 顶栏: 整条也是窗口拖动手柄 (悬停 grab / 按住 grabbing), 让"可拖动"从空白带
+     一直延续到顶栏, 不再出现 hover 箭头、按住才变手的割裂感。按钮自带 pointer,
+     标签/主题/设置照常可点击。 */
   #lptv-view-home .lv-home-top{position:relative;display:flex;align-items:center;
-    justify-content:space-between;height:56px;flex-shrink:0}
+    justify-content:space-between;height:56px;flex-shrink:0;cursor:grab}
+  #lptv-view-home .lv-home-top:active{cursor:grabbing}
   /* 品牌标识: 36px 猫+电视图标 + 右侧 LPTV (并排, 字母放大) */
   #lptv-view-home .lv-brand{display:flex;flex-direction:row;align-items:center;gap:8px}
   #lptv-view-home .lv-brand-icon{width:56px;height:56px;border-radius:16px;overflow:hidden;display:flex;align-items:center;
@@ -1446,12 +1447,14 @@
   #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
   /* 台标位: 再放大到 96x96 且无底板; 深色卡片上给台标加白色描边光晕,
      让深色/黑色台标也能清晰显示 (白色选中卡不加)。 */
-  /* 台标底衬: 仅台标本体 (72x72) 加白色圆角底, 不铺满整个顶部区 (用户: 只有台标部分白色底) */
-  #lptv-view-home .lv-card-logo{width:72px;height:72px;border-radius:14px;background:#fff;
+  /* 台标: 保留透明底 (无白块), 深色下用白色外发光轮廓勾亮台标本体 (用户选方案1) */
+  #lptv-view-home .lv-card-logo{width:72px;height:72px;border-radius:14px;background:none;
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
-    filter:drop-shadow(0 0 2px rgba(255,255,255,.9))}
+    /* 白色外发光轮廓 (多层 drop-shadow), 深色台标更清晰, 且不产生白色底块 */
+    filter:drop-shadow(0 0 1px rgba(255,255,255,.98)) drop-shadow(0 0 2px rgba(255,255,255,.9))
+      drop-shadow(0 0 4px rgba(255,255,255,.6))}
   #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
     color:rgb(239,68,68);line-height:1.25}
   /* 设计稿: 只有当前频道卡显示"直播中"文字, 其余卡仅红点 */
@@ -1666,7 +1669,9 @@
     border:1px solid rgba(255,255,255,.2);
     background:rgba(255,255,255,.1);color:rgb(226,232,240);font-size:14px;font-weight:500;
     cursor:pointer;text-align:center;transition:background .14s,color .14s}
-  #lptv-view-left .lv-left-tab.on{background:#fff;border-color:transparent;color:rgb(15,23,42);font-weight:700}
+  /* 选中态与设置面板标签一致: 主题蓝底白字 + 蓝色柔光 (不再用白底深字) */
+  #lptv-view-left .lv-left-tab.on{background:var(--accent);border-color:transparent;color:#fff;font-weight:700;
+    box-shadow:0 6px 18px rgba(77,124,254,.35)}
   #lptv-view-left .lv-left-list{flex:1;overflow-y:auto;padding:0;display:flex;
     flex-direction:column;gap:6px;scrollbar-width:none;-ms-overflow-style:none}
   #lptv-view-left .lv-left-list::-webkit-scrollbar{width:0;height:0}
@@ -1725,10 +1730,10 @@
     transition:background .14s,color .14s}
   #lptv-view-right .lv-right-tab .dt{font-size:13px;font-weight:500;line-height:1.38}
   #lptv-view-right .lv-right-tab .dw{font-size:10px;font-weight:400;line-height:1.3;color:rgb(148,163,184)}
-  #lptv-view-right .lv-right-tab.on{background:#fff;border-color:transparent;
-    padding:7px 0;color:rgb(15,23,42)}
+  #lptv-view-right .lv-right-tab.on{background:var(--accent);border-color:transparent;
+    padding:7px 0;color:#fff;box-shadow:0 6px 18px rgba(77,124,254,.35)}
   #lptv-view-right .lv-right-tab.on .dt{font-weight:700}
-  #lptv-view-right .lv-right-tab.on .dw{font-weight:600;color:rgb(71,85,105)}
+  #lptv-view-right .lv-right-tab.on .dw{font-weight:600;color:rgba(255,255,255,.78)}
   #lptv-view-right .lv-right-list{flex:1;overflow-y:auto;padding:0;display:flex;
     flex-direction:column;gap:6px;scrollbar-width:none;-ms-overflow-style:none}
   #lptv-view-right .lv-right-list::-webkit-scrollbar{width:0;height:0}
@@ -2115,7 +2120,7 @@
     --glass-3-fill:rgba(255,255,255,.70);
     --glass-3-stroke:rgba(255,255,255,.78);
     --glass-sel-stroke:rgba(20,35,60,.18);
-    --tab-ind-fill:rgb(15,23,42);
+    --tab-ind-fill:var(--accent);
     --sheen:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 45%,transparent 60%);
     --line:rgba(20,35,60,.08);
     --tx:#1a2233;--tx2:#3a4763;--tx3:#5a6b8c;--tx-weak:#8a94ab;
@@ -2239,9 +2244,10 @@
     background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
-    background:rgb(15,23,42);border-color:transparent;color:#fff;box-shadow:none}
+    background:var(--accent);border-color:transparent;color:#fff;
+    box-shadow:0 6px 18px rgba(77,124,254,.35)}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
-    color:rgba(255,255,255,.72)}
+    color:rgba(255,255,255,.78)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item{
     background:transparent;border:none;box-shadow:none;
@@ -2554,7 +2560,7 @@
   #lptv-root .lv-tab-ind{position:absolute;left:0;top:0;z-index:1;pointer-events:none;
     box-sizing:border-box;
     background:var(--tab-ind-fill);border:1px solid transparent;
-    box-shadow:0 10px 26px rgba(0,0,0,.35);
+    box-shadow:0 6px 18px rgba(77,124,254,.35);
     transform:translateX(0);transition:transform .26s cubic-bezier(.22,.9,.3,1)}
   #lptv-root .lv-left-tab .lt,
   #lptv-root .lv-right-tab .dt,
@@ -2802,17 +2808,18 @@
   #lptv-root .lv-signal-notice{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
-  /* 浅色主题选中态: 白底深字 (设计稿; 置于末尾+important, 防止被并发规则覆盖) */
+  /* 浅色主题选中态: 与设置面板标签一致的主题蓝底白字 (置于末尾+important,
+     防止被并发规则覆盖) */
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
-    background:#fff!important;color:rgb(15,23,42)!important;
-    border-color:transparent!important;box-shadow:none!important}
+    background:var(--accent)!important;color:#fff!important;
+    border-color:transparent!important;box-shadow:0 6px 18px rgba(77,124,254,.35)!important}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
-    color:rgb(71,85,105)!important}
-  /* 滑动指示条 (lv-tab-ind) 浅色也白底: 否则深色指示条盖住选中标签, 视觉变深色选中 */
+    color:rgba(255,255,255,.78)!important}
+  /* 滑动指示条 (lv-tab-ind) 与选中标签同色: 否则滑动途中露出另一种底色 */
   #lptv-root[data-theme=light] .lv-tab-ind{
-    background:#fff!important;border-color:rgba(15,23,42,.08)!important;
-    box-shadow:0 10px 26px rgba(30,45,80,.16)!important}
+    background:var(--accent)!important;border-color:transparent!important;
+    box-shadow:0 6px 18px rgba(77,124,254,.35)!important}
 
   `;
 
@@ -4915,13 +4922,13 @@
 
     /* 顶栏/顶部组件拖动窗口 (容器/xpra 无 WM): 本地桌面走原生 -webkit-app-region:drag,
        这里只给非原生环境兜底。事件委托到 root, 首页重渲染后依然有效。
-       与原生 drag 区一致: 拖动手柄 = 各视图顶部组件 (首页顶栏/播放顶部渐变区/面板头部),
-       内容与交互元素不触发拖动, 可点击可滚动。 */
+       与原生 drag 区一致: 拖动手柄 = 各视图顶部组件 (首页标题栏+顶栏/播放顶部渐变区/
+       面板头部), 内容与交互元素不触发拖动, 可点击可滚动。 */
     root.addEventListener("mousedown", function (e) {
       if (e.button !== 0) return;
       var t = e.target;
       if (!t || !t.closest) return;
-      if (!t.closest(".lv-home-titlebar,.lv-play-mask-top,.lv-left-head,.lv-right-head," +
+      if (!t.closest(".lv-home-titlebar,.lv-home-top,.lv-play-mask-top,.lv-left-head,.lv-right-head," +
         ".lv-sw-below,.lv-drag-strip")) return;
       if (t.closest("button,input,a")) return;
       if (root.classList.contains("lptv-native-drag")) return;
@@ -5435,9 +5442,8 @@
       }
     }
     var html = '<div class="lv-home-bg"></div><div class="lv-home-content">';
-    // 标题栏: 顶栏上方的空白区域, 作为窗口拖动手柄 (小手光标)。用户明确拖动区
-    // 是"时间/主题/设置/logo 这一块上面的空白", 所以这条空白带单独成元素可拖,
-    // 顶栏本身 (时间/标签/按钮/品牌) 保持可点击。
+    // 标题栏 + 顶栏: 窗口拖动手柄 (小手光标)。用户要求顶栏悬停即出现小手、
+    // 按住变握拳; 标签/主题/设置按钮保持可点击 (按钮自带的 pointer + no-drag)。
     html += '<div class="lv-home-titlebar" id="lv-home-titlebar"></div>';
     // 顶栏: 左=品牌 logo, 居中=标签栏(央视/卫视/收藏), 右=主题/设置胶囊。
     // 时间/日期已移到卡片区上方居中 (CCTV3 卡片正上方)。
