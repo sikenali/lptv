@@ -1413,7 +1413,9 @@
   #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
   /* 居中卡片区: 2 排 × 5 = 10 张/页; 翻页钮与页码指示同一行放在卡片下方 */
   #lptv-view-home .lv-home-center{flex:1;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:18px;margin-top:0;min-height:0}
+    justify-content:center;gap:18px;margin-top:0;min-height:0;
+    /* 卡片区整体上移: 底部留白让居中块上移约 40px */
+    padding-bottom:80px;box-sizing:border-box}
   /* 标签栏移入顶栏, 绝对居中 (与左侧时间/右侧主题·设置·logo 同一排) */
   #lptv-view-home .lv-home-tabs{position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px}
@@ -1476,9 +1478,8 @@
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
-    /* 白色外发光轮廓 (多层 drop-shadow), 深色台标更清晰, 且不产生白色底块 */
-    filter:drop-shadow(0 0 1px rgba(255,255,255,.98)) drop-shadow(0 0 2px rgba(255,255,255,.9))
-      drop-shadow(0 0 4px rgba(255,255,255,.6))}
+    /* 更紧的白色描边光晕: 降低模糊半径, 避免台标边缘看起来发虚 */
+    filter:drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.45))}
   #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
     color:rgb(239,68,68);line-height:1.25}
   /* 设计稿: 只有当前频道卡显示"直播中"文字, 其余卡仅红点 */
