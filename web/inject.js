@@ -1271,7 +1271,7 @@
    * 光标 (cursor:grab, 见对应元素基础样式), 按住即移动窗口。首页=顶栏 .lv-home-top,
    * 播放=顶部渐变压暗条 .lv-play-mask-top (重写后播放视图无可见顶栏, 顶部组件即
    * 画面顶部渐变区), 面板/切台=各自头部。内容/交互区 no-drag 保持可点击可滚动。
-   * 容器/xpra(无 WM) 不加 .lptv-native-drag，仍走 JS begin_window_drag(见 main.js)。 */
+   * 容器/xpra(无 WM) 不加 .lptv-native-drag，仍走 JS move_win 实时跟随拖动(见 bindEvents)。 */
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-top,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-head,
@@ -4104,7 +4104,7 @@
       '</div>' });
     root.appendChild(noticeView);
     // 顶边不可见拖拽条 (所有视图统一): 本地桌面走 -webkit-app-region:drag (见 CSS),
-    // 容器/xpra 走 bindEvents 的 mousedown 委托 → begin_window_drag。
+    // 容器/xpra 走 bindEvents 的 mousedown 委托 → move_win 实时跟随 (见 _wdragBegin)。
     // z-index:50 盖住各视图(inset:0, z auto)、低于设置弹窗(60), 弹窗打开仍可点。
     // 40px 小于各视图顶边最小留白(左右面板 44px / home·切换 48px), 不遮任何按钮。
     root.appendChild(el("div", { class: "lv-drag-strip", "aria-hidden": "true" }));
@@ -4758,6 +4758,53 @@
     }, true);
   }
 
+  /* ---- 窗口拖动 (容器/xpra 无 WM): 应用侧实时跟随 + 松开释放 ----
+   * 此前用 begin_window_drag → send_moveresize.py 发 _NET_WM_MOVERESIZE, 由 xpra
+   * 客户端自行 begin_move_drag; 但 xpra HTML5 客户端 move_drag 不跟手 (窗口不随
+   * 鼠标实时移动) 且松开不释放, 还有漂移/缩放 bug。改为应用自己跟踪:
+   *   按下: 记录起点坐标 (screenX 优先, 与 setBounds 同尺度) 并查询窗口当前 bounds
+   *         (win_pos), 进入拖动态 (win_pos 返回前不移动, 防跳到原点)。
+   *   移动: 每帧 move_win(winX+dx, winY+dy) → 主进程 setBounds, 窗口 1:1 跟随。
+   *   松开/失焦: 退出拖动态并移除监听 (释放)。
+   * 监听在 document 捕获阶段, 拖出窗口边界也继续; blur 兜底保证必释放。 */
+  var _wdrag = null;
+  function _wMouse(e) {
+    var mx = (typeof e.screenX === "number" && isFinite(e.screenX)) ? e.screenX : e.clientX;
+    var my = (typeof e.screenY === "number" && isFinite(e.screenY)) ? e.screenY : e.clientY;
+    return { mx: mx, my: my };
+  }
+  function _wdragMove(e) {
+    if (!_wdrag || !_wdrag.wxSet) return;
+    var api = window.lptv;
+    if (!api || !api.move_win) return;
+    var p = _wMouse(e);
+    try { api.move_win(_wdrag.wx + (p.mx - _wdrag.sx), _wdrag.wy + (p.my - _wdrag.sy)); } catch (err) {}
+  }
+  function _wdragEnd() {
+    if (!_wdrag) return;
+    _wdrag = null;
+    document.removeEventListener("mousemove", _wdragMove, true);
+    document.removeEventListener("mouseup", _wdragEnd, true);
+    window.removeEventListener("blur", _wdragEnd);
+    var api = window.lptv;
+    try { if (api && api.drag_trace) api.drag_trace({ ev: "end" }); } catch (err) {}
+  }
+  function _wdragBegin(e) {
+    if (_wdrag) return;
+    var api = window.lptv;
+    if (!api || !api.move_win || !api.win_pos) return;
+    var p = _wMouse(e);
+    _wdrag = { sx: p.mx, sy: p.my, wx: 0, wy: 0, wxSet: false };
+    document.addEventListener("mousemove", _wdragMove, true);
+    document.addEventListener("mouseup", _wdragEnd, true);
+    window.addEventListener("blur", _wdragEnd);
+    api.win_pos().then(function (pos) {
+      if (!_wdrag || !pos || !pos.ok) return;
+      _wdrag.wx = pos.x; _wdrag.wy = pos.y; _wdrag.wxSet = true;
+      try { api.drag_trace({ ev: "begin", sx: _wdrag.sx, sy: _wdrag.sy, wx: pos.x, wy: pos.y }); } catch (err) {}
+    }).catch(function () { if (_wdrag) _wdragEnd(); });
+  }
+
   function bindEvents() {
     var root = lptv.ui.root;
     if (IS_MOBILE) {
@@ -4777,10 +4824,8 @@
         ".lv-sw-below,.lv-drag-strip")) return;
       if (t.closest("button,input,a")) return;
       if (root.classList.contains("lptv-native-drag")) return;
-      var api = window.lptv;
-      if (api && api.begin_window_drag) {
-        try { api.begin_window_drag(e.clientX, e.clientY, e.button + 1); } catch (err) {}
-      }
+      e.preventDefault();
+      _wdragBegin(e);
     });
 
     /* ---- CDE/桌面: 悬停播放界面显示控制栏 (设计稿状态3) ----

@@ -522,20 +522,33 @@
     root().removeAttribute('data-theme');
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
-    // 容器/非原生路径: 拖动手柄 = 顶部组件。播放顶部渐变区 mousedown →
-    // begin_window_drag; 画面中段(非手柄)不触发拖动 (仅顶部组件可拖)。
+    // 容器/非原生路径: 拖动手柄 = 顶部组件, 应用侧 move_win 实时跟随 + 松开释放。
+    // 按下顶部渐变区 → win_pos 得起点 → 移动 move_win(winX+dx,winY+dy);
+    // 松开后不再移动 (释放); 画面中段(非手柄)不触发拖动。
     try {
-      window.__dragCalled = false;
-      window.lptv.begin_window_drag = function () { window.__dragCalled = true; };
+      window.__mv = [];
+      window.lptv.move_win = function (x, y) { window.__mv.push([x, y]); };
+      window.lptv.win_pos = function () { return Promise.resolve({ ok: true, x: 100, y: 100 }); };
       q('.lv-play-mask-top').dispatchEvent(new MouseEvent('mousedown',
-        { bubbles: true, button: 0, clientX: 400, clientY: 60 }));
-      trace.jsDragPlay = window.__dragCalled === true;
-      window.__dragCalled = false;
+        { bubbles: true, button: 0, clientX: 400, clientY: 60, screenX: 400, screenY: 60 }));
+      await new Promise(function (r) { setTimeout(r, 80); });   // 等 win_pos resolve
+      document.dispatchEvent(new MouseEvent('mousemove',
+        { bubbles: true, screenX: 440, screenY: 80 }));
+      trace.jsDragFollow = !!(window.__mv.length && window.__mv[0][0] === 140 && window.__mv[0][1] === 120);
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      window.__mv.length = 0;
+      document.dispatchEvent(new MouseEvent('mousemove',
+        { bubbles: true, screenX: 500, screenY: 100 }));
+      trace.jsDragRelease = window.__mv.length === 0;   // 释放后不再移动
+      window.__mv.length = 0;
       q('#lptv-view-playing').dispatchEvent(new MouseEvent('mousedown',
-        { bubbles: true, button: 0, clientX: 400, clientY: 600 }));
-      trace.jsDragVideoOnly = window.__dragCalled === false;
-      delete window.lptv.begin_window_drag;
-    } catch (e) { trace.jsDragPlay = false; trace.jsDragVideoOnly = false; }
+        { bubbles: true, button: 0, clientX: 400, clientY: 600, screenX: 400, screenY: 600 }));
+      await new Promise(function (r) { setTimeout(r, 80); });
+      document.dispatchEvent(new MouseEvent('mousemove',
+        { bubbles: true, screenX: 440, screenY: 80 }));
+      trace.jsDragVideoOnly = window.__mv.length === 0;
+      delete window.lptv.move_win; delete window.lptv.win_pos;
+    } catch (e) { trace.jsDragFollow = false; trace.jsDragRelease = false; trace.jsDragVideoOnly = false; }
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
         trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
         Math.abs(parseFloat(trace.epgBorderW) - 1) > .5 ||
@@ -550,7 +563,7 @@
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
         !trace.epgBellIcon ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px' ||
-        !trace.jsDragPlay || !trace.jsDragVideoOnly) {
+        !trace.jsDragFollow || !trace.jsDragRelease || !trace.jsDragVideoOnly) {
       return finish(false, 'epg');
     }
 
