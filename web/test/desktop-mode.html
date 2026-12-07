@@ -140,10 +140,13 @@
     trace.homePrevNext = !!(q('#lv-home-prev') && q('#lv-home-next'));
     var _hc = q('#lv-home-cards');
     trace.homeNoOverflow = _hc ? (_hc.scrollWidth <= _hc.clientWidth + 2) : false;
-    // 设计稿 cd01-8: 未选中卡片平涂 rgba(17,24,39,.92), 无边框/无磨砂
+    // 设计稿 cd01-8: 未选中卡片平涂 rgba(17,24,39,.92) + 1px 内描边
     var _nc = q('#lv-home-cards .lv-card:not(.cur):not(.focus)');
     trace.cardBg = _nc ? getComputedStyle(_nc).backgroundColor : '';
     trace.cardBorderW = _nc ? getComputedStyle(_nc).borderTopWidth : '';
+    trace.cardBorderColor = _nc ? getComputedStyle(_nc).borderTopColor : '';
+    trace.cardNumFs = q('.lv-card-num') ? getComputedStyle(q('.lv-card-num')).fontSize : '';
+    trace.cardNumColor = q('.lv-card-num') ? getComputedStyle(q('.lv-card-num')).color : '';
     try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); } catch (e) {}
     trace.homeFocusCard = !!q('#lv-home-cards .lv-card.focus');
     // 两排卡片: 下键从首排移到第二排
@@ -199,6 +202,11 @@
     trace.brandFs = q('.lv-brand-text') ? getComputedStyle(q('.lv-brand-text')).fontSize : '';
     trace.themeBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
     trace.setBtnBg = q('#lv-settings-btn') ? getComputedStyle(q('#lv-settings-btn')).backgroundColor : '';
+    trace.themeBtnColor = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).color : '';
+    trace.setBtnColor = q('#lv-settings-btn') ? getComputedStyle(q('#lv-settings-btn')).color : '';
+    trace.tabColor = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).color : '';
+    trace.clockAmpmColor = q('.lv-clock-ampm') ? getComputedStyle(q('.lv-clock-ampm')).color : '';
+    trace.clockDateColor = q('.lv-clock-date') ? getComputedStyle(q('.lv-clock-date')).color : '';
     trace.themeBtnRadius = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopLeftRadius : '';
     trace.setBtnRadius = q('#lv-settings-btn') ? getComputedStyle(q('#lv-settings-btn')).borderTopLeftRadius : '';
     trace.themeBtnH = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetHeight : 0;
@@ -225,7 +233,12 @@
       trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.themeBtnRadius === '9999px' && trace.setBtnRadius === '9999px' &&
       trace.themeBtnH >= 40 && trace.themeBtnW >= 70 &&
-      trace.themeBtnText === '主题' && trace.setBtnText === '设置';
+      trace.themeBtnText === '主题' && trace.setBtnText === '设置' &&
+      trace.themeBtnColor === 'rgb(255, 255, 255)' &&
+      trace.setBtnColor === 'rgb(255, 255, 255)' &&
+      trace.tabColor === 'rgb(255, 255, 255)' &&
+      trace.clockAmpmColor === 'rgb(255, 255, 255)' &&
+      trace.clockDateColor === 'rgb(255, 255, 255)';
     // Task 2: 天际线矢量背景 + 浅色主题 token
     trace.skyline = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
     trace.skylineOk = trace.skyline.indexOf('data:image/webp') >= 0;
@@ -257,6 +270,7 @@
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
       trace.lightWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
       trace.lightCardLogoFilter = q('.lv-card-logo img') ? getComputedStyle(q('.lv-card-logo img')).filter : '';
+      trace.lightCardNumColor = q('.lv-card-num') ? getComputedStyle(q('.lv-card-num')).color : '';
       trace.lightDotBg = q('.lv-home-page-dot.on') ? getComputedStyle(q('.lv-home-page-dot.on')).backgroundColor : '';
       trace.lightSkyImg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
       trace.lightSkyBg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundColor : '';
@@ -275,7 +289,10 @@
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
         !trace.homeTabFocus || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skylineOk ||
-        trace.cardBg !== 'rgba(17, 24, 39, 0.92)' || trace.cardBorderW !== '0px' ||
+        trace.cardBg !== 'rgba(17, 24, 39, 0.92)' ||
+        Math.abs(parseFloat(trace.cardBorderW) - 1) > .5 ||
+        trace.cardBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
+        trace.cardNumFs !== '17px' || trace.cardNumColor !== 'rgb(255, 255, 255)' ||
         trace.homeBgColor !== 'rgb(6, 13, 22)' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
         trace.lightTabColor !== 'rgb(51, 65, 85)' ||
@@ -294,6 +311,7 @@
         trace.cardLogoW < 92 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
         trace.cardLogoFilter.indexOf('drop-shadow') < 0 ||
         trace.lightCardLogoFilter !== 'none' ||
+        trace.lightCardNumColor !== 'rgb(71, 85, 105)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
