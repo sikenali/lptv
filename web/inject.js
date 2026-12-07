@@ -1323,7 +1323,7 @@
    * 光标: 这条带子盖在首页标题栏上方 40px, 必须自带 grab/grabbing, 否则该段
    * 悬停回落到 auto(默认箭头), 只有标题栏下方 16px 显示小手 → "hover 偏下"。 */
   #lptv-root .lv-drag-strip{position:absolute;top:0;left:0;right:0;height:40px;
-    z-index:50;background:transparent;cursor:grab}
+    z-index:50;background:transparent;cursor:var(--grab-cur)}
   #lptv-root .lv-drag-strip:active{cursor:grabbing}
   #lptv-root.lptv-native-drag .lv-drag-strip{-webkit-app-region:drag;app-region:drag}
   /* 触摸/APK 端无窗口拖动(且无 hover 顶栏), 直接隐藏带子 */
@@ -1340,6 +1340,9 @@
   /* 首页天际线背景: 直接使用 Calicat 截图 7eb-a/30e-a 的透明建筑剪影
      (lossless webp, 1920x1080), 不再用矩形近似拼天际线。 */
   #lptv-root{--home-sky:url("${SPACE_BG}")}
+  /* 自定义抓握手光标: 部分远程桌面客户端不识别 CSS grab 主题光标 (只识别 grabbing),
+     用内嵌 PNG 手型 + pointer 兜底, 保证悬停/释放也是手型而不是箭头. */
+  #lptv-root{--grab-cur:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAEmklEQVR4nM2XUWhTVxjHfzc3vUm1zuoIaRqr2NZtfejEgXbVvlccrfiwgaA+FX0YRYZYjciaSUEJbIwN9xAYg0qVIg4fogRE6IOpbA+bCG3Fxga6JusmknWLpWty77eHm1tjm9gk1rA/XHKTfPec3/l/3zn3HPifSXkDbchaNlbOs7acewGMnPuKSQFsDoejJhAIfJ1IJJ7G4/E/L168+KWmaTXLICsDAzgCgcC3uq4bV65ckaEhITEMQwYGBr4CnICajX1jYBZIVbbDzYlE4tng4KBgpkeGh4clFovNAm9nY6oo0S1bCTBqW1tbRyQSGU2lUslIJHLX4/FsfvLkyVJQNBqloaHBFYlE7qZSqeS9e/cie/bs2UcJbhUDpABqfX399nA4fMvlcu0KBoNOt9v9fr5gVVVtLperNRgMOuvq6j4Ih8O3PB7PdsBeLNRqMDag+sSJE2dERJqamgSQHTt2iIhIf3//UsoGBgYkX0xPT08fsAHQsmAF01iMQzbA4fF4tokIVoqi0Wje4Hwxp0+f/jSRSMTi8Xj80qVLAU3T1lPALXsRQApmcVatFiiSf+lpbm5uuHr1qqIoCn19fZ+JiM3n850B0ixbr4oFUil+AqzQ0NCQcuzYMbMxReHo0aNHfD7fF0AqC7QEVXYn+VTIodyZODk5SX19/WZgXb7+SwFa6wXOwYvlYElr6lCJylsuFUnZK7TC9VcBKcuuiiifbRaALedzBbiIMDU1RSwWW/otFou9VMD5YkqVAti3bt3afO3atetjY2OTg4ODw16v90O/3/+DYRhLq3K5l9/vF8MwDOAdYP3yweY6pACq0+l8a2RkZKS2trbuzp076sGDBxvb29v3hUKhn8oeZpmyAY729vaPRES6u7sFkL1798ri4qKxsLCwWAmHcr8ogD2ZTGYA3G43AKOjo/h8PsXhcKz66lhLKZjp2wC0PHz4cHp8fFzXNE0AURRFbt68aTx//rxiDlmbcwNInz179vuWlhbbqVOnzD9FOHz4sNLa2vpm7CggG+Zy7gE6bty48fP8/LzR2Nj42q5QhkNkH9CBeeDZyZMnv9N1PX358uWKHmeWAxnAv0ByZmZmwu/3D+/fv185dOhQJZleklXcNUCT3W7vfPDgwW/T09N6TU3NmqTswoULout6USmDFy4tAn9lMpnZ48ePf+P1epX+/v41GbHX62VmZiZZyjPW+2sdsAXoCAaDd9PptNHR0fFa7qiqKo8ePdLD4fAvQDMFNmmFoKqAjcC7mzZt+nhiYmJ2bm7O6OzsLBuot7dXRES6uro+B7ZhHiZtyzsuJOuUuhHY4vV6d4VCIf/OnTu33L59m/v375PJZIoZHNXV1ezevZsDBw4QCoV+7e7u7hWRKJAkz0a/kKzN/XrM1LU5nc5Pzp8//+PY2NisruuGFKl0Oq0/fvz46blz565rmtYFvJcdqHV4LMqhXCgnUAu4ARfmLNQo7tyeO1H+Bv4Afgfmsu4YucHF7AQtKAemW7VZICv/q7VhvZIWgH+yICnM9c6qr5KAcqFUTGdWPRJnZXWmAxlMl9K8qJsVtfMfyrh/MKxrpnoAAAAASUVORK5CYII=") 16 3,pointer}
 
   /* 频道首页 (状态1) — 设计稿 11b: 液态玻璃卡片 + 圆角 */
   #lptv-view-home{position:absolute;inset:0;flex-direction:column;background:var(--bg)}
@@ -1358,14 +1361,14 @@
     padding:0 100px 56px;overflow:hidden}
   /* 标题栏 (顶栏上方空白) = 窗口拖动手柄: 悬停出现小手光标, :active 变握拳。
      高度 56px 与原顶部留白一致, 左右负边距铺满窗口宽度, 侧边留白也可拖。 */
-  #lptv-view-home .lv-home-titlebar{height:56px;flex-shrink:0;cursor:grab;
+  #lptv-view-home .lv-home-titlebar{height:56px;flex-shrink:0;cursor:var(--grab-cur);
     margin:0 -100px}
   #lptv-view-home .lv-home-titlebar:active{cursor:grabbing}
   /* 顶栏: 整条也是窗口拖动手柄 (悬停 grab / 按住 grabbing), 让"可拖动"从空白带
      一直延续到顶栏, 不再出现 hover 箭头、按住才变手的割裂感。按钮自带 pointer,
      标签/主题/设置照常可点击。 */
   #lptv-view-home .lv-home-top{position:relative;display:flex;align-items:center;
-    justify-content:space-between;height:56px;flex-shrink:0;cursor:grab}
+    justify-content:space-between;height:56px;flex-shrink:0;cursor:var(--grab-cur)}
   #lptv-view-home .lv-home-top:active{cursor:grabbing}
   /* 品牌标识: 36px 猫+电视图标 + 右侧 LPTV (并排, 字母放大) */
   #lptv-view-home .lv-brand{display:flex;flex-direction:row;align-items:center;gap:8px}
@@ -1441,7 +1444,7 @@
   /* 顶栏整条 (含标签/主题/设置) 都是窗口拖动手柄: 悬停统一 grab, 按住 grabbing,
      释放后回到 grab —— 不再在标签/按钮上回落普通指针。 */
   #lptv-view-home .lv-home-top,
-  #lptv-view-home .lv-home-top *{cursor:grab}
+  #lptv-view-home .lv-home-top *{cursor:var(--grab-cur)}
   #lptv-view-home .lv-home-top:active,
   #lptv-view-home .lv-home-top:active *{cursor:grabbing}
   #lptv-view-home .lv-home-prev.focus,
@@ -1471,16 +1474,17 @@
   #lptv-view-home .lv-card-fav{display:flex;align-items:center;justify-content:center;border:none;
     background:none;padding:0;cursor:pointer;line-height:1;transition:transform .15s}
   #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
-  /* 台标位: 再放大到 96x96 且无底板; 深色卡片上给台标加白色描边光晕,
-     让深色/黑色台标也能清晰显示 (白色选中卡不加)。 */
-  /* 台标: 保留透明底 (无白块), 深色下用白色外发光轮廓勾亮台标本体 (用户选方案1) */
-  #lptv-view-home .lv-card-logo{width:96px;height:96px;border-radius:14px;background:none;
-    display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
-  #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
-  #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
-    /* 清晰描边 (0 模糊半径的四向 drop-shadow), 深色台标可读且边缘不发虚 */
-    filter:drop-shadow(1px 0 0 rgba(255,255,255,.78)) drop-shadow(-1px 0 0 rgba(255,255,255,.78))
-      drop-shadow(0 1px 0 rgba(255,255,255,.78)) drop-shadow(0 -1px 0 rgba(255,255,255,.78))}
+  /* 台标位: 深色卡片上用干净的浅色圆角底片承载台标, 台标本体清晰可读,
+     不再依赖会发虚的外发光。 */
+  #lptv-view-home .lv-card-logo{width:104px;height:60px;border-radius:12px;
+    background:#f7f9fc;border:1px solid rgba(255,255,255,.55);
+    box-shadow:0 2px 8px rgba(0,0,0,.22);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+    padding:6px 8px;box-sizing:border-box;flex-shrink:0}
+  #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain;filter:none}
+  /* 当前播放卡本身是白底, 台标底片不再需要 */
+  #lptv-view-home .lv-card.cur .lv-card-logo{background:none;border-color:transparent;
+    box-shadow:none}
   #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
     color:rgb(239,68,68);line-height:1.25}
   /* 设计稿: 只有当前频道卡显示"直播中"文字, 其余卡仅红点 */
@@ -1539,7 +1543,7 @@
      事件仍冒泡到根, 悬停呼出控制栏/双击全屏不受影响。 */
   #lptv-view-playing .lv-play-mask-top{position:absolute;left:0;right:0;top:0;height:280px;
     background:linear-gradient(180deg,rgba(5,7,14,.85),rgba(5,7,14,0));
-    pointer-events:auto;cursor:grab}
+    pointer-events:auto;cursor:var(--grab-cur)}
   #lptv-view-playing .lv-play-mask-top:active{cursor:grabbing}
   #lptv-view-playing .lv-play-mask-bottom{position:absolute;left:0;right:0;bottom:0;height:300px;
     background:linear-gradient(0deg,rgba(5,7,14,.78),transparent);pointer-events:none}
@@ -1664,7 +1668,7 @@
   /* 顶栏主题/设置按钮内部的图标/文字也属于拖动手柄: 覆盖上面的 pointer,
      保证悬停顶栏整条都是 grab (与顶栏光标规则一致)。 */
   #lptv-view-home .lv-home-top .lv-theme-toggle *,
-  #lptv-view-home .lv-home-top .lv-settings-btn *{cursor:grab}
+  #lptv-view-home .lv-home-top .lv-settings-btn *{cursor:var(--grab-cur)}
   #lptv-view-home .lv-home-top:active .lv-theme-toggle *,
   #lptv-view-home .lv-home-top:active .lv-settings-btn *{cursor:grabbing}
   /* 左段频道信息 (设计稿: 台标44/圆角12 + 名称17/700 + LIVE红标 + 节目13) */
@@ -2235,7 +2239,8 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-name{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-sub{color:rgb(100,116,139)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-prog{color:rgb(100,116,139)}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-card-logo{background:none}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card-logo{background:none;
+    border-color:transparent;box-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-logo img{filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-live-badge{background:none;
     border:none;color:rgb(220,38,38)}
@@ -4964,8 +4969,9 @@
     document.removeEventListener("mousemove", _wdragMove, true);
     document.removeEventListener("mouseup", _wdragEnd, true);
     window.removeEventListener("blur", _wdragEnd);
-    // 拖动期间显式锁定光标: 释放后回到抓握小手 (而不是回落普通箭头)
-    try { document.documentElement.style.cursor = "grab"; } catch (err) {}
+    // 拖动期间显式锁定光标: 释放后清掉内联值, 让 CSS 的抓握手光标 (自定义
+    // PNG + pointer 兜底) 生效, 而不是回落普通箭头
+    try { document.documentElement.style.cursor = ""; } catch (err) {}
     var api = window.lptv;
     try { if (api && api.drag_trace) api.drag_trace({ ev: "end" }); } catch (err) {}
   }

@@ -317,8 +317,9 @@
           trace.lightSkyImg.indexOf('data:image/webp') < 0) ||
         trace.lightSkyBg !== 'rgb(233, 241, 250)' ||
         !trace.noHomeTips || trace.homeLastShadow !== 'none' ||
-        trace.cardLogoW < 60 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
-        trace.cardLogoFilter.indexOf('drop-shadow') < 0 ||
+        trace.cardLogoW < 60 ||
+        (trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' && trace.cardLogoBg !== 'rgb(247, 249, 252)') ||
+        trace.cardLogoFilter !== 'none' ||
         trace.lightCardLogoFilter !== 'none' ||
         trace.lightCardNumColor !== 'rgb(51, 65, 85)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
@@ -413,15 +414,22 @@
     trace.nativeCardNoDrag = getComputedStyle(q('.lv-card')).webkitAppRegion;
     trace.nativeCtrlNoDrag = getComputedStyle(q('.lv-play-controls')).webkitAppRegion;
     _rd.classList.remove('lptv-native-drag');
-    // 小手光标: 标题栏/顶栏都显示 grab (拖动反馈), 按住变 grabbing
-    trace.homeGrabCursor = getComputedStyle(q('.lv-home-titlebar')).cursor;
-    trace.homeTopGrabCursor = getComputedStyle(q('.lv-home-top')).cursor;
-    trace.homeTabGrabCursor = getComputedStyle(q('.lv-home-tab')).cursor;
-    trace.homeSetGrabCursor = getComputedStyle(q('.lv-settings-btn')).cursor;
-    trace.playGrabCursor = getComputedStyle(q('.lv-play-mask-top')).cursor;
-    // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示 grab, 否则悬停顶部
+    // 小手光标: 标题栏/顶栏/标签/设置按钮/播放顶栏/拖拽条都应是手型
+    // (自定义 PNG 抓握手 + pointer 兜底; 不再回落默认箭头)
+    function _cur(sel) {
+      var el = q(sel);
+      if (!el) return '';
+      var v = getComputedStyle(el).cursor;
+      return v.indexOf('url(') >= 0 ? 'hand-url' : v;
+    }
+    trace.homeGrabCursor = _cur('.lv-home-titlebar');
+    trace.homeTopGrabCursor = _cur('.lv-home-top');
+    trace.homeTabGrabCursor = _cur('.lv-home-tab');
+    trace.homeSetGrabCursor = _cur('.lv-settings-btn');
+    trace.playGrabCursor = _cur('.lv-play-mask-top');
+    // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示手型, 否则悬停顶部
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
-    trace.stripGrabCursor = getComputedStyle(q('.lv-drag-strip')).cursor;
+    trace.stripGrabCursor = _cur('.lv-drag-strip');
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 52 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
@@ -430,10 +438,10 @@
         trace.nativePlayDrag !== 'drag' || trace.nativeHomeContent === 'drag' ||
         trace.nativeHomeTop !== 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
-        trace.homeGrabCursor !== 'grab' || trace.homeTopGrabCursor !== 'grab' ||
-        trace.homeTabGrabCursor !== 'grab' || trace.homeSetGrabCursor !== 'grab' ||
-        trace.playGrabCursor !== 'grab' ||
-        trace.stripGrabCursor !== 'grab' ||
+        trace.homeGrabCursor !== 'hand-url' || trace.homeTopGrabCursor !== 'hand-url' ||
+        trace.homeTabGrabCursor !== 'hand-url' || trace.homeSetGrabCursor !== 'hand-url' ||
+        trace.playGrabCursor !== 'hand-url' ||
+        trace.stripGrabCursor !== 'hand-url' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
