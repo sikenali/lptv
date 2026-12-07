@@ -1380,7 +1380,7 @@
   #lptv-view-home .lv-hbtn-wrap{position:relative;display:flex;align-items:center;justify-content:center}
   /* 时间/日期: 居中显示在卡片区上方 (CCTV3 卡片正上方, 屏幕水平居中) */
   #lptv-view-home .lv-home-clock{display:flex;justify-content:center;align-items:center;
-    flex-shrink:0;margin-top:6px}
+    flex-shrink:0;margin-top:28px}
   #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:center;
     gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;text-align:center;
     backdrop-filter:none;-webkit-backdrop-filter:none}
