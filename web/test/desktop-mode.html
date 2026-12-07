@@ -310,21 +310,26 @@
     click(_sc);   // 点画面区 → 收起
     await waitFor(function () { return state() === 'home'; }, 2000);
     trace.sceneClickHide = state() === 'home';
-    // 原生窗口拖动: 本地桌面加 .lptv-native-drag 后, 首页内容区/播放画面应为 drag,
-    // 卡片/控制栏应为 no-drag (播放画面拖动窗口逻辑)。
+    // 原生窗口拖动: 本地桌面加 .lptv-native-drag 后, 各视图【顶部组件】应为 drag,
+    // 内容/交互区应为 no-drag (用户: 小手拖动顶部组件)。
     var _rd = root(); _rd.classList.add('lptv-native-drag');
-    trace.nativeHomeDrag = getComputedStyle(q('.lv-home-content')).webkitAppRegion;
-    trace.nativePlayDrag = getComputedStyle(q('#lptv-view-playing')).webkitAppRegion;
+    trace.nativeHomeDrag = getComputedStyle(q('.lv-home-top')).webkitAppRegion;
+    trace.nativePlayDrag = getComputedStyle(q('.lv-play-mask-top')).webkitAppRegion;
+    trace.nativeHomeContent = getComputedStyle(q('.lv-home-content')).webkitAppRegion;
     trace.nativeCardNoDrag = getComputedStyle(q('.lv-card')).webkitAppRegion;
     trace.nativeCtrlNoDrag = getComputedStyle(q('.lv-play-controls')).webkitAppRegion;
     _rd.classList.remove('lptv-native-drag');
+    // 小手光标: 悬停顶部组件显示 grab (拖动反馈)
+    trace.homeGrabCursor = getComputedStyle(q('.lv-home-top')).cursor;
+    trace.playGrabCursor = getComputedStyle(q('.lv-play-mask-top')).cursor;
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
         !trace.noGroupTitle || !trace.panelBackHome || !trace.sceneFull ||
         !trace.sceneClickHide || trace.nativeHomeDrag !== 'drag' ||
-        trace.nativePlayDrag === 'drag' || trace.nativeCardNoDrag !== 'no-drag' ||
-        trace.nativeCtrlNoDrag !== 'no-drag' ||
+        trace.nativePlayDrag !== 'drag' || trace.nativeHomeContent === 'drag' ||
+        trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
+        trace.homeGrabCursor !== 'grab' || trace.playGrabCursor !== 'grab' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
@@ -517,16 +522,20 @@
     root().removeAttribute('data-theme');
     click(q('#lv-b-epg'));
     await waitFor(function () { return state() === 'playing'; }, 2000);
-    // 容器/非原生路径: 播放画面 mousedown → begin_window_drag (播放画面拖动窗口)。
-    // 原生路径不做整幅画面 drag (会吞掉 mousemove, 控制栏无法悬停呼出), 见 CSS 断言。
+    // 容器/非原生路径: 拖动手柄 = 顶部组件。播放顶部渐变区 mousedown →
+    // begin_window_drag; 画面中段(非手柄)不触发拖动 (仅顶部组件可拖)。
     try {
       window.__dragCalled = false;
       window.lptv.begin_window_drag = function () { window.__dragCalled = true; };
-      q('#lptv-view-playing').dispatchEvent(new MouseEvent('mousedown',
-        { bubbles: true, button: 0, clientX: 400, clientY: 300 }));
+      q('.lv-play-mask-top').dispatchEvent(new MouseEvent('mousedown',
+        { bubbles: true, button: 0, clientX: 400, clientY: 60 }));
       trace.jsDragPlay = window.__dragCalled === true;
+      window.__dragCalled = false;
+      q('#lptv-view-playing').dispatchEvent(new MouseEvent('mousedown',
+        { bubbles: true, button: 0, clientX: 400, clientY: 600 }));
+      trace.jsDragVideoOnly = window.__dragCalled === false;
       delete window.lptv.begin_window_drag;
-    } catch (e) { trace.jsDragPlay = false; }
+    } catch (e) { trace.jsDragPlay = false; trace.jsDragVideoOnly = false; }
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
         trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
         Math.abs(parseFloat(trace.epgBorderW) - 1) > .5 ||
@@ -541,7 +550,7 @@
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
         !trace.epgBellIcon ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px' ||
-        !trace.jsDragPlay) {
+        !trace.jsDragPlay || !trace.jsDragVideoOnly) {
       return finish(false, 'epg');
     }
 
