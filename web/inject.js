@@ -1302,9 +1302,12 @@
    * (控制栏隐藏)等任何状态都能抓住顶边拖窗口。40px 小于各视图顶边最小留白
    * (左右面板 44px / home·切换 48px), 不遮任何按钮。z-index:50: 盖住各视图
    * (inset:0, z auto)、低于 #lptv-settings(60), 弹窗打开仍可点。
-   * 容器/xpra 路径的 mousedown 委托在 bindEvents 里追加 .lv-drag-strip。 */
+   * 容器/xpra 路径的 mousedown 委托在 bindEvents 里追加 .lv-drag-strip。
+   * 光标: 这条带子盖在首页标题栏上方 40px, 必须自带 grab/grabbing, 否则该段
+   * 悬停回落到 auto(默认箭头), 只有标题栏下方 16px 显示小手 → "hover 偏下"。 */
   #lptv-root .lv-drag-strip{position:absolute;top:0;left:0;right:0;height:40px;
-    z-index:50;background:transparent}
+    z-index:50;background:transparent;cursor:grab}
+  #lptv-root .lv-drag-strip:active{cursor:grabbing}
   #lptv-root.lptv-native-drag .lv-drag-strip{-webkit-app-region:drag;app-region:drag}
   /* 触摸/APK 端无窗口拖动(且无 hover 顶栏), 直接隐藏带子 */
   #lptv-root.touch .lv-drag-strip{display:none}
@@ -1355,13 +1358,13 @@
   #lptv-view-home .lv-brand-icon svg{width:17px;height:17px}
   /* 字标: 裁掉 lptv.png 的透明留白, 只显示字标本体, 视觉高度与左侧时钟(48px)一致。
      透明留白比例: 左 273/2752, 上 218/928, 本体 2261x511/2752x928。 */
-  #lptv-view-home .lv-brand-mark{position:relative;display:block;width:212px;height:48px;
+  #lptv-view-home .lv-brand-mark{position:relative;display:block;width:185px;height:42px;
     overflow:hidden;flex-shrink:0}
-  #lptv-view-home .lv-brand-img{position:absolute;left:-25.6px;top:-20.4px;height:87px;
+  #lptv-view-home .lv-brand-img{position:absolute;left:-22.4px;top:-17.9px;height:76px;
     width:auto;display:block;filter:brightness(0) invert(1)}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
-  #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:32px}
+  #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:8px}
   #lptv-view-home .lv-topctrl{display:flex;align-items:center;gap:8px}
   /* 主题/设置: 与 央视/卫视/收藏 一致的文字胶囊组件 (用户要求图标改文字),
      深色主题半透明白底浅色文字, 浅色主题白 92% 底 + 深色文字 + 发丝边。 */
@@ -1375,9 +1378,11 @@
   #lptv-view-home .lv-settings-btn:hover{background:rgba(255,255,255,.16);transform:scale(1.04)}
   /* 主题/设置按钮: 只显示图标, 不再有悬停文字标签 */
   #lptv-view-home .lv-hbtn-wrap{position:relative;display:flex;align-items:center;justify-content:center}
-  /* 时间/日期 (与左侧品牌换位后位于右侧): 右对齐, 与胶囊保持间距 */
-  #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:flex-end;
-    gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;
+  /* 时间/日期: 居中显示在卡片区上方 (CCTV3 卡片正上方, 屏幕水平居中) */
+  #lptv-view-home .lv-home-clock{display:flex;justify-content:center;align-items:center;
+    flex-shrink:0;margin-top:6px}
+  #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:center;
+    gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;text-align:center;
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-view-home .lv-time-row{display:flex;align-items:flex-end;gap:6px}
   #lptv-view-home .lv-time-area .lv-clock-time{font-size:48px;font-weight:300;letter-spacing:.5px;line-height:1}
@@ -1387,9 +1392,9 @@
   /* 顶栏按钮: 设计稿为平涂半透色 (不做磨砂) */
   #lptv-view-home .lv-theme-toggle,
   #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
-  /* 首页中部: 标签栏 + 分页卡片行 + 页码指示 (设计稿 8b01-8 数值) */
+  /* 居中卡片区: 2 排 × 5 = 10 张/页; 翻页钮与页码指示同一行放在卡片下方 */
   #lptv-view-home .lv-home-center{flex:1;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:18px;margin-top:8px;min-height:0}
+    justify-content:center;gap:18px;margin-top:0;min-height:0}
   /* 标签栏移入顶栏, 绝对居中 (与左侧时间/右侧主题·设置·logo 同一排) */
   #lptv-view-home .lv-home-tabs{position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px}
@@ -1457,7 +1462,7 @@
     text-overflow:ellipsis;white-space:nowrap}
   #lptv-view-home .lv-card-prog{font-size:13px;font-weight:400;line-height:1.38;color:rgba(203,213,225,1);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5px}
-  #lptv-view-home .lv-card-num{font-family:Inter,sans-serif;font-size:17px;font-weight:700;line-height:1.2;
+  #lptv-view-home .lv-card-num{font-family:Inter,sans-serif;font-size:18px;font-weight:700;line-height:1.2;
     color:#fff;flex-shrink:0}
   #lptv-view-home .lv-card.cur .lv-card-name{color:rgb(15,23,42)}
   #lptv-view-home .lv-card.cur .lv-card-prog{color:rgb(100,116,139)}
@@ -2171,7 +2176,7 @@
     border:2px solid #4d7cfe;
     box-shadow:0 0 0 4px rgba(77,124,254,.22),0 16px 36px rgba(15,23,42,.14);
     transform:translateY(-2px)}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-card-num{color:rgb(71,85,105)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-card-num{color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card.cur .lv-card-num{color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-name{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card-sub{color:rgb(100,116,139)}
@@ -2710,14 +2715,13 @@
   #lptv-view-home .lv-home-tips,
   #lptv-view-home .lv-home-last{font-size:13px}
 
-  /* 平涂面板/卡片 (设计稿): 去掉玻璃高光边、颗粒与光带, 只保留纯色背景 */
+  /* 平涂面板/列表 (设计稿): 去掉玻璃高光边、颗粒与光带, 只保留纯色背景。
+     首页卡片保留设计稿的玻璃背景效果 (颗粒/内高光/光带) —— 用户要求恢复。 */
   #lptv-view-left .lv-left-panel::before,
   #lptv-view-right .lv-right-panel::before,
   #lptv-settings .lv-set-card-wrap::before,
   #lptv-settings .lv-set-row::before,
   #lptv-settings .lv-set-row::after,
-  #lptv-view-home .lv-card::before,
-  #lptv-view-home .lv-card::after,
   #lptv-view-left .lv-left-item::before,
   #lptv-view-right .lv-right-item::before,
   #lptv-view-left .lv-left-item::after,
@@ -5165,10 +5169,11 @@
     var hh = String(h12).padStart(2, "0");
     var mm = String(d.getMinutes()).padStart(2, "0");
     var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
-    // 顶栏左侧: 12 小时制 HH:MM + 动态 AM/PM, 日期 "M月D日 周X"
+    // 日期 "YYYY年M月D日 周X" (年月日均为变量)
     return '<span class="lv-time-row"><span class="lv-clock-time">' + hh + ':' + mm +
       '</span><span class="lv-clock-ampm">' + ampm + '</span></span>' +
-      '<span class="lv-clock-date">' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd + '</span>';
+      '<span class="lv-clock-date">' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' +
+      d.getDate() + '日 ' + wd + '</span>';
   }
   /* 品牌 logo 图源: 优先壳层注入的图标 (Electron data URI); 网页版回退
      splash 写入共享 DOM 的 data-icon 或同源相对路径 icon.png。 */
@@ -5425,10 +5430,9 @@
     // 是"时间/主题/设置/logo 这一块上面的空白", 所以这条空白带单独成元素可拖,
     // 顶栏本身 (时间/标签/按钮/品牌) 保持可点击。
     html += '<div class="lv-home-titlebar" id="lv-home-titlebar"></div>';
-    // 顶栏按设计稿: 左上=时间/日期(纯文字, 无磨砂), 居中=标签栏(央视/卫视/收藏),
-    // 右侧=主题/设置, 品牌 logo 最右; 三者同一排显示。
+    // 顶栏: 左=品牌 logo, 居中=标签栏(央视/卫视/收藏), 右=主题/设置胶囊。
+    // 时间/日期已移到卡片区上方居中 (CCTV3 卡片正上方)。
     html += '<div class="lv-home-top">' +
-      // 品牌(图标+字标)与时间换位: 品牌在左, 时间在右
       '<div class="lv-brand"><div class="lv-brand-icon"><img src="' + _brandIconSrc() + '" alt="LPTV"></div>' +
         '<span class="lv-brand-mark"><img class="lv-brand-img" src="' + _brandWordmarkSrc() + '" alt="LPTV"></span></div>' +
       '<div class="lv-home-tabs" id="lv-home-tabs">' +
@@ -5444,8 +5448,10 @@
           '<div class="lv-hbtn-wrap">' +
             '<button class="lv-settings-btn" id="lv-settings-btn">设置</button></div>' +
         '</div>' +
-        '<div class="lv-time-area" id="lv-home-clock">' + _homeClock() + '</div>' +
       '</div></div>';
+    // 时间/日期: 居中在卡片区上方 (CCTV3 卡片正上方)
+    html += '<div class="lv-home-clock"><div class="lv-time-area" id="lv-home-clock">' +
+      _homeClock() + '</div></div>';
     // 居中卡片区: 2 排 × 5 = 10 张/页; 翻页钮与页码指示同一行放在卡片下方
     html += '<div class="lv-home-center">' +
       '<div class="lv-home-cards" id="lv-home-cards">';

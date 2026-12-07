@@ -171,10 +171,11 @@
     trace.tabByKey = !!(_tb && _ta && _tb !== _ta);
     click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
-    // 顶栏: 品牌(图标+字标)在左, 时间在右 (用户要求与左上角时间换位)
+    // 顶栏: 品牌(图标+字标)在左; 时间/日期已移到卡片区上方居中 (CCTV3 正上方)
     var _ta = q('#lv-home-clock'), _br = q('.lv-brand');
     trace.topBrandLeft = _br ? Math.round(_br.getBoundingClientRect().left) : -1;
-    trace.topTimeRight = _ta ? Math.round(_ta.getBoundingClientRect().right) : -1;
+    trace.clockCenterOffset = _ta ? Math.round(Math.abs((_ta.getBoundingClientRect().left +
+      _ta.getBoundingClientRect().right) / 2 - window.innerWidth / 2)) : -1;
     trace.topTimeBlur = _ta ? getComputedStyle(_ta).backdropFilter : '';
     trace.topBtnBlur = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backdropFilter : '';
     // 顶栏: 12小时制 HH:MM + 动态 AM/PM、日期"M月D日 周X"、品牌并排且 LPTV 放大、按钮只显示图标
@@ -216,18 +217,18 @@
     trace.themeBtnW = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetWidth : 0;
     trace.hbtnLabels = document.querySelectorAll('.lv-hbtn-label').length;
     trace.topOk = (trace.topBrandLeft >= 0 && trace.topBrandLeft <= 200) &&
-      (trace.topTimeRight >= window.innerWidth - 120) &&
+      trace.clockCenterOffset >= 0 && trace.clockCenterOffset <= 8 &&
       (trace.topTimeBlur === 'none' || trace.topTimeBlur === '') &&
       (trace.topBtnBlur === 'none' || trace.topBtnBlur === '') &&
       (trace.clockAmpm === 'AM' || trace.clockAmpm === 'PM') &&
       /^\d{1,2}:\d{2}$/.test(trace.clockTime) &&
-      trace.clockFs === '48px' && trace.clockDate.indexOf('月') >= 0 && trace.clockDateFs === '15px' &&
+      trace.clockFs === '48px' && trace.clockDate.indexOf('年') >= 0 && trace.clockDate.indexOf('月') >= 0 && trace.clockDateFs === '15px' &&
       trace.brandText === '' && trace.brandWordmark &&
       trace.brandWordmarkSrc.indexOf('lptv.png') >= 0 &&
       trace.brandWordmarkFilter.indexOf('invert(1)') >= 0 &&
       trace.brandWordmarkH >= 30 && trace.hbtnLabels === 0 &&
       trace.brandDir === 'row' && trace.brandImg &&
-      trace.brandIconH >= 48 && trace.brandMarkH >= 48 && trace.brandMarkW >= 190 &&
+      trace.brandIconH >= 48 && trace.brandMarkH >= 40 && trace.brandMarkW >= 170 &&
       trace.topNoOverlap && trace.topBrandTabsOk &&
       trace.themeBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
@@ -404,6 +405,9 @@
     // 小手光标: 悬停标题栏显示 grab (拖动反馈); 顶栏交互区不显示 grab
     trace.homeGrabCursor = getComputedStyle(q('.lv-home-titlebar')).cursor;
     trace.playGrabCursor = getComputedStyle(q('.lv-play-mask-top')).cursor;
+    // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示 grab, 否则悬停顶部
+    // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
+    trace.stripGrabCursor = getComputedStyle(q('.lv-drag-strip')).cursor;
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
