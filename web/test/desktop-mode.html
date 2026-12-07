@@ -214,6 +214,8 @@
     trace.themeIconW = q('#lv-theme-toggle svg') ? q('#lv-theme-toggle svg').getAttribute('width') : '';
     trace.themeBtnText = q('#lv-theme-toggle') ? q('#lv-theme-toggle').textContent : '';
     trace.setBtnText = q('#lv-settings-btn') ? q('#lv-settings-btn').textContent : '';
+    trace.themeBtnIcon = !!q('#lv-theme-toggle svg');
+    trace.setBtnIcon = !!q('#lv-settings-btn svg');
     trace.themeBtnW = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetWidth : 0;
     trace.hbtnLabels = document.querySelectorAll('.lv-hbtn-label').length;
     trace.topOk = (trace.topBrandLeft >= 0 && trace.topBrandLeft <= 200) &&
@@ -234,7 +236,8 @@
       trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.themeBtnRadius === '9999px' && trace.setBtnRadius === '9999px' &&
       trace.themeBtnH >= 40 && trace.themeBtnW >= 70 &&
-      trace.themeBtnText === '主题' && trace.setBtnText === '设置' &&
+      trace.themeBtnText === '' && trace.setBtnText === '' &&
+      trace.themeBtnIcon && trace.setBtnIcon && trace.themeIconW === '18' &&
       trace.themeBtnColor === 'rgb(255, 255, 255)' &&
       trace.setBtnColor === 'rgb(255, 255, 255)' &&
       trace.tabColor === 'rgb(255, 255, 255)' &&
@@ -266,6 +269,7 @@
       trace.lightCardBg = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).backgroundColor : '';
       trace.lightCardBorder = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).borderTopColor : '';
       trace.lightTopBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
+      trace.lightThemeBtnColor = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).color : '';
       trace.lightTopBtnBorder = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopWidth : '';
       trace.lightClockColor = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).color : '';
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
@@ -301,6 +305,7 @@
         trace.lightCardBg !== 'rgba(255, 255, 255, 0.94)' ||
         trace.lightCardBorder !== 'rgba(15, 23, 42, 0.08)' ||
         trace.lightTopBtnBg !== 'rgba(255, 255, 255, 0.92)' ||
+        trace.lightThemeBtnColor !== 'rgb(15, 23, 42)' ||
         parseFloat(trace.lightTopBtnBorder) < 0.5 ||
         trace.lightClockColor !== 'rgb(15, 23, 42)' ||
         trace.lightBrandDir !== 'row' ||
