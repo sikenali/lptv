@@ -142,6 +142,16 @@ try {
   try { contextBridge.exposeInMainWorld('__LPTV_ICON_SRC', ''); } catch (_) {}
 }
 
+/* 首页品牌字标 data URI：lptv.png 为透明底黑色 LPTV 字标，深色主题需反白、
+   浅色主题保持黑色 (见 inject.js CSS)。同样因注入层在远程页，相对路径会
+   404，故在这里读本地文件转 data URI 暴露给 inject.js。 */
+try {
+  const wordmarkB64 = fs.readFileSync(path.join(frontendDir(), 'lptv.png')).toString('base64');
+  contextBridge.exposeInMainWorld('__LPTV_WORDMARK_SRC', 'data:image/png;base64,' + wordmarkB64);
+} catch (e) {
+  try { contextBridge.exposeInMainWorld('__LPTV_WORDMARK_SRC', ''); } catch (_) {}
+}
+
 function showSplash() {
   try {
     // 初始 about:blank 等非 http(s) 文档不消费名额、不展示

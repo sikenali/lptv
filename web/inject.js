@@ -1353,7 +1353,8 @@
     justify-content:center;background:transparent;color:#fff}
   #lptv-view-home .lv-brand-icon img{width:100%;height:100%;object-fit:contain;display:block}
   #lptv-view-home .lv-brand-icon svg{width:17px;height:17px}
-  #lptv-view-home .lv-brand-text{font-size:26px;font-weight:800;letter-spacing:.5px;line-height:1}
+  #lptv-view-home .lv-brand-img{height:42px;width:auto;display:block;
+    filter:brightness(0) invert(1)}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
   #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:16px}
@@ -1751,7 +1752,9 @@
     border:1px solid rgb(56,189,248);
     color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1}
   #lptv-view-right .lv-right-book .ic{display:inline-flex;align-items:center;line-height:1;font-size:13px}
-  #lptv-view-right .lv-right-book .ic svg{display:block;vertical-align:middle}
+  #lptv-view-right .lv-right-book .ic svg{display:block;vertical-align:middle;
+    /* 铃铛图标字形在 SVG 框内偏下: 上移 0.4px 使其光学中心与"预约"文字中心重合 */
+    transform:translateY(-0.4px)}
   #lptv-view-right .lv-right-book:hover{background:rgba(56,189,248,.12)}
   #lptv-view-right .lv-right-book.on{color:rgb(226,232,240);font-weight:500;
     border-color:rgba(255,255,255,.25)}
@@ -2117,7 +2120,7 @@
   /* 内容层 fill rgba(250,252,255,.55) 压在天际线上 (设计稿 5a1-a 内容层) */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-content{
     background:rgba(250,252,255,.55);text-shadow:none}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-brand-text{color:rgb(15,23,42)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-brand-img{filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:rgb(71,85,105)}
   /* 顶栏控件: 浅色主题下改为黑底白图标 (用户要求), 与播放界面浅色按钮一致 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle,
@@ -5170,6 +5173,15 @@
     } catch (e) {}
     return "icon.png";
   }
+  /* 品牌字标图源: 透明底黑色 LPTV 字标 (web/lptv.png)。深色主题由 CSS
+     brightness(0) invert(1) 反白, 浅色主题保持黑色; 图源同 icon 一样经
+     preload 转 data URI (注入层在远程页, 相对路径会 404)。 */
+  function _brandWordmarkSrc() {
+    try {
+      if (window.__LPTV_WORDMARK_SRC) return window.__LPTV_WORDMARK_SRC;
+    } catch (e) {}
+    return "lptv.png";
+  }
   /* 主题切换图标: sun=切到浅色, moon=切回深色 */
   function _themeIcon(kind) {
     if (kind === "moon")
@@ -5420,7 +5432,7 @@
         '<div class="lv-hbtn-wrap">' +
           '<button class="lv-settings-btn" id="lv-settings-btn">' + _gearIcon() + '</button></div>' +
         '<div class="lv-brand"><div class="lv-brand-icon"><img src="' + _brandIconSrc() + '" alt="LPTV"></div>' +
-        '<div class="lv-brand-text">LPTV</div></div>' +
+        '<img class="lv-brand-img" src="' + _brandWordmarkSrc() + '" alt="LPTV"></div>' +
         '</div></div>';
     // 居中卡片区: 2 排 × 5 = 10 张/页; 翻页钮与页码指示同一行放在卡片下方
     html += '<div class="lv-home-center">' +

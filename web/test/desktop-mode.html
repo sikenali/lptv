@@ -79,6 +79,7 @@
     set_quality: function () { return Promise.resolve({ ok: true }); },
     set_state: function () { return Promise.resolve({ ok: true }); }
   };
+  window.__LPTV_WORDMARK_SRC = '../lptv.png';
   window.lptv = new Proxy(stub, {
     get: function (t, p) {
       if (p in t) return t[p];
@@ -180,6 +181,10 @@
     trace.clockDate = q('.lv-clock-date') ? q('.lv-clock-date').textContent : '';
     trace.clockDateFs = q('.lv-clock-date') ? getComputedStyle(q('.lv-clock-date')).fontSize : '';
     trace.brandText = q('.lv-brand-text') ? q('.lv-brand-text').textContent : '';
+    trace.brandWordmark = !!q('.lv-brand-img');
+    trace.brandWordmarkSrc = q('.lv-brand-img') ? q('.lv-brand-img').getAttribute('src') : '';
+    trace.brandWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
+    trace.brandWordmarkH = q('.lv-brand-img') ? q('.lv-brand-img').offsetHeight : 0;
     trace.brandImg = !!q('.lv-brand-icon img');
     trace.brandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
     trace.brandFs = q('.lv-brand-text') ? getComputedStyle(q('.lv-brand-text')).fontSize : '';
@@ -194,8 +199,11 @@
       (trace.clockAmpm === 'AM' || trace.clockAmpm === 'PM') &&
       /^\d{1,2}:\d{2}$/.test(trace.clockTime) &&
       trace.clockFs === '48px' && trace.clockDate.indexOf('月') >= 0 && trace.clockDateFs === '15px' &&
-      trace.brandText === 'LPTV' && trace.brandImg && trace.hbtnLabels === 0 &&
-      trace.brandDir === 'row' && parseFloat(trace.brandFs) >= 24 &&
+      trace.brandText === '' && trace.brandWordmark &&
+      trace.brandWordmarkSrc.indexOf('lptv.png') >= 0 &&
+      trace.brandWordmarkFilter.indexOf('invert(1)') >= 0 &&
+      trace.brandWordmarkH >= 30 && trace.hbtnLabels === 0 &&
+      trace.brandDir === 'row' && trace.brandImg &&
       trace.themeBtnBg === 'rgba(255, 255, 255, 0.12)' &&
       trace.setBtnBg === 'rgba(255, 255, 255, 0.12)' &&
       trace.themeIconW === '18';
@@ -219,6 +227,7 @@
       trace.lightTopBtnBorder = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopWidth : '';
       trace.lightClockColor = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).color : '';
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
+      trace.lightWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
       trace.lightDotBg = q('.lv-home-page-dot.on') ? getComputedStyle(q('.lv-home-page-dot.on')).backgroundColor : '';
       trace.lightTipsColor = q('.lv-home-tips') ? getComputedStyle(q('.lv-home-tips')).color : '';
       trace.lightSkyImg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
@@ -247,6 +256,7 @@
         trace.lightTopBtnBorder !== '0px' ||
         trace.lightClockColor !== 'rgb(15, 23, 42)' ||
         trace.lightBrandDir !== 'row' ||
+        (trace.lightWordmarkFilter !== 'none' && trace.lightWordmarkFilter !== '') ||
         trace.lightDotBg !== 'rgb(15, 23, 42)' ||
         trace.lightTipsColor !== 'rgb(100, 116, 139)' ||
         trace.lightSkyImg.indexOf('data:image/webp') < 0 ||
