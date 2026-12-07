@@ -1380,7 +1380,7 @@
   #lptv-view-home .lv-hbtn-wrap{position:relative;display:flex;align-items:center;justify-content:center}
   /* 时间/日期: 居中显示在卡片区上方 (CCTV3 卡片正上方, 屏幕水平居中) */
   #lptv-view-home .lv-home-clock{display:flex;justify-content:center;align-items:center;
-    flex-shrink:0;margin-top:28px}
+    flex-shrink:0;margin-top:60px}
   #lptv-view-home .lv-time-area{display:flex;flex-direction:column;align-items:center;
     gap:4px;line-height:1.2;color:var(--tx);text-shadow:none;text-align:center;
     backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1446,7 +1446,8 @@
   #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
   /* 台标位: 再放大到 96x96 且无底板; 深色卡片上给台标加白色描边光晕,
      让深色/黑色台标也能清晰显示 (白色选中卡不加)。 */
-  #lptv-view-home .lv-card-logo{width:96px;height:96px;border-radius:14px;background:#fff;
+  /* 台标底衬: 仅台标本体 (72x72) 加白色圆角底, 不铺满整个顶部区 (用户: 只有台标部分白色底) */
+  #lptv-view-home .lv-card-logo{width:72px;height:72px;border-radius:14px;background:#fff;
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
