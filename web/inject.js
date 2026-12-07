@@ -1661,6 +1661,12 @@
   #lptv-view-playing .lv-nav-btn *,
   #lptv-view-home .lv-theme-toggle *,
   #lptv-view-home .lv-settings-btn *{cursor:pointer}
+  /* 顶栏主题/设置按钮内部的图标/文字也属于拖动手柄: 覆盖上面的 pointer,
+     保证悬停顶栏整条都是 grab (与顶栏光标规则一致)。 */
+  #lptv-view-home .lv-home-top .lv-theme-toggle *,
+  #lptv-view-home .lv-home-top .lv-settings-btn *{cursor:grab}
+  #lptv-view-home .lv-home-top:active .lv-theme-toggle *,
+  #lptv-view-home .lv-home-top:active .lv-settings-btn *{cursor:grabbing}
   /* 左段频道信息 (设计稿: 台标44/圆角12 + 名称17/700 + LIVE红标 + 节目13) */
   #lptv-view-playing .lv-play-chinfo{display:flex;align-items:center;gap:14px;min-width:0}
   #lptv-view-playing .lv-play-chlogo{width:44px;height:44px;border-radius:12px;background:var(--logo);
