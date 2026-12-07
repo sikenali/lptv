@@ -293,7 +293,7 @@
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' ||
         Math.abs(parseFloat(trace.cardBorderW) - 1) > .5 ||
         trace.cardBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
-        trace.cardNumFs !== '17px' || trace.cardNumColor !== 'rgb(255, 255, 255)' ||
+        trace.cardNumFs !== '18px' || trace.cardNumColor !== 'rgb(255, 255, 255)' ||
         trace.homeBgColor !== 'rgb(6, 13, 22)' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
         trace.lightTabColor !== 'rgb(51, 65, 85)' ||
@@ -309,10 +309,10 @@
         trace.lightSkyImg.indexOf('data:image/webp') < 0 ||
         trace.lightSkyBg !== 'rgb(233, 241, 250)' ||
         !trace.noHomeTips || trace.homeLastShadow !== 'none' ||
-        trace.cardLogoW < 92 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.cardLogoW < 92 || trace.cardLogoBg !== 'rgb(255, 255, 255)' ||
         trace.cardLogoFilter.indexOf('drop-shadow') < 0 ||
         trace.lightCardLogoFilter !== 'none' ||
-        trace.lightCardNumColor !== 'rgb(71, 85, 105)' ||
+        trace.lightCardNumColor !== 'rgb(51, 65, 85)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
@@ -324,7 +324,7 @@
     // Task 7: 右侧面板 + 三 tab 切换 (播放/快捷键/关于), 保留现有开关
     trace.setOpts = document.querySelectorAll('.lv-set-opt').length;
     trace.setClose = !!q('#lv-set-close');
-    // 设计稿 917-a: 面板 620 / 选项 46
+    // 设计稿 917-a: 面板 620 / 选项 52 (用户要求放大)
     trace.setPanelW = q('#lptv-settings .lv-set-card-wrap').offsetWidth;
     trace.setOptH = q('.lv-set-opt') ? q('.lv-set-opt').offsetHeight : 0;
     trace.panePlay = !!(q('#lptv-sec-play') && q('#lptv-sec-play').offsetParent !== null);
@@ -409,7 +409,7 @@
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
     trace.stripGrabCursor = getComputedStyle(q('.lv-drag-strip')).cursor;
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
-        !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 46 ||
+        !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 52 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
         !trace.noGroupTitle || !trace.panelBackHome || !trace.sceneFull ||
         !trace.sceneClickHide || trace.nativeHomeDrag !== 'drag' ||
@@ -417,6 +417,7 @@
         trace.nativeHomeTop === 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
         trace.homeGrabCursor !== 'grab' || trace.playGrabCursor !== 'grab' ||
+        trace.stripGrabCursor !== 'grab' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
@@ -427,10 +428,10 @@
         (trace.setCardRadiusBefore !== '0px' && parseFloat(trace.setCardRadiusBefore) > 0.5) ||
         trace.setCheckBg !== 'rgba(255, 255, 255, 0.2)' ||
         Math.abs(parseFloat(trace.setKbdBorderW) - 1) > .5 || !trace.setKRowIcon ||
-        trace.aboutGap !== '14px' || trace.aboutFootFs !== '14px' ||
+        trace.aboutGap !== '14px' || trace.aboutFootFs !== '15px' ||
         trace.aboutDesc !== 'LPTV是一款专门为懒猫微服打造的远程电视直播客户端。' ||
-        trace.aboutSlogan !== '享受懒在沙发上撸着猫看电视' || trace.aboutSloganFs !== '19px' ||
-        trace.aboutFootColor !== 'rgba(255, 255, 255, 0.72)') {
+        trace.aboutSlogan !== '享受懒在沙发上撸着猫看电视' || trace.aboutSloganFs !== '21px' ||
+        trace.aboutFootColor !== 'rgba(255, 255, 255, 0.78)') {
       return finish(false, 'settings');
     }
 
@@ -849,9 +850,13 @@
     function _ltOnOk(x) {
       return !!x && x.bg === 'rgb(255, 255, 255)' && x.color === 'rgb(15, 23, 42)';
     }
+    // 设置标签选中态: 主题蓝底白字 (用户要求三标签文字均为白色)
+    function _ltSetOnOk(x) {
+      return !!x && x.bg === 'rgb(77, 124, 254)' && x.color === 'rgb(255, 255, 255)';
+    }
     trace.lightTabsOk = _ltOk(trace.lightLeftTab) && _ltOk(trace.lightRightTab) &&
       _ltOk(trace.lightSetTab) && _ltOnOk(trace.lightLeftTabOn) && _ltOnOk(trace.lightRightTabOn) &&
-      _ltOnOk(trace.lightSetTabOn) &&
+      _ltSetOnOk(trace.lightSetTabOn) &&
       trace.lightIndLeft === 'rgb(255, 255, 255)' && trace.lightIndRight === 'rgb(255, 255, 255)' &&
       !!trace.lightNavBtn && trace.lightNavBtn.bg === 'rgb(15, 23, 42)' &&
       trace.lightNavBtn.color === 'rgb(255, 255, 255)';
@@ -917,7 +922,7 @@
         trace.lightCtrlBg !== 'rgba(245, 248, 254, 0.97)' || trace.lightProgColor !== 'rgb(26, 34, 51)' ||
         trace.lightSwDim !== 'rgb(238, 243, 250)' || trace.lightSwText !== 'rgb(15, 23, 42)' ||
         trace.bookDisplay !== 'flex' || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
-        trace.lightTabSelBg !== 'rgb(255, 255, 255)' || trace.lightOptSelBg !== 'rgb(255, 255, 255)' ||
+        trace.lightTabSelBg !== 'rgb(255, 255, 255)' || trace.lightOptSelBg !== 'rgb(77, 124, 254)' ||
         trace.lightNavBtnBg !== 'rgb(15, 23, 42)' || trace.lightNavBtnColor !== 'rgb(255, 255, 255)' ||
         !trace.pageTurnKey || trace.tabAtEdge === '央视') {
       return finish(false, 'fav-heart-light');

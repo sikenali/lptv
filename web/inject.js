@@ -1446,7 +1446,7 @@
   #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
   /* 台标位: 再放大到 96x96 且无底板; 深色卡片上给台标加白色描边光晕,
      让深色/黑色台标也能清晰显示 (白色选中卡不加)。 */
-  #lptv-view-home .lv-card-logo{width:96px;height:96px;border-radius:0;background:none;
+  #lptv-view-home .lv-card-logo{width:96px;height:96px;border-radius:14px;background:#fff;
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
@@ -2366,14 +2366,19 @@
     display:flex;align-items:center;justify-content:center;transition:background .16s}
   #lptv-settings .lv-set-close:hover{background:rgba(255,255,255,.2)}
   #lptv-settings .lv-set-opts{display:flex;gap:10px;flex-shrink:0}
-  #lptv-settings .lv-set-opt{flex:1;height:46px;box-sizing:border-box;border-radius:9999px;cursor:pointer;
-    border:1px solid rgba(255,255,255,.18);
-    background:rgba(255,255,255,.1);color:rgb(226,232,240);
-    font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;
+  /* 三个标签: 图标/文字放大并保持纯白高对比 (用户要求), 选中态用主题蓝底白字,
+     避免白底深字与"文字都白色"冲突。 */
+  #lptv-settings .lv-set-opt{flex:1;height:52px;box-sizing:border-box;border-radius:9999px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.30);
+    background:rgba(255,255,255,.14);color:#fff;
+    font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;
     transition:background .16s,color .16s}
   #lptv-settings .lv-set-opt .ico{display:flex;align-items:center}
-  #lptv-settings .lv-set-opt .ico svg{width:17px;height:17px}
-  #lptv-settings .lv-set-opt.on{background:#fff;border-color:transparent;color:rgb(15,23,42);font-weight:700}
+  #lptv-settings .lv-set-opt .ico svg{width:21px;height:21px}
+  #lptv-settings .lv-set-opt:hover{background:rgba(255,255,255,.22)}
+  #lptv-settings .lv-set-opt.on{background:var(--accent);border-color:transparent;color:#fff;font-weight:700;
+    box-shadow:0 6px 18px rgba(77,124,254,.35)}
+  #lptv-settings .lv-set-opt.on:hover{background:#5a86ff}
   #lptv-settings .lv-set-opt.focus{outline:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40)}
   /* 设置弹窗: 选项 tab 切换内容区 (播放设置/快捷键/关于) */
@@ -2390,13 +2395,14 @@
   #lptv-settings .lv-kmap{width:100%}
   #lptv-settings .lv-set-row:hover{background:rgba(255,255,255,.09)}
   #lptv-settings .lv-set-row + .lv-set-row{margin-top:0}
-  #lptv-settings .lv-set-row .lv-set-ico{width:44px;height:44px;border-radius:12px;
-    background:rgba(56,189,248,.16);color:rgb(56,189,248);display:flex;align-items:center;
+  /* 选项图标/文字放大并提亮 (用户要求) */
+  #lptv-settings .lv-set-row .lv-set-ico{width:48px;height:48px;border-radius:14px;
+    background:rgba(56,189,248,.22);color:rgb(125,211,252);display:flex;align-items:center;
     justify-content:center;flex-shrink:0}
-  #lptv-settings .lv-set-row .lv-set-ico svg{width:20px;height:20px}
-  #lptv-settings .lv-set-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left}
-  #lptv-settings .lv-set-title-t{font-size:16px;font-weight:600;color:#fff;line-height:1.31}
-  #lptv-settings .lv-set-desc{font-size:13px;font-weight:400;color:rgb(148,163,184);line-height:1.38}
+  #lptv-settings .lv-set-row .lv-set-ico svg{width:24px;height:24px}
+  #lptv-settings .lv-set-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left}
+  #lptv-settings .lv-set-title-t{font-size:18px;font-weight:600;color:#fff;line-height:1.31}
+  #lptv-settings .lv-set-desc{font-size:15px;font-weight:400;color:rgb(226,232,240);line-height:1.38}
   #lptv-settings .lv-set-row input[type=checkbox]{appearance:none;-webkit-appearance:none;flex-shrink:0;
     width:52px;height:28px;border-radius:9999px;background:rgba(255,255,255,.2);
     border:none;cursor:pointer;position:relative;z-index:1;margin:0;transition:background .18s}
@@ -2407,29 +2413,29 @@
   #lptv-settings .lv-set-row input[type=checkbox]:checked::after{transform:translateX(24px);background:#fff}
   /* 快捷键行 (设计稿 d74-a): 62px / 圆角12 / 白5% 底 / 键帽32px 圆角8 */
   #lptv-settings .lv-krow{display:flex;align-items:center;justify-content:space-between;
-    height:62px;box-sizing:border-box;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.05);
-    border:none;font-size:15px;font-weight:500;color:#fff}
+    height:66px;box-sizing:border-box;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.05);
+    border:none;font-size:17px;font-weight:600;color:#fff}
   #lptv-settings .lv-krow + .lv-krow{margin-top:6px}
   #lptv-settings .lv-krow:last-child{border-bottom:none}
   #lptv-settings .lv-kleft{display:flex;align-items:center;gap:14px;min-width:0}
-  #lptv-settings .lv-kico{display:flex;align-items:center;color:rgba(148,163,184,1);flex-shrink:0}
-  #lptv-settings .lv-kico svg{width:16px;height:16px}
+  #lptv-settings .lv-kico{display:flex;align-items:center;color:rgba(203,213,225,1);flex-shrink:0}
+  #lptv-settings .lv-kico svg{width:20px;height:20px}
   #lptv-settings .lv-kkeys{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-  #lptv-settings kbd{font-family:inherit;font-size:13px;font-weight:700;color:#fff;
+  #lptv-settings kbd{font-family:inherit;font-size:15px;font-weight:700;color:#fff;
     background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:8px;
-    box-sizing:border-box;height:32px;padding:0 12.67px;line-height:30px;display:inline-block}
+    box-sizing:border-box;height:36px;padding:0 14px;line-height:34px;display:inline-block}
   /* 关于页 (设计稿 e55-a): 纵向 gap14 / 品牌图标88 / 版本14-600 /
      主描述22-700 / 副标题14灰 / 版权12 (100,116,139) */
   #lptv-settings #lptv-sec-about{gap:14px;align-items:center}
-  #lptv-settings .lv-about-logo{width:88px;height:88px;object-fit:contain;display:block;
+  #lptv-settings .lv-about-logo{width:96px;height:96px;object-fit:contain;display:block;
     margin:0;border-radius:24px}
-  #lptv-settings .lv-about-ver{font-size:14px;font-weight:600;color:rgb(203,213,225);
+  #lptv-settings .lv-about-ver{font-size:16px;font-weight:600;color:rgb(226,232,240);
     margin:0;text-align:center;line-height:1.2}
-  #lptv-settings .lv-about-desc{font-size:22px;font-weight:700;color:#fff;line-height:1.2;
+  #lptv-settings .lv-about-desc{font-size:24px;font-weight:700;color:#fff;line-height:1.2;
     text-align:center}
-  #lptv-settings .lv-about-slogan{font-size:19px;font-weight:600;color:rgb(203,213,225);
+  #lptv-settings .lv-about-slogan{font-size:21px;font-weight:600;color:rgb(226,232,240);
     margin:0;text-align:center;line-height:1.3}
-  #lptv-settings .lv-about-foot{font-size:14px;font-weight:400;color:rgba(255,255,255,.72);
+  #lptv-settings .lv-about-foot{font-size:15px;font-weight:400;color:rgba(255,255,255,.78);
     margin:0;text-align:center;line-height:1.2}
 
   /* ---------- 设置侧栏 (浅色液态玻璃) ---------- */
@@ -2443,27 +2449,30 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-set-close{background:rgba(15,23,42,.08);
     border-color:rgba(15,23,42,.12);color:#3a4763}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt{background:rgba(255,255,255,.92);
-    border-color:rgba(15,23,42,.1);color:rgb(51,65,85)}
+    border-color:rgba(15,23,42,.12);color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:hover{background:#fff;color:rgb(51,65,85)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-opt:not(.on):hover{background:#fff;color:rgb(51,65,85)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:rgb(15,23,42);
-    border-color:transparent;color:#fff}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{background:var(--accent);
+    border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(77,124,254,.30)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row{
     background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.08);box-shadow:none}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row:hover{background:rgba(15,23,42,.09)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-title-t{color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-desc{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-desc{color:#475569}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-row .lv-set-ico{
+    background:rgba(56,189,248,.14);color:rgb(3,105,161)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row input[type=checkbox]{background:rgba(20,35,60,.14)}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row input[type=checkbox]:checked{background:rgb(14,165,233)}
   #lptv-root[data-theme=light] #lptv-settings .lv-krow{border-color:rgba(20,35,60,.08);color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-settings .lv-kico{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-settings kbd{
     background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.64));
     border:1px solid rgba(255,255,255,.78);color:#1a2233;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 0 0 1px rgba(24,40,70,.05)}
   #lptv-root[data-theme=light] #lptv-settings .lv-about-ver,
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-slogan{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-slogan{color:#475569}
   #lptv-root[data-theme=light] #lptv-settings .lv-about-desc{color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#64748b}
 
   /* ---------- 切台页 ---------- */
   /* 原深色遮罩 + 深色玻璃卡在浅色主题下会变成"深底深字"; 改为浅色遮罩 + 白玻璃卡 */
@@ -2794,8 +2803,7 @@
 
   /* 浅色主题选中态: 白底深字 (设计稿; 置于末尾+important, 防止被并发规则覆盖) */
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-tab.on,
-  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on,
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-opt.on{
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on{
     background:#fff!important;color:rgb(15,23,42)!important;
     border-color:transparent!important;box-shadow:none!important}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
