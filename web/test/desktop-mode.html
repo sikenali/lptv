@@ -185,11 +185,20 @@
     trace.brandWordmarkSrc = q('.lv-brand-img') ? q('.lv-brand-img').getAttribute('src') : '';
     trace.brandWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
     trace.brandWordmarkH = q('.lv-brand-img') ? q('.lv-brand-img').offsetHeight : 0;
+    trace.brandIconH = q('.lv-brand-icon') ? q('.lv-brand-icon').offsetHeight : 0;
+    trace.brandMarkH = q('.lv-brand-mark') ? q('.lv-brand-mark').offsetHeight : 0;
+    trace.brandMarkW = q('.lv-brand-mark') ? q('.lv-brand-mark').offsetWidth : 0;
+    trace.topTabsRight = q('.lv-home-tabs') ? Math.round(q('.lv-home-tabs').getBoundingClientRect().right) : -1;
+    trace.topRightLeft = q('.lv-home-topright') ? Math.round(q('.lv-home-topright').getBoundingClientRect().left) : -1;
+    trace.topNoOverlap = trace.topTabsRight <= trace.topRightLeft;
     trace.brandImg = !!q('.lv-brand-icon img');
     trace.brandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
     trace.brandFs = q('.lv-brand-text') ? getComputedStyle(q('.lv-brand-text')).fontSize : '';
     trace.themeBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
     trace.setBtnBg = q('#lv-settings-btn') ? getComputedStyle(q('#lv-settings-btn')).backgroundColor : '';
+    trace.themeBtnRadius = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopLeftRadius : '';
+    trace.setBtnRadius = q('#lv-settings-btn') ? getComputedStyle(q('#lv-settings-btn')).borderTopLeftRadius : '';
+    trace.themeBtnH = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetHeight : 0;
     trace.themeIconW = q('#lv-theme-toggle svg') ? q('#lv-theme-toggle svg').getAttribute('width') : '';
     trace.hbtnLabels = document.querySelectorAll('.lv-hbtn-label').length;
     trace.topOk = (trace.topTimeLeft >= 0 && trace.topTimeLeft <= 200) &&
@@ -204,8 +213,12 @@
       trace.brandWordmarkFilter.indexOf('invert(1)') >= 0 &&
       trace.brandWordmarkH >= 30 && trace.hbtnLabels === 0 &&
       trace.brandDir === 'row' && trace.brandImg &&
-      trace.themeBtnBg === 'rgba(255, 255, 255, 0.12)' &&
-      trace.setBtnBg === 'rgba(255, 255, 255, 0.12)' &&
+      trace.brandIconH >= 48 && trace.brandMarkH >= 48 && trace.brandMarkW >= 190 &&
+      trace.topNoOverlap &&
+      trace.themeBtnBg === 'rgba(255, 255, 255, 0.1)' &&
+      trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
+      trace.themeBtnRadius === '9999px' && trace.setBtnRadius === '9999px' &&
+      trace.themeBtnH >= 40 &&
       trace.themeIconW === '18';
     // Task 2: 天际线矢量背景 + 浅色主题 token
     trace.skyline = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
@@ -229,17 +242,17 @@
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
       trace.lightWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
       trace.lightDotBg = q('.lv-home-page-dot.on') ? getComputedStyle(q('.lv-home-page-dot.on')).backgroundColor : '';
-      trace.lightTipsColor = q('.lv-home-tips') ? getComputedStyle(q('.lv-home-tips')).color : '';
       trace.lightSkyImg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
       trace.lightSkyBg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundColor : '';
       _animEls.forEach(function (el) { if (el) el.style.transition = ''; });
       root().removeAttribute('data-theme');
     } catch (e) { trace.lightTabColor = ''; }
-    // 首页底部文字不得有玻璃内高光横线 (用户: "首页下的文字 上面有横线显示")
-    trace.homeTipsShadow = q('.lv-home-tips') ? getComputedStyle(q('.lv-home-tips')).boxShadow : '';
+    // 底部操作提示文案已按需求去掉 (只保留"上次观看"行)
+    trace.noHomeTips = !document.querySelector('.lv-home-tips');
     trace.homeLastShadow = q('.lv-home-last') ? getComputedStyle(q('.lv-home-last')).boxShadow : '';
-    // 首页卡片台标应放大 (用户: "台标logo显示的大点 更加清晰点")
+    // 首页卡片台标再放大且去掉底板 (用户: 直接显示台标, 更大更清晰)
     trace.cardLogoW = q('.lv-card-logo') ? q('.lv-card-logo').offsetWidth : 0;
+    trace.cardLogoBg = q('.lv-card-logo') ? getComputedStyle(q('.lv-card-logo')).backgroundColor : '';
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
@@ -252,17 +265,16 @@
         trace.lightTabBg !== 'rgb(15, 23, 42)' ||
         trace.lightCardBg !== 'rgba(255, 255, 255, 0.94)' ||
         trace.lightCardBorder !== 'rgba(15, 23, 42, 0.08)' ||
-        trace.lightTopBtnBg !== 'rgb(15, 23, 42)' ||
-        trace.lightTopBtnBorder !== '0px' ||
+        trace.lightTopBtnBg !== 'rgba(255, 255, 255, 0.92)' ||
+        parseFloat(trace.lightTopBtnBorder) < 0.5 ||
         trace.lightClockColor !== 'rgb(15, 23, 42)' ||
         trace.lightBrandDir !== 'row' ||
         (trace.lightWordmarkFilter !== 'none' && trace.lightWordmarkFilter !== '') ||
         trace.lightDotBg !== 'rgb(15, 23, 42)' ||
-        trace.lightTipsColor !== 'rgb(100, 116, 139)' ||
         trace.lightSkyImg.indexOf('data:image/webp') < 0 ||
         trace.lightSkyBg !== 'rgb(233, 241, 250)' ||
-        trace.homeTipsShadow !== 'none' || trace.homeLastShadow !== 'none' ||
-        trace.cardLogoW < 56 ||
+        !trace.noHomeTips || trace.homeLastShadow !== 'none' ||
+        trace.cardLogoW < 76 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
     }
@@ -300,6 +312,12 @@
       (_setCardCs.backdropFilter === 'none' || _setCardCs.backdropFilter === '');
     trace.setCloseBorderW = getComputedStyle(q('#lv-set-close')).borderTopWidth;
     trace.setOptBorderW = getComputedStyle(q('.lv-set-opt:not(.on)')).borderTopWidth;
+    // 设置侧边栏卡片不应有圆角 (用户: 策略/侧边栏 不需要圆角显示)
+    trace.setCardRadius = getComputedStyle(q('#lptv-settings .lv-set-card-wrap')).borderTopLeftRadius;
+    trace.setCardRadiusBefore = (function () {
+      var cs = getComputedStyle(q('#lptv-settings .lv-set-card-wrap'), '::before');
+      return cs ? cs.borderTopLeftRadius : '';
+    })();
     trace.setCheckBg = getComputedStyle(q('#lptv-s-autoplay')).backgroundColor;
     trace.setKbdBorderW = getComputedStyle(q('.lv-krow kbd')).borderTopWidth;
     trace.setKRowIcon = !!q('.lv-krow .lv-kico');
@@ -364,6 +382,8 @@
         !trace.setRowFlat || !trace.setCardFlat ||
         Math.abs(parseFloat(trace.setCloseBorderW) - 1) > .5 ||
         Math.abs(parseFloat(trace.setOptBorderW) - 1) > .5 ||
+        (trace.setCardRadius !== '0px' && parseFloat(trace.setCardRadius) > 0.5) ||
+        (trace.setCardRadiusBefore !== '0px' && parseFloat(trace.setCardRadiusBefore) > 0.5) ||
         trace.setCheckBg !== 'rgba(255, 255, 255, 0.2)' ||
         Math.abs(parseFloat(trace.setKbdBorderW) - 1) > .5 || !trace.setKRowIcon ||
         trace.aboutGap !== '14px' || trace.aboutFootFs !== '14px' ||
@@ -522,6 +542,11 @@
     trace.epgNowTime = q('.lv-right-item.now .lv-right-time') ? q('.lv-right-item.now .lv-right-time').textContent : '';
     trace.epgNowTimeColor = q('.lv-right-item.now .lv-right-time') ? getComputedStyle(q('.lv-right-item.now .lv-right-time')).color : '';
     trace.epgNowPtColor = q('.lv-right-item.now .lv-right-pt') ? getComputedStyle(q('.lv-right-item.now .lv-right-pt')).color : '';
+    // 节目单 active 行焦点框用 inset 描边 (外阴影会被滚动容器裁掉, 显示不完整)
+    trace.epgFocusShadow = q('.lv-right-item.focus') ? getComputedStyle(q('.lv-right-item.focus')).boxShadow : '';
+    root().setAttribute('data-theme', 'light');
+    trace.epgFocusShadowLight = q('.lv-right-item.focus') ? getComputedStyle(q('.lv-right-item.focus')).boxShadow : '';
+    root().removeAttribute('data-theme');
     trace.epgBellIcon = !!q('.lv-right-book .ic svg.bell');
     trace.epgBookBg = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).backgroundColor : '';
     trace.epgBookFs = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).fontSize : '';
@@ -616,6 +641,8 @@
       delete window.lptv.move_win; delete window.lptv.win_pos;
     } catch (e) { trace.jsDragFollow = false; trace.jsDragRelease = false; trace.jsDragVideoOnly = false; trace.jsHomeTitleDrag = false; trace.jsHomeTopNoDrag = false; }
     if (!trace.epgBookBtn || !trace.epgBooked || !trace.epgNow || !trace.epgPast || !trace.epgEmpty ||
+        trace.epgFocusShadow.indexOf('inset') < 0 ||
+        trace.epgFocusShadowLight.indexOf('inset') < 0 ||
         trace.epgPanelW !== 520 || trace.epgRowH !== 58 ||
         Math.abs(parseFloat(trace.epgBorderW) - 1) > .5 ||
         trace.epgBorderColor !== 'rgba(148, 163, 184, 0.25)' ||
