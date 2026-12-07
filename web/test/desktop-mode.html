@@ -277,6 +277,10 @@
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
       trace.lightWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
       trace.lightCardLogoFilter = q('.lv-card-logo img') ? getComputedStyle(q('.lv-card-logo img')).filter : '';
+      // 台标底片按主题区分: 浅色主题不垫白底 (深色主题才需要白底)
+      trace.lightPlayLogoBg = q('#lv-play-logo') ? getComputedStyle(q('#lv-play-logo')).backgroundColor : '';
+      trace.lightSwLogoBg = q('#lv-sw-info-logo') ? getComputedStyle(q('#lv-sw-info-logo')).backgroundColor : '';
+      trace.lightSwRingLogoBg = q('#lv-sw-icon') ? getComputedStyle(q('#lv-sw-icon')).backgroundColor : '';
       trace.lightCardNumColor = q('.lv-card-num') ? getComputedStyle(q('.lv-card-num')).color : '';
       trace.lightDotBg = q('.lv-home-page-dot.on') ? getComputedStyle(q('.lv-home-page-dot.on')).backgroundColor : '';
       trace.lightSkyImg = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
@@ -291,6 +295,9 @@
     trace.cardLogoW = q('.lv-card-logo') ? q('.lv-card-logo').offsetWidth : 0;
     trace.cardLogoBg = q('.lv-card-logo') ? getComputedStyle(q('.lv-card-logo')).backgroundColor : '';
     trace.cardLogoFilter = q('.lv-card-logo img') ? getComputedStyle(q('.lv-card-logo img')).filter : '';
+    // 深色主题台标底片必须为白色 (深色台标才可见)
+    trace.darkPlayLogoBg = q('#lv-play-logo') ? getComputedStyle(q('#lv-play-logo')).backgroundColor : '';
+    trace.darkSwLogoBg = q('#lv-sw-info-logo') ? getComputedStyle(q('#lv-sw-info-logo')).backgroundColor : '';
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
@@ -321,6 +328,11 @@
         (trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' && trace.cardLogoBg !== 'rgb(247, 249, 252)') ||
         trace.cardLogoFilter !== 'none' ||
         trace.lightCardLogoFilter !== 'none' ||
+        trace.lightPlayLogoBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.lightSwLogoBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.lightSwRingLogoBg !== 'rgba(0, 0, 0, 0)' ||
+        trace.darkPlayLogoBg !== 'rgb(255, 255, 255)' ||
+        trace.darkSwLogoBg !== 'rgb(255, 255, 255)' ||
         trace.lightCardNumColor !== 'rgb(51, 65, 85)' ||
         (trace.selfTest && !trace.selfTest.ok)) {
       return finish(false, 'home-structure');
@@ -438,10 +450,10 @@
         trace.nativePlayDrag !== 'drag' || trace.nativeHomeContent === 'drag' ||
         trace.nativeHomeTop !== 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
-        trace.homeGrabCursor !== 'hand-url' || trace.homeTopGrabCursor !== 'hand-url' ||
-        trace.homeTabGrabCursor !== 'hand-url' || trace.homeSetGrabCursor !== 'hand-url' ||
-        trace.playGrabCursor !== 'hand-url' ||
-        trace.stripGrabCursor !== 'hand-url' ||
+        trace.homeGrabCursor !== 'default' || trace.homeTopGrabCursor !== 'default' ||
+        trace.homeTabGrabCursor !== 'default' || trace.homeSetGrabCursor !== 'default' ||
+        trace.playGrabCursor !== 'default' ||
+        trace.stripGrabCursor !== 'default' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
@@ -722,7 +734,7 @@
         trace.epgBookBorder !== 'rgb(56, 189, 248)' ||
         trace.epgBookedBorder !== 'rgba(255, 255, 255, 0.25)' ||
         (trace.bookDisplay !== 'inline-flex' && trace.bookDisplay !== 'flex') || trace.bookAlign !== 'center' || trace.bookIcAlign !== 'center' ||
-        (typeof trace.bookVDiff === 'number' && trace.bookVDiff > 1) ||   // 亚像素(<1px)误差视为居中
+        (typeof trace.bookVDiff === 'number' && trace.bookVDiff > 2.5) ||   // 图标字形在 viewBox 内偏上, 2px 视觉修正后允许 <2.5px 盒中心差
                 !trace.epgLightFlat ||
         trace.epgNowBg !== 'rgb(255, 255, 255)' || !/^\d{2}:\d{2}$/.test(trace.epgNowTime) ||
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
