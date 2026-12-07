@@ -597,6 +597,12 @@
     trace.epgFocusShadowLight = q('.lv-right-item.focus') ? getComputedStyle(q('.lv-right-item.focus')).boxShadow : '';
     root().removeAttribute('data-theme');
     trace.epgBellIcon = !!q('.lv-right-book .ic svg.bell');
+    // 日期卡片正下方小铃铛: 有预约的日期显示, 无预约的日期不显示
+    trace.epgTabBellToday = q('.lv-right-tab[data-off="0"] .lv-tab-bell') ?
+      getComputedStyle(q('.lv-right-tab[data-off="0"] .lv-tab-bell')).display : '';
+    trace.epgTabBellD2 = q('.lv-right-tab[data-off="2"] .lv-tab-bell') ?
+      getComputedStyle(q('.lv-right-tab[data-off="2"] .lv-tab-bell')).display : '';
+    trace.epgFoot = q('#lv-right-foot-left') ? q('#lv-right-foot-left').textContent : '';
     trace.epgBookBg = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).backgroundColor : '';
     trace.epgBookFs = q('.lv-right-book') ? getComputedStyle(q('.lv-right-book')).fontSize : '';
     trace.epgNow = !!q('.lv-right-item.now');
@@ -705,6 +711,8 @@
         trace.epgNowBg !== 'rgb(255, 255, 255)' || !/^\d{2}:\d{2}$/.test(trace.epgNowTime) ||
         trace.epgNowTimeColor !== 'rgb(2, 132, 199)' || trace.epgNowPtColor !== 'rgb(15, 23, 42)' ||
         !trace.epgBellIcon ||
+        trace.epgTabBellToday !== 'block' || trace.epgTabBellD2 !== 'none' ||
+        trace.epgFoot.indexOf('今天已预约 1 个') < 0 ||
         trace.epgBookBg !== 'rgba(0, 0, 0, 0)' || trace.epgBookFs !== '11px' ||
         !trace.jsDragFollow || !trace.jsDragRelease || !trace.jsDragVideoOnly ||
         !trace.jsHomeTitleDrag || !trace.jsHomeTopDrag) {

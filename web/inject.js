@@ -54,6 +54,20 @@
   var cfg = loadCfg();
   lptv.cfg = cfg;   // 调试/测试可读配置 (含 epgBooks/favs)
   if (!cfg.epgBooks || typeof cfg.epgBooks !== "object") cfg.epgBooks = {};
+  // 清理过期预约: 只保留昨天及之后 (日期面板范围 -1..3)。否则很久以前的预约键会
+  // 一直留在配置里, 统计/铃铛口径容易被历史数据污染。
+  (function prunePastBooks() {
+    var minYmd = epgYmdOf(-1);
+    var changed = false;
+    for (var k in cfg.epgBooks) {
+      if (!cfg.epgBooks.hasOwnProperty(k)) continue;
+      var parts = String(k).split("|");
+      if (parts.length !== 3 || !/^\d{8}$/.test(parts[1]) || parts[1] < minYmd) {
+        delete cfg.epgBooks[k]; changed = true;
+      }
+    }
+    if (changed) saveCfg();
+  })();
   // 迁移: 旧版自动播放策略兜底会把 muted=true 写进配置, 导致之后每次启动/切台
   // 都默认静音 (智慧屏反馈)。升级到本版本时清除一次; 用户若确实要静音再按 M。
   if ((cfg._v || 0) < 4) {
@@ -1448,7 +1462,7 @@
   /* 台标位: 再放大到 96x96 且无底板; 深色卡片上给台标加白色描边光晕,
      让深色/黑色台标也能清晰显示 (白色选中卡不加)。 */
   /* 台标: 保留透明底 (无白块), 深色下用白色外发光轮廓勾亮台标本体 (用户选方案1) */
-  #lptv-view-home .lv-card-logo{width:72px;height:72px;border-radius:14px;background:none;
+  #lptv-view-home .lv-card-logo{width:96px;height:96px;border-radius:14px;background:none;
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
@@ -1734,6 +1748,12 @@
     padding:7px 0;color:#fff;box-shadow:0 6px 18px rgba(77,124,254,.35)}
   #lptv-view-right .lv-right-tab.on .dt{font-weight:700}
   #lptv-view-right .lv-right-tab.on .dw{font-weight:600;color:rgba(255,255,255,.78)}
+  /* 日期卡片正下方悬挂的小铃铛: 该日有预约才显示; 无预约不显示 */
+  #lptv-view-right .lv-right-tab{position:relative}
+  #lptv-view-right .lv-right-tab .lv-tab-bell{position:absolute;left:50%;bottom:-13px;
+    transform:translateX(-50%);display:none;z-index:3;pointer-events:none;
+    width:12px;height:12px;color:rgb(56,189,248);line-height:0}
+  #lptv-view-right .lv-right-tab .lv-tab-bell svg{display:block;width:12px;height:12px}
   #lptv-view-right .lv-right-list{flex:1;overflow-y:auto;padding:0;display:flex;
     flex-direction:column;gap:6px;scrollbar-width:none;-ms-overflow-style:none}
   #lptv-view-right .lv-right-list::-webkit-scrollbar{width:0;height:0}
@@ -2248,6 +2268,8 @@
     box-shadow:0 6px 18px rgba(77,124,254,.35)}
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab.on .dw{
     color:rgba(255,255,255,.78)}
+  #lptv-root[data-theme=light] #lptv-view-right .lv-right-tab .lv-tab-bell{
+    color:rgb(2,132,199)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item,
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item{
     background:transparent;border:none;box-shadow:none;
@@ -2731,13 +2753,15 @@
   #lptv-view-home .lv-home-tips,
   #lptv-view-home .lv-home-last{font-size:13px}
 
-  /* 平涂面板/列表 (设计稿): 去掉玻璃高光边、颗粒与光带, 只保留纯色背景。
-     首页卡片保留设计稿的玻璃背景效果 (颗粒/内高光/光带) —— 用户要求恢复。 */
+  /* 平涂面板/卡片 (设计稿): 去掉玻璃高光边、颗粒与光带 (不做磨砂), 只保留纯色背景。
+     首页卡片同样平涂, 保持之前的纯色深底 —— 用户要求。 */
   #lptv-view-left .lv-left-panel::before,
   #lptv-view-right .lv-right-panel::before,
   #lptv-settings .lv-set-card-wrap::before,
   #lptv-settings .lv-set-row::before,
   #lptv-settings .lv-set-row::after,
+  #lptv-view-home .lv-card::before,
+  #lptv-view-home .lv-card::after,
   #lptv-view-left .lv-left-item::before,
   #lptv-view-right .lv-right-item::before,
   #lptv-view-left .lv-left-item::after,
@@ -5821,6 +5845,20 @@
       listEl.innerHTML = '<div class="lv-right-empty" id="lv-right-empty">当日暂无节目单</div>';
       return;
     }
+    // 幽灵预约清理: 预约键还在, 但当天节目单已无对应开播时间 (EPG 时间变化/历史残留)
+    // 时删除该键, 避免底部统计出现"没点预约却显示 N 个预约"。
+    if (ymd === epgYmdOf(0)) {
+      var pre0 = pid + "|" + ymd + "|";
+      var seen = {};
+      for (var si = 0; si < list.length; si++) seen[pre0 + list[si].s0] = 1;
+      var pruned = false;
+      for (var ki in cfg.epgBooks) {
+        if (cfg.epgBooks.hasOwnProperty(ki) && ki.indexOf(pre0) === 0 && !seen[ki]) {
+          delete cfg.epgBooks[ki]; pruned = true;
+        }
+      }
+      if (pruned) saveCfg();
+    }
     var now = Math.floor(Date.now() / 1000);
     var items = list.map(function (p) {
       var isNow = (p.s0 <= now && (!p.e0 || now < p.e0));
@@ -5875,7 +5913,39 @@
       }
       v._epgFocus = true;
     }
+    updateRightFoot(v);
+    updateTabBells(v);
     v._epgDay = off;
+  }
+
+  /* 底部预约统计: 只统计当前频道当天的预约键 (过期/幽灵键已在上方清理) */
+  function updateRightFoot(v) {
+    var footLeft = v.querySelector("#lv-right-foot-left");
+    if (!footLeft) return;
+    var prefix = lptv.currentPid + "|" + epgYmdOf(0) + "|";
+    var n = 0;
+    for (var k in cfg.epgBooks) {
+      if (cfg.epgBooks.hasOwnProperty(k) && k.indexOf(prefix) === 0) n++;
+    }
+    footLeft.textContent = "今天已预约 " + n + " 个节目，开始前 5 分钟提醒";
+  }
+
+  /* 日期卡片下方小铃铛: 该日期 (当前频道) 有预约才显示 */
+  function updateTabBells(v) {
+    var tabsEl = v.querySelector("#lv-right-tabs");
+    if (!tabsEl) return;
+    var pid = lptv.currentPid;
+    Array.prototype.forEach.call(tabsEl.querySelectorAll(".lv-right-tab"), function (tab) {
+      var off = parseInt(tab.getAttribute("data-off"), 10);
+      if (isNaN(off)) return;
+      var prefix = pid + "|" + epgYmdOf(off) + "|";
+      var has = false;
+      for (var k in cfg.epgBooks) {
+        if (cfg.epgBooks.hasOwnProperty(k) && k.indexOf(prefix) === 0) { has = true; break; }
+      }
+      var bell = tab.querySelector(".lv-tab-bell");
+      if (bell) bell.style.display = has ? "block" : "none";
+    });
   }
 
   function renderRightPanel() {
@@ -5916,7 +5986,11 @@
           var label = off2 === -1 ? "昨天" : (off2 === 0 ? "今天" : (off2 === 1 ? "明天" : "周" + "日一二三四五六".charAt(d.getDay())));
           html += '<button class="lv-right-tab" data-off="' + off2 + '">' +
             '<span class="dt">' + label + '</span><span class="dw">' +
-            (d.getMonth() + 1) + '/' + d.getDate() + '</span></button>';
+            (d.getMonth() + 1) + '/' + d.getDate() + '</span>' +
+            '<span class="lv-tab-bell" aria-hidden="true"><svg viewBox="0 0 24 24" ' +
+              'fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">' +
+              '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>' +
+              '<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" fill="none"/></svg></span></button>';
         }
         tabsEl.innerHTML = html;
         v._tabSw = tabSwitch(tabsEl, {
@@ -5930,17 +6004,9 @@
     } else {
       renderRightList(v, off);
     }
-    // 底部: 预约统计 + 免责声明 (设计稿)
-    var footLeft = v.querySelector("#lv-right-foot-left");
-    if (footLeft) {
-      var todayYmd = epgYmdOf(0);
-      var prefix = lptv.currentPid + "|" + todayYmd + "|";
-      var n = 0;
-      for (var k2 in cfg.epgBooks) {
-        if (cfg.epgBooks.hasOwnProperty(k2) && k2.indexOf(prefix) === 0) n++;
-      }
-      footLeft.textContent = "今天已预约 " + n + " 个节目，开始前 5 分钟提醒";
-    }
+    // 预约状态变化后立即同步日期卡片铃铛与底部统计
+    updateTabBells(v);
+    updateRightFoot(v);
   }
 
   lptv.switchChannel = function (pid) { switchChannel(pid); };
