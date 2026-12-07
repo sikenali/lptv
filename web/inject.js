@@ -1268,16 +1268,18 @@
 
   /* ---- 无边框窗口拖动 (本地桌面有真实 WM) ----
    * 用户记忆"小手可拖动顶部组件": 拖动手柄 = 各视图【顶部组件】, 悬停出现小手
-   * 光标 (cursor:grab, 见对应元素基础样式), 按住即移动窗口。首页=顶栏 .lv-home-top,
+   * 光标 (cursor:grab, 见对应元素基础样式), 按住即移动窗口。首页=顶栏上方的空白
+   * 标题栏 .lv-home-titlebar (用户: 拖动区是时间/主题/设置/logo 上面的空白区域),
    * 播放=顶部渐变压暗条 .lv-play-mask-top (重写后播放视图无可见顶栏, 顶部组件即
    * 画面顶部渐变区), 面板/切台=各自头部。内容/交互区 no-drag 保持可点击可滚动。
    * 容器/xpra(无 WM) 不加 .lptv-native-drag，仍走 JS move_win 实时跟随拖动(见 bindEvents)。 */
-  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-titlebar,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-top,
   #lptv-root.lptv-native-drag #lptv-view-left .lv-left-head,
   #lptv-root.lptv-native-drag #lptv-view-right .lv-right-head,
   #lptv-root.lptv-native-drag #lptv-view-switching .lv-sw-below{-webkit-app-region:drag;app-region:drag}
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-content,
+  #lptv-root.lptv-native-drag #lptv-view-home .lv-home-top,
   #lptv-root.lptv-native-drag #lptv-view-home .lv-home-foot,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-controls,
   #lptv-root.lptv-native-drag #lptv-view-playing .lv-play-mask-bottom,
@@ -1333,12 +1335,17 @@
   #lptv-view-home .lv-home-bg::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:rgba(6,10,18,.45)}
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
-    padding:56px 100px 56px;overflow:hidden}
-  /* 顶栏 = 窗口拖动手柄: 悬停出现小手光标 (用户: 小手可拖动顶部组件)。
-     :active 变握拳, 拖动反馈更明确。按钮/品牌仍 no-drag 可点击。 */
-  #lptv-view-home .lv-home-top{display:flex;align-items:center;justify-content:space-between;
-    height:56px;flex-shrink:0;cursor:grab}
-  #lptv-view-home .lv-home-top:active{cursor:grabbing}
+    padding:0 100px 56px;overflow:hidden}
+  /* 标题栏 (顶栏上方空白) = 窗口拖动手柄: 悬停出现小手光标, :active 变握拳。
+     用户要求拖动区是"时间/主题/设置/logo 这一块上面的空白区域", 所以顶栏本身
+     (含按钮/标签) 不拖, 只有这条空白带可拖。高度 56px 与原顶部留白一致,
+     左右负边距铺满窗口宽度, 侧边留白也可拖。 */
+  #lptv-view-home .lv-home-titlebar{height:56px;flex-shrink:0;cursor:grab;
+    margin:0 -100px}
+  #lptv-view-home .lv-home-titlebar:active{cursor:grabbing}
+  /* 顶栏: 交互区 (时间/标签/按钮/品牌), 不参与拖动 */
+  #lptv-view-home .lv-home-top{display:flex;align-items:center;
+    justify-content:space-between;height:56px;flex-shrink:0}
   /* 品牌标识: 36px 猫+电视图标 + 右侧 LPTV (并排, 字母放大) */
   #lptv-view-home .lv-brand{display:flex;flex-direction:row;align-items:center;gap:10px}
   #lptv-view-home .lv-brand-icon{width:36px;height:36px;border-radius:11px;overflow:hidden;display:flex;align-items:center;
@@ -1349,13 +1356,15 @@
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
   #lptv-view-home .lv-home-topright{display:flex;align-items:center;gap:16px}
+  /* 主题/设置按钮: 深色主题下与播放界面图标一致 (半透明白底 + 白色图标),
+     浅色主题下改为黑底白图标 (见 data-theme=light 覆盖)。 */
   #lptv-view-home .lv-theme-toggle{width:40px;height:40px;border-radius:20px;
-    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--tx);
+    background:rgba(255,255,255,.12);border:none;color:#fff;
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
   #lptv-view-home .lv-theme-toggle:hover{background:rgba(255,255,255,.2);transform:scale(1.06)}
   #lptv-view-home .lv-settings-btn{width:40px;height:40px;border-radius:20px;
-    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:var(--tx);
+    background:rgba(255,255,255,.12);border:none;color:#fff;
     display:flex;align-items:center;justify-content:center;cursor:pointer;
     transition:background .2s ease,color .2s ease,transform .2s ease}
   #lptv-view-home .lv-settings-btn:hover{background:rgba(255,255,255,.2);transform:scale(1.06)}
@@ -1410,13 +1419,13 @@
   #lptv-view-home .lv-card.focus{background:rgba(77,124,254,.24);border:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45);
     transform:translateY(-2px)}
-  #lptv-view-home .lv-card-top{display:flex;align-items:flex-start;justify-content:space-between;height:48px}
+  #lptv-view-home .lv-card-top{display:flex;align-items:flex-start;justify-content:space-between;height:56px}
   #lptv-view-home .lv-card-topright{display:flex;align-items:center;gap:8px}
   #lptv-view-home .lv-card-fav{display:flex;align-items:center;justify-content:center;border:none;
     background:none;padding:0;cursor:pointer;line-height:1;transition:transform .15s}
   #lptv-view-home .lv-card-fav:hover{transform:scale(1.15)}
-  /* 台标位: 设计稿 48x48 圆角13 */
-  #lptv-view-home .lv-card-logo{width:48px;height:48px;border-radius:13px;background:var(--logo);
+  /* 台标位: 设计稿 48x48 圆角13 → 用户要求放大更清晰 (56x56) */
+  #lptv-view-home .lv-card-logo{width:56px;height:56px;border-radius:15px;background:var(--logo);
     display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
@@ -1731,7 +1740,7 @@
   #lptv-view-right .lv-right-book{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;
     padding:4.67px 10.67px;border-radius:9999px;background:transparent;
     border:1px solid rgb(56,189,248);
-    color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1.27}
+    color:rgb(56,189,248);font-size:11px;font-weight:600;cursor:pointer;line-height:1}
   #lptv-view-right .lv-right-book .ic{display:inline-flex;align-items:center;line-height:1;font-size:13px}
   #lptv-view-right .lv-right-book .ic svg{display:block;vertical-align:middle}
   #lptv-view-right .lv-right-book:hover{background:rgba(56,189,248,.12)}
@@ -1856,7 +1865,7 @@
   /* 圆+图标+信息卡作为一组垂直居中, 不再让卡片单独贴屏幕底部。 */
   #lptv-view-switching .lv-sw-stack{position:absolute;left:50%;top:50%;
     transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
-    gap:32px;pointer-events:none;animation:lvswin-stack .38s ease-out both}
+    gap:16px;pointer-events:none;animation:lvswin-stack .38s ease-out both}
   @keyframes lvswin-stack{from{opacity:0;transform:translate(-50%,calc(-50% + 8px))}
     to{opacity:1;transform:translate(-50%,-50%)}}
   @keyframes lvswin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -1929,8 +1938,7 @@
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
     flex-direction:column;align-items:flex-end;gap:8px;z-index:2}
   #lptv-view-switching .lv-sw-num-row{display:flex;align-items:flex-end;gap:12px}
-  #lptv-view-switching .lv-sw-num-tag{border-radius:8px;padding:4.67px 10.67px;
-    font-size:12px;font-weight:600;color:rgb(203,213,225);background:rgba(255,255,255,.08)}
+  /* 右上角频道数字 (设计稿 be42-8): 仅大号数字, "央视频道"标签已去掉 (用户要求) */
   #lptv-view-switching .lv-sw-num-big{font-family:Inter,sans-serif;font-size:104px;font-weight:700;
     color:#fff;letter-spacing:.01em;line-height:1}
 
@@ -1943,11 +1951,9 @@
   #lptv-view-switching .lv-sw-info-prog{font-size:14px;font-weight:400;color:rgb(148,163,184);
     max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.36}
   /* 中部加载文字 + 底部提示 (设计稿 be42-8) */
-  #lptv-view-switching .lv-sw-loading{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #lptv-view-switching .lv-sw-loading{display:flex;flex-direction:column;align-items:center;gap:8px;
+    margin-top:10px}
   #lptv-view-switching .lv-sw-loading-t{font-size:26px;font-weight:700;color:#fff;line-height:1.2}
-  #lptv-view-switching .lv-sw-loading-s{font-size:13px;font-weight:400;color:rgb(148,163,184);line-height:1.38}
-  #lptv-view-switching .lv-sw-bottom{position:absolute;left:0;right:0;bottom:40px;
-    text-align:center;font-size:12px;font-weight:400;color:rgb(148,163,184)}
   #lptv-root.mobile #lptv-view-switching .lv-sw-info{top:16px;right:16px;gap:6px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-num-big{font-size:26px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-info-name{font-size:13px;max-width:180px}
@@ -2104,19 +2110,19 @@
     background:rgba(250,252,255,.55);text-shadow:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-text{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:rgb(71,85,105)}
-  /* 顶栏控件: 白 90% 芯片 + 深色发丝边 (设计稿 5a1-a) */
+  /* 顶栏控件: 浅色主题下改为黑底白图标 (用户要求), 与播放界面浅色按钮一致 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle,
   #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn{
-    background:rgba(255,255,255,.9);
-    border:1px solid rgba(15,23,42,.12);
-    color:rgb(15,23,42);
+    background:#0f172a;
+    border:none;
+    color:#fff;
     box-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle:hover,
   #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn:hover{
-    background:#fff;
+    background:#1e293b;
     box-shadow:none;
-    color:rgb(15,23,42);transform:scale(1.06)}
+    color:#fff;transform:scale(1.06)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-time-area{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-clock-time{color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-clock-ampm{color:rgb(100,116,139)}
@@ -2661,9 +2667,10 @@
   #lptv-view-home .lv-card.cur{box-shadow:inset 0 1px 0 rgba(255,255,255,.30),0 16px 40px rgba(0,0,0,.4)}
   #lptv-view-home .lv-card.focus{box-shadow:inset 0 1px 0 rgba(255,255,255,.30),
     0 0 0 3px rgba(77,124,254,.40),0 16px 40px rgba(0,0,0,.45)}
-  #lptv-view-home .lv-theme-toggle,#lptv-view-home .lv-settings-btn,
-  #lptv-view-home .lv-home-tips,#lptv-view-home .lv-home-last{
+  #lptv-view-home .lv-theme-toggle,#lptv-view-home .lv-settings-btn{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
+  /* 首页底部提示/上次观看是纯文字: 玻璃内高光会浮成一条横线 (用户反馈) */
+  #lptv-view-home .lv-home-tips,#lptv-view-home .lv-home-last{box-shadow:none}
   #lptv-view-left .lv-left-tab,#lptv-view-left .lv-left-item,
   #lptv-view-right .lv-right-tab,#lptv-view-right .lv-right-item,
   #lptv-settings .lv-set-row{
@@ -2722,13 +2729,9 @@
   /* 浅色主题: 切台加载页 (浅底深字/深图标) */
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-dim{background:#eef3fa}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-num-big{color:#0f172a}
-  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-num-tag{background:rgba(15,23,42,.06);
-    color:#3a4763}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-info-name{color:#0f172a}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-info-prog{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-loading-t{color:#0f172a}
-  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-loading-s,
-  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-bottom{color:#5a6b8c}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-halo3{background:rgba(56,189,248,.06);
     border-color:rgba(15,23,42,.06)}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-ring svg circle:not(.lv-sw-arc){
@@ -3419,11 +3422,25 @@
     if (s === "leftPanel" || s === "rightPanel") return;   // 已有来源, 保留
     lptv._panelFrom = s;
   }
+  /* 侧边面板空闲自动隐藏: 打开后无任何操作超过 autoHide 自动收起 (用户要求)。
+     鼠标移动/点击/按键/滚动都视为操作并续期; 完全空闲到点则收起。 */
+  var _panelAutoT = null;
+  function _panelAutoHideStart() {
+    if (_panelAutoT) clearTimeout(_panelAutoT);
+    _panelAutoT = setTimeout(function () {
+      _panelAutoT = null;
+      if (uiState === "leftPanel" || uiState === "rightPanel") closeOverlay();
+    }, cfg.autoHide);
+  }
+  function _panelAutoHidePoke() {
+    if (uiState === "leftPanel" || uiState === "rightPanel") _panelAutoHideStart();
+  }
   function openLeftPanel() {
     _rememberPanelFrom();
     resetPanelInline(lptv.ui && lptv.ui.left);
     setView("leftPanel");
     renderLeftPanel();
+    _panelAutoHideStart();
   }
   function openRightPanel() {
     _rememberPanelFrom();
@@ -3432,6 +3449,7 @@
     resetPanelInline(rv);
     setView("rightPanel");
     renderRightPanel();
+    _panelAutoHideStart();
   }
   function toggleLeftPanel() { if (uiState === "leftPanel") closeOverlay(); else openLeftPanel(); }
   function toggleRightPanel() { if (uiState === "rightPanel") closeOverlay(); else openRightPanel(); }
@@ -4018,17 +4036,13 @@
     // 设计稿视图: 切换台加载中 (状态6)
     var switchView = el("div", { id: "lptv-view-switching", "data-view": "switching", html:
       '<div class="lv-sw-dim"></div>' +
-      // 右上角频道信息 (设计稿 be42-8: 央视频道标签+104px频道号 / 台标+28px名称 / 节目行)
+      // 右上角: 仅目标频道大数字 (用户要求: 去掉"央视频道"标签, 只留数字)
       '<div class="lv-sw-info">' +
         '<div class="lv-sw-num-row" id="lv-sw-num-row">' +
-          '<span class="lv-sw-num-tag">央视频道</span>' +
           '<span class="lv-sw-num-big" id="lv-sw-num-big">--</span></div>' +
-        '<div class="lv-sw-info-name-row" id="lv-sw-name-row">' +
-          '<span class="lv-sw-info-logo" id="lv-sw-info-logo"></span>' +
-          '<span class="lv-sw-info-name" id="lv-sw-name">--</span></div>' +
-        '<div class="lv-sw-info-prog" id="lv-sw-info-prog"></div>' +
       '</div>' +
-      // 中部加载区: 三段彩色呼吸环 + 中心品牌 logo 文件 + 加载文字
+      // 中部加载区: 三段彩色呼吸环 + 中心品牌 logo 文件 + 台标/名称/节目行 + 加载文字
+      // (用户要求: 台标+频道名+节目行移到圆圈下方, 仅右上角保留数字)
       '<div class="lv-sw-stack">' +
         '<div class="lv-sw-ring"><div class="lv-sw-halo3"></div><div class="lv-sw-spin"><svg viewBox="0 0 560 560" width="560" height="560" fill="none">' +
           '<circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>' +
@@ -4036,10 +4050,12 @@
           '<circle class="lv-sw-arc arc-purple" cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>' +
           '<circle class="lv-sw-arc arc-cyan" cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>' +
         '</svg></div><div class="num" id="lv-sw-num"><img id="lv-sw-icon" src="" alt=""></div></div>' +
-        '<div class="lv-sw-loading"><div class="lv-sw-loading-t">频道切换中…</div>' +
-          '<div class="lv-sw-loading-s">按返回键取消切换</div></div>' +
-      '</div>' +
-      '<div class="lv-sw-bottom">上下键 继续换台 · 返回键 取消切换</div>' });
+        '<div class="lv-sw-info-name-row" id="lv-sw-name-row">' +
+          '<span class="lv-sw-info-logo" id="lv-sw-info-logo"></span>' +
+          '<span class="lv-sw-info-name" id="lv-sw-name">--</span></div>' +
+        '<div class="lv-sw-info-prog" id="lv-sw-info-prog"></div>' +
+        '<div class="lv-sw-loading"><div class="lv-sw-loading-t">频道切换中…</div></div>' +
+      '</div>' });
     root.appendChild(switchView);
     // 数字键输入 OSD (右上角)
     root.appendChild(el("div", { id: "lptv-digit-osd", html: '<span id="lptv-digit-val"></span>' }));
@@ -4820,7 +4836,7 @@
       if (e.button !== 0) return;
       var t = e.target;
       if (!t || !t.closest) return;
-      if (!t.closest(".lv-home-top,.lv-play-mask-top,.lv-left-head,.lv-right-head," +
+      if (!t.closest(".lv-home-titlebar,.lv-play-mask-top,.lv-left-head,.lv-right-head," +
         ".lv-sw-below,.lv-drag-strip")) return;
       if (t.closest("button,input,a")) return;
       if (root.classList.contains("lptv-native-drag")) return;
@@ -4835,7 +4851,11 @@
       wake();
       wakeCursor();
       if (uiState === "playing") showControls(true);
+      _panelAutoHidePoke();   // 面板打开时, 鼠标移动续期自动隐藏计时
     });
+    /* 面板打开期间点击/按键也续期自动隐藏计时 (捕获阶段, 先于内部 handler) */
+    root.addEventListener("click", _panelAutoHidePoke, true);
+    document.addEventListener("keydown", _panelAutoHidePoke, true);
     /* 官方视频层/页面也在光标隐藏范围内: 在 document 捕获阶段兜底恢复光标。 */
     document.addEventListener("mousemove", wakeCursor, true);
     document.addEventListener("mousedown", wakeCursor, true);
@@ -5320,7 +5340,12 @@
       }
     }
     var html = '<div class="lv-home-bg"></div><div class="lv-home-content">';
-    // 顶栏按设计稿: 左上=时间/日期(纯文字, 无磨砂), 右侧=主题/设置, 品牌 logo 最右
+    // 标题栏: 顶栏上方的空白区域, 作为窗口拖动手柄 (小手光标)。用户明确拖动区
+    // 是"时间/主题/设置/logo 这一块上面的空白", 所以这条空白带单独成元素可拖,
+    // 顶栏本身 (时间/标签/按钮/品牌) 保持可点击。
+    html += '<div class="lv-home-titlebar" id="lv-home-titlebar"></div>';
+    // 顶栏按设计稿: 左上=时间/日期(纯文字, 无磨砂), 居中=标签栏(央视/卫视/收藏),
+    // 右侧=主题/设置, 品牌 logo 最右; 三者同一排显示。
     html += '<div class="lv-home-top">' +
       '<div class="lv-time-area" id="lv-home-clock">' + _homeClock() + '</div>' +
       '<div class="lv-home-topright">' +
@@ -5712,7 +5737,7 @@
               '<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>' +
             (booked ? '已预约' : '预约') + '</button>');
       return '<div class="lv-right-item' + (isNow ? ' now' : '') + '">' +
-        '<span class="lv-right-time">' + (isNow ? '现在' : _epgTime(p.s0)) + '</span>' +
+        '<span class="lv-right-time">' + _epgTime(p.s0) + '</span>' +
         '<div class="lv-right-meta"><div class="lv-right-pt">' + p.name + '</div></div>' +
         right + '</div>';
     }).join("");
