@@ -152,6 +152,18 @@ try {
   try { contextBridge.exposeInMainWorld('__LPTV_WORDMARK_SRC', ''); } catch (_) {}
 }
 
+/* 首页/启动等待页统一太空背景 data URI：注入层跑在远程央视频页，相对路径会
+   404；preload 读本地 home-sky.webp 转 data URI，暴露给 inject.js（主世界）。
+   splash.js 在隔离世界执行，另由 __LPTV_SPLASH_CFG.space 传入。 */
+let spaceB64 = '';
+try {
+  spaceB64 = fs.readFileSync(path.join(frontendDir(), 'home-sky.webp')).toString('base64');
+} catch (e) { spaceB64 = ''; }
+try {
+  contextBridge.exposeInMainWorld('__LPTV_SPACE_SRC',
+    spaceB64 ? 'data:image/webp;base64,' + spaceB64 : '');
+} catch (e) {}
+
 function showSplash() {
   try {
     // 初始 about:blank 等非 http(s) 文档不消费名额、不展示
@@ -165,6 +177,7 @@ function showSplash() {
     window.__LPTV_SPLASH_CFG = {
       icon: 'data:image/png;base64,' + icon,
       title: 'LPTV',
+      space: spaceB64 ? 'data:image/webp;base64,' + spaceB64 : '',
       quick: true,   // 启动不播加载动画: 深色遮罩在首页就绪后即刻淡出, 直接露首页
     };
     (0, eval)(js);   // 在隔离世界全局作用域执行 splash.js（其自身为 IIFE）

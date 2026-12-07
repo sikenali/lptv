@@ -20,6 +20,9 @@
   var CFG = window.__LPTV_SPLASH_CFG || {};
   var ICON = CFG.icon || '';
   var TITLE = CFG.title || 'LPTV';
+  /* 统一太空背景: Electron 隔离世界由 CFG.space 传入本地 webp 的 data URI;
+     web/LPK/Android 在本页运行, 相对路径可直接加载。 */
+  var SPACE = CFG.space || 'home-sky.webp';
   var MIN_MS = 1000;   // 最短展示时长：快速淡出，直接进播放器（用户要求直达播放界面）
   var MAX_MS = 22000;  // 兜底：视频迟迟不播也淡出，不能卡死
   // 智慧屏（xpra 网页客户端，窗口默认全屏）：换台时官方换流很慢，22s 兜底太久，
@@ -80,31 +83,7 @@
   pumpIcon();
 
   /* --- 动画层 -------------------------------------------------------------- */
-  /* 首页同款天际线背景: 与 inject.js 的 _skylineSvg 同一套建筑剪影/配色,
-     让启动等待页看起来就是首页背景, 不再是纯黑底。 */
-  function skylineSvg() {
-    var b = [
-      [0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
-      [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
-      [800,300,60,780],[868,560,56,520],[930,700,66,380],[1004,640,60,440],[1072,430,58,650],
-      [1138,760,60,320],[1204,540,62,540],[1274,660,56,420],[1338,480,60,600],[1406,600,58,480],
-      [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
-      [1806,720,60,360],[1872,620,48,460]
-    ];
-    var back = [], mid = [], front = [];
-    b.forEach(function (r) {
-      var y = r[1];
-      var cls = y <= 380 ? 's-back' : (y <= 620 ? 's-mid' : 's-front');
-      var rect = '<rect class="' + cls + '" x="' + r[0] + '" y="' + y + '" width="' + r[2] + '" height="' + r[3] + '"/>';
-      if (cls === 's-back') back.push(rect);
-      else if (cls === 's-mid') mid.push(rect);
-      else front.push(rect);
-    });
-    back.push('<rect class="s-back" x="200" y="86" width="6" height="40"/>');
-    back.push('<rect class="s-back" x="800" y="266" width="4" height="40"/>');
-    return '<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
-      back.join('') + mid.join('') + front.join('') + '</svg>';
-  }
+  /* 统一太空背景: 与 inject.js 首页/启动黑幕同一张中国空间站图, 不再画天际线。 */
 
   function build() {
     var st = document.createElement('style');
@@ -117,13 +96,10 @@
       '  background:rgba(6,13,22,1);display:flex;align-items:center;justify-content:center;',
       '  transition:opacity .45s ease}',
       '#lptv-splash.lptv-out{opacity:0;pointer-events:none}',
-      /* 首页同款天际线壁纸 */
-      '.lptv-splash-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}',
-      '.lptv-splash-bg svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}',
-      '.lptv-splash-bg .s-back{fill:#1a3c60}',
-      '.lptv-splash-bg .s-mid{fill:#0a1726}',
-      '.lptv-splash-bg .s-front{fill:#234a70}',
-      '.lptv-splash-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.45)}',
+      /* 统一太空背景 (首页 + LPTV LOADING 共用) */
+      '.lptv-splash-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;',
+      '  background-size:cover;background-position:center bottom;background-repeat:no-repeat}',
+      '.lptv-splash-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.28)}',
       '#lptv-splash::before{content:"";position:absolute;inset:-24%;pointer-events:none;',
       '  background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}',
       /* 主视觉: 与切台页同一套三色旋转加载环 + 中心图标, 不再上下跳动/横线 */
@@ -162,10 +138,10 @@
     var mask = document.createElement('div');
     mask.id = 'lptv-splash';
 
-    /* 背景: 首页同款天际线 */
+    /* 背景: 统一太空背景 */
     var bg = document.createElement('div');
     bg.className = 'lptv-splash-bg';
-    bg.innerHTML = skylineSvg();
+    bg.style.backgroundImage = 'url("' + SPACE + '")';
     mask.appendChild(bg);
 
     /* 主视觉: 三色旋转加载环 + 中心图标 + LPTV LOADING 文案 (与切台页一致)。

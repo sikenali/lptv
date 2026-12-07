@@ -129,6 +129,13 @@ bash scripts/test_all.sh
 3. **知识产权与免责声明**
    各频道内容版权归版权方所有，使用行为需满足当地法律规范。项目不保证服务的持续性、稳定性与适配性，对于使用本项目产生的一切直接、间接损失不承担任何责任。
 
+### 素材来源
+
+- 首页/启动等待页统一太空背景中的中国空间站素材来自 Wikimedia Commons
+  [Chinese Tiangong Space Station](https://commons.wikimedia.org/wiki/File:Chinese_Tiangong_Space_Station.jpg)
+  （作者 Shujianyang，CC BY-SA 4.0）；本项目对其做了裁剪、缩放与星空/地球辉光合成，
+  衍生图 `web/home-sky.webp` 同样以 CC BY-SA 4.0 提供。
+
 ### 商标声明
 
 **懒猫微视™** 为未注册商标，**懒猫微服™** 为企业注册商标，两者之间没有关联关系。本开源项目仅用于个人学习与交流，非懒猫微服官方发布的电视应用。

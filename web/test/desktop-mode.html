@@ -87,6 +87,7 @@
     }
   });
 </script>
+<script>window.__LPTV_SPACE_SRC = '../home-sky.webp';</script>
 <script src="../inject.js"></script>
 <script>
 (function () {
@@ -243,9 +244,10 @@
       trace.tabColor === 'rgb(255, 255, 255)' &&
       trace.clockAmpmColor === 'rgb(255, 255, 255)' &&
       trace.clockDateColor === 'rgb(255, 255, 255)';
-    // Task 2: 天际线矢量背景 + 浅色主题 token
+    // Task 2: 统一太空背景 (本地相对路径或 Electron data URI) + 浅色主题 token
     trace.skyline = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
-    trace.skylineOk = trace.skyline.indexOf('data:image/webp') >= 0;
+    trace.skylineOk = trace.skyline.indexOf('home-sky.webp') >= 0 ||
+      trace.skyline.indexOf('data:image/webp') >= 0;
     trace.homeBgColor = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundColor : '';
     // 测试桩无台标资源: 给卡片台标补一张占位图以读取深色/浅色滤镜
     (function () {
@@ -311,7 +313,8 @@
         trace.lightBrandDir !== 'row' ||
         (trace.lightWordmarkFilter !== 'none' && trace.lightWordmarkFilter !== '') ||
         trace.lightDotBg !== 'rgb(15, 23, 42)' ||
-        trace.lightSkyImg.indexOf('data:image/webp') < 0 ||
+        (trace.lightSkyImg.indexOf('home-sky.webp') < 0 &&
+          trace.lightSkyImg.indexOf('data:image/webp') < 0) ||
         trace.lightSkyBg !== 'rgb(233, 241, 250)' ||
         !trace.noHomeTips || trace.homeLastShadow !== 'none' ||
         trace.cardLogoW < 60 || trace.cardLogoBg !== 'rgba(0, 0, 0, 0)' ||
@@ -624,14 +627,10 @@
       var _b = q('.lv-right-book');
       if (!_b) return;
       var _bell = _b.querySelector('.ic svg');
-      var _tn = null;
-      for (var i = 0; i < _b.childNodes.length; i++) {
-        var n = _b.childNodes[i];
-        if (n.nodeType === 3 && n.textContent.trim()) { _tn = n; break; }
-      }
-      if (!_bell || !_tn) return;
+      var _tnEl = _b.querySelector('.bt');
+      if (!_bell || !_tnEl) return;
       var _br = _bell.getBoundingClientRect();
-      var _rg = document.createRange(); _rg.selectNodeContents(_tn);
+      var _rg = document.createRange(); _rg.selectNodeContents(_tnEl);
       var _tr = _rg.getBoundingClientRect();
       trace.bookVDiff = Math.abs((_br.top + _br.height / 2) - (_tr.top + _tr.height / 2));
     })();
