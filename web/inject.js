@@ -2140,7 +2140,7 @@
   #lptv-root[data-theme=light] #lptv-view-home .lv-settings-btn{
     background:rgba(255,255,255,.92);
     border:1px solid rgba(15,23,42,.1);
-    color:rgb(51,65,85);
+    color:rgb(15,23,42);
     box-shadow:none;
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-theme-toggle:hover,
@@ -5225,7 +5225,7 @@
     cfg.theme = light ? "light" : "dark";
     saveCfg();
     var btn = document.getElementById("lv-theme-toggle");
-    if (btn) btn.textContent = "主题";
+    if (btn) btn.innerHTML = light ? _themeIcon("moon") : _themeIcon("sun");
   }
   /* 过渡期帧采样: 连续 3 帧 > 50ms 即永久降级 (cfg.motionLite), 供 CDE/智慧屏自保。 */
   var _mp = { raf: null, last: 0, frames: [], worst: 0, sum: 0, bad: 0 };
@@ -5452,9 +5452,10 @@
       '<div class="lv-home-topright">' +
         '<div class="lv-topctrl">' +
           '<div class="lv-hbtn-wrap">' +
-            '<button class="lv-theme-toggle" id="lv-theme-toggle">主题</button></div>' +
+            '<button class="lv-theme-toggle" id="lv-theme-toggle">' +
+              ((lptv.ui && lptv.ui.root && lptv.ui.root.getAttribute("data-theme") === "light") ? _themeIcon("moon") : _themeIcon("sun")) + '</button></div>' +
           '<div class="lv-hbtn-wrap">' +
-            '<button class="lv-settings-btn" id="lv-settings-btn">设置</button></div>' +
+            '<button class="lv-settings-btn" id="lv-settings-btn">' + _gearIcon() + '</button></div>' +
         '</div>' +
       '</div></div>';
     // 时间/日期: 居中在卡片区上方 (CCTV3 卡片正上方)
