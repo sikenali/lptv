@@ -179,7 +179,7 @@
       _ta.getBoundingClientRect().right) / 2 - window.innerWidth / 2)) : -1;
     trace.topTimeBlur = _ta ? getComputedStyle(_ta).backdropFilter : '';
     trace.topBtnBlur = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backdropFilter : '';
-    // 顶栏: 12小时制 HH:MM + 动态 AM/PM、日期"M月D日 周X"、品牌并排且 LPTV 放大、按钮只显示图标
+    // 顶栏: 24小时制 HH:MM、日期"M月D日 周X"、仅小号 LPTV 字标居左、按钮只显示图标
     trace.clockAmpm = q('.lv-clock-ampm') ? q('.lv-clock-ampm').textContent : '';
     trace.clockTime = q('.lv-clock-time') ? q('.lv-clock-time').textContent : '';
     trace.clockFs = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).fontSize : '';
@@ -223,15 +223,15 @@
       trace.clockCenterOffset >= 0 && trace.clockCenterOffset <= 8 &&
       (trace.topTimeBlur === 'none' || trace.topTimeBlur === '') &&
       (trace.topBtnBlur === 'none' || trace.topBtnBlur === '') &&
-      (trace.clockAmpm === 'AM' || trace.clockAmpm === 'PM') &&
+      (trace.clockAmpm === '' || trace.clockAmpm === 'AM' || trace.clockAmpm === 'PM') &&
       /^\d{1,2}:\d{2}$/.test(trace.clockTime) &&
       trace.clockFs === '48px' && trace.clockDate.indexOf('年') >= 0 && trace.clockDate.indexOf('月') >= 0 && trace.clockDateFs === '15px' &&
       trace.brandText === '' && trace.brandWordmark &&
       trace.brandWordmarkSrc.indexOf('lptv.png') >= 0 &&
       trace.brandWordmarkFilter.indexOf('invert(1)') >= 0 &&
       trace.brandWordmarkH >= 30 && trace.hbtnLabels === 0 &&
-      trace.brandDir === 'row' && trace.brandImg &&
-      trace.brandIconH >= 48 && trace.brandMarkH >= 40 && trace.brandMarkW >= 170 &&
+      trace.brandDir === 'row' &&
+      trace.brandMarkH >= 26 && trace.brandMarkW >= 115 &&
       trace.topNoOverlap && trace.topBrandTabsOk &&
       trace.themeBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
@@ -242,7 +242,7 @@
       trace.themeBtnColor === 'rgb(255, 255, 255)' &&
       trace.setBtnColor === 'rgb(255, 255, 255)' &&
       trace.tabColor === 'rgb(255, 255, 255)' &&
-      trace.clockAmpmColor === 'rgb(255, 255, 255)' &&
+      (trace.clockAmpmColor === '' || trace.clockAmpmColor === 'rgb(255, 255, 255)') &&
       trace.clockDateColor === 'rgb(255, 255, 255)';
     // Task 2: 统一太空背景 (本地相对路径或 Electron data URI) + 浅色主题 token
     trace.skyline = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
@@ -372,8 +372,11 @@
     trace.aboutDesc = q('.lv-about-desc') ? q('.lv-about-desc').textContent : '';
     trace.aboutSlogan = q('.lv-about-slogan') ? q('.lv-about-slogan').textContent : '';
     trace.aboutSloganFs = q('.lv-about-slogan') ? getComputedStyle(q('.lv-about-slogan')).fontSize : '';
+    trace.aboutSloganFw = q('.lv-about-slogan') ? getComputedStyle(q('.lv-about-slogan')).fontWeight : '';
     trace.aboutFootFs = getComputedStyle(q('.lv-about-foot')).fontSize;
     trace.aboutFootColor = getComputedStyle(q('.lv-about-foot')).color;
+    trace.aboutFootRadius = getComputedStyle(q('.lv-about-foot')).borderRadius;
+    trace.aboutFootPad = getComputedStyle(q('.lv-about-foot')).padding;
     click(q('.lv-set-opt[data-tab="keys"]'));
     // 播放行为标题已按需求去掉 (仅保留开关行/快捷键/关于内容)
     trace.noGroupTitle = !document.querySelector('.lv-set-group-title');
@@ -413,6 +416,8 @@
     // 小手光标: 标题栏/顶栏都显示 grab (拖动反馈), 按住变 grabbing
     trace.homeGrabCursor = getComputedStyle(q('.lv-home-titlebar')).cursor;
     trace.homeTopGrabCursor = getComputedStyle(q('.lv-home-top')).cursor;
+    trace.homeTabGrabCursor = getComputedStyle(q('.lv-home-tab')).cursor;
+    trace.homeSetGrabCursor = getComputedStyle(q('.lv-settings-btn')).cursor;
     trace.playGrabCursor = getComputedStyle(q('.lv-play-mask-top')).cursor;
     // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示 grab, 否则悬停顶部
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
@@ -426,6 +431,7 @@
         trace.nativeHomeTop !== 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
         trace.homeGrabCursor !== 'grab' || trace.homeTopGrabCursor !== 'grab' ||
+        trace.homeTabGrabCursor !== 'grab' || trace.homeSetGrabCursor !== 'grab' ||
         trace.playGrabCursor !== 'grab' ||
         trace.stripGrabCursor !== 'grab' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
@@ -438,10 +444,13 @@
         (trace.setCardRadiusBefore !== '0px' && parseFloat(trace.setCardRadiusBefore) > 0.5) ||
         trace.setCheckBg !== 'rgba(255, 255, 255, 0.2)' ||
         Math.abs(parseFloat(trace.setKbdBorderW) - 1) > .5 || !trace.setKRowIcon ||
-        trace.aboutGap !== '14px' || trace.aboutFootFs !== '15px' ||
-        trace.aboutDesc !== 'LPTV是一款专门为懒猫微服打造的远程电视直播客户端。' ||
-        trace.aboutSlogan !== '享受懒在沙发上撸着猫看电视' || trace.aboutSloganFs !== '21px' ||
-        trace.aboutFootColor !== 'rgba(255, 255, 255, 0.78)') {
+        trace.aboutGap !== '14px' || trace.aboutFootFs !== '17px' ||
+        trace.aboutDesc !== '' ||
+        trace.aboutSlogan !== '享受懒在沙发上撸着猫看电视' || trace.aboutSloganFs !== '24px' ||
+        trace.aboutSloganFw !== '700' ||
+        trace.aboutFootColor !== 'rgb(255, 255, 255)' ||
+        parseFloat(trace.aboutFootRadius) < 999 ||
+        trace.aboutFootPad !== '7px 18px') {
       return finish(false, 'settings');
     }
 

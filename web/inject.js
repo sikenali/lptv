@@ -119,7 +119,7 @@
   function bootmask() {
     if (!document.documentElement) return;
     if (document.getElementById("lptv-bootmask")) return;
-    var icon = window.__LPTV_ICON_SRC || "";
+    var icon = window.__LPTV_ICON_SRC || "icon.png";
     var st = el("style", { id: "lptv-bootmask-style" });
     // 与 splash.js 同一套品牌等待视觉(首页天际线背景 + 三色旋转加载环), 避免
     // "品牌 splash → 纯黑转圈 → 首页"的视觉断层; splash 兜底淡出或 reload 无 splash 时都无缝。
@@ -1369,15 +1369,17 @@
   #lptv-view-home .lv-home-top:active{cursor:grabbing}
   /* 品牌标识: 36px 猫+电视图标 + 右侧 LPTV (并排, 字母放大) */
   #lptv-view-home .lv-brand{display:flex;flex-direction:row;align-items:center;gap:8px}
+  /* 猫图标最下两只脚是深红色: 透明底放在深色主题上会融进背景。深色下垫白色圆角底
+     (与台标底一致) 保证脚可见; 浅色主题背景本身够亮, 保持透明。 */
   #lptv-view-home .lv-brand-icon{width:56px;height:56px;border-radius:16px;overflow:hidden;display:flex;align-items:center;
-    justify-content:center;background:transparent;color:#fff}
+    justify-content:center;background:#fff;color:#fff}
   #lptv-view-home .lv-brand-icon img{width:100%;height:100%;object-fit:contain;display:block}
   #lptv-view-home .lv-brand-icon svg{width:17px;height:17px}
-  /* 字标: 裁掉 lptv.png 的透明留白, 只显示字标本体, 视觉高度与左侧时钟(48px)一致。
-     透明留白比例: 左 273/2752, 上 218/928, 本体 2261x511/2752x928。 */
-  #lptv-view-home .lv-brand-mark{position:relative;display:block;width:185px;height:42px;
+  /* 字标: 裁掉 lptv.png 的透明留白, 只显示字标本体。图标 logo 暂时隐藏,
+     只保留小号 LPTV 字标并居左。 */
+  #lptv-view-home .lv-brand-mark{position:relative;display:block;width:122px;height:28px;
     overflow:hidden;flex-shrink:0}
-  #lptv-view-home .lv-brand-img{position:absolute;left:-22.4px;top:-17.9px;height:76px;
+  #lptv-view-home .lv-brand-img{position:absolute;left:-14.7px;top:-11.8px;height:50px;
     width:auto;display:block;filter:brightness(0) invert(1)}
   #lptv-view-home .lv-brand-sub{color:var(--tx2);font-size:17px;font-weight:500;
     letter-spacing:.2px;margin-top:2px;line-height:1.35}
@@ -1434,6 +1436,12 @@
   #lptv-view-home .lv-home-next:hover{background:rgba(255,255,255,.2)}
   #lptv-view-home .lv-home-prev[disabled],
   #lptv-view-home .lv-home-next[disabled]{opacity:.35;cursor:default}
+  /* 顶栏整条 (含标签/主题/设置) 都是窗口拖动手柄: 悬停统一 grab, 按住 grabbing,
+     释放后回到 grab —— 不再在标签/按钮上回落普通指针。 */
+  #lptv-view-home .lv-home-top,
+  #lptv-view-home .lv-home-top *{cursor:grab}
+  #lptv-view-home .lv-home-top:active,
+  #lptv-view-home .lv-home-top:active *{cursor:grabbing}
   #lptv-view-home .lv-home-prev.focus,
   #lptv-view-home .lv-home-next.focus{outline:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40)}
@@ -1990,8 +1998,9 @@
   @keyframes lvswring{to{transform:rotate(360deg)}}
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
+  /* 切台页始终是深色背景: 猫图标垫白底, 否则深红猫脚不可见 */
   #lptv-view-switching .lv-sw-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
-    filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
+    background:#fff;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
     flex-direction:column;align-items:flex-end;gap:8px;z-index:2}
@@ -2156,16 +2165,20 @@
 
   /* ---------- 首页 ---------- */
   /* 背景保留约 30% 图像: 玻璃卡片才有可折射的底色; 白洗过度会让所有白玻璃消失 */
-  /* 浅色主题: 同一张太空背景, 提亮 + 白色蒙层, 保证浅色卡片可读 */
+  /* 浅色主题: 同一张太空背景。顶部保留浅色蒙层保证深色文字可读,
+     中下部减少白洗, 让空间站/地球元素清晰可见 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg{
     background-color:rgb(233,241,250);
     background-image:var(--home-sky);
-    filter:brightness(1.45) saturate(.85)}
+    filter:brightness(1.18) contrast(1.06) saturate(.9)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-bg::after{
-    background:rgba(233,241,250,.55)}
-  /* 内容层 fill rgba(250,252,255,.55) 压在天际线上 (设计稿 5a1-a 内容层) */
+    background:rgba(233,241,250,.18)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-content{
-    background:rgba(250,252,255,.55);text-shadow:none}
+    background:linear-gradient(180deg,rgba(250,252,255,.78) 0px,
+      rgba(250,252,255,.70) 240px,rgba(250,252,255,.18) 380px,
+      rgba(250,252,255,.12) 100%);
+    text-shadow:none}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-brand-icon{background:transparent}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-img{filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-brand-sub{color:rgb(71,85,105)}
   /* 顶栏控件: 与浅色标签胶囊一致 (白 92% 底 + 深色图标 + 发丝边) */
@@ -2431,9 +2444,9 @@
   #lptv-settings .lv-kmap{width:100%}
   #lptv-settings .lv-set-row:hover{background:rgba(255,255,255,.09)}
   #lptv-settings .lv-set-row + .lv-set-row{margin-top:0}
-  /* 选项图标/文字放大并提亮 (用户要求) */
+  /* 选项图标: 背景/前景与"播放"active 标签一致 (主题蓝底白图标) */
   #lptv-settings .lv-set-row .lv-set-ico{width:48px;height:48px;border-radius:14px;
-    background:rgba(56,189,248,.22);color:rgb(125,211,252);display:flex;align-items:center;
+    background:var(--accent);color:#fff;display:flex;align-items:center;
     justify-content:center;flex-shrink:0}
   #lptv-settings .lv-set-row .lv-set-ico svg{width:24px;height:24px}
   #lptv-settings .lv-set-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left}
@@ -2445,7 +2458,7 @@
   #lptv-settings .lv-set-row input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;
     width:22px;height:22px;border-radius:50%;background:rgb(203,213,225);box-shadow:0 2px 6px rgba(0,0,0,.35);
     transition:transform .18s,background .18s}
-  #lptv-settings .lv-set-row input[type=checkbox]:checked{background:rgb(14,165,233)}
+  #lptv-settings .lv-set-row input[type=checkbox]:checked{background:var(--accent)}
   #lptv-settings .lv-set-row input[type=checkbox]:checked::after{transform:translateX(24px);background:#fff}
   /* 快捷键行 (设计稿 d74-a): 62px / 圆角12 / 白5% 底 / 键帽32px 圆角8 */
   #lptv-settings .lv-krow{display:flex;align-items:center;justify-content:space-between;
@@ -2454,7 +2467,9 @@
   #lptv-settings .lv-krow + .lv-krow{margin-top:6px}
   #lptv-settings .lv-krow:last-child{border-bottom:none}
   #lptv-settings .lv-kleft{display:flex;align-items:center;gap:14px;min-width:0}
-  #lptv-settings .lv-kico{display:flex;align-items:center;color:rgba(203,213,225,1);flex-shrink:0}
+  /* 快捷键行图标: 与播放设置行/播放 active 标签同一套蓝底白图标 */
+  #lptv-settings .lv-kico{width:40px;height:40px;border-radius:12px;background:var(--accent);
+    color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   #lptv-settings .lv-kico svg{width:20px;height:20px}
   #lptv-settings .lv-kkeys{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   #lptv-settings kbd{font-family:inherit;font-size:15px;font-weight:700;color:#fff;
@@ -2463,16 +2478,19 @@
   /* 关于页 (设计稿 e55-a): 纵向 gap14 / 品牌图标88 / 版本14-600 /
      主描述22-700 / 副标题14灰 / 版权12 (100,116,139) */
   #lptv-settings #lptv-sec-about{gap:14px;align-items:center}
+  /* 同首页猫图标: 深色主题给白色圆角底, 避免深红猫脚融进深色背景 */
   #lptv-settings .lv-about-logo{width:96px;height:96px;object-fit:contain;display:block;
-    margin:0;border-radius:24px}
+    margin:0;border-radius:24px;background:#fff}
   #lptv-settings .lv-about-ver{font-size:16px;font-weight:600;color:rgb(226,232,240);
     margin:0;text-align:center;line-height:1.2}
-  #lptv-settings .lv-about-desc{font-size:24px;font-weight:700;color:#fff;line-height:1.2;
-    text-align:center}
-  #lptv-settings .lv-about-slogan{font-size:21px;font-weight:600;color:rgb(226,232,240);
-    margin:0;text-align:center;line-height:1.3}
-  #lptv-settings .lv-about-foot{font-size:15px;font-weight:400;color:rgba(255,255,255,.78);
-    margin:0;text-align:center;line-height:1.2}
+  /* 标语作为关于页标题: 白色加粗大字 */
+  #lptv-settings .lv-about-slogan{font-size:24px;font-weight:700;color:#fff;
+    margin:0;text-align:center;line-height:1.25}
+  /* 脚注做成胶囊: 白色清晰文字 + 上下留白, 与标题/版本号拉开距离 */
+  #lptv-settings .lv-about-foot{font-size:17px;font-weight:500;color:#fff;
+    margin:12px 0 6px;padding:7px 18px;display:inline-block;text-align:center;
+    line-height:1.3;border-radius:999px;background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.22);letter-spacing:.02em}
 
   /* ---------- 设置侧栏 (浅色液态玻璃) ---------- */
   /* 遮罩改为压暗 (dim to focus), 而不是再用一层白把背景提亮 —— 白色侧栏才有边界 */
@@ -2496,19 +2514,20 @@
   #lptv-root[data-theme=light] #lptv-settings .lv-set-title-t{color:#1a2233}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-desc{color:#475569}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row .lv-set-ico{
-    background:rgba(56,189,248,.14);color:rgb(3,105,161)}
+    background:var(--accent);color:#fff}
   #lptv-root[data-theme=light] #lptv-settings .lv-set-row input[type=checkbox]{background:rgba(20,35,60,.14)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-set-row input[type=checkbox]:checked{background:rgb(14,165,233)}
+  #lptv-root[data-theme=light] #lptv-settings .lv-set-row input[type=checkbox]:checked{background:var(--accent)}
   #lptv-root[data-theme=light] #lptv-settings .lv-krow{border-color:rgba(20,35,60,.08);color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-settings .lv-kico{color:#5a6b8c}
+  #lptv-root[data-theme=light] #lptv-settings .lv-kico{color:#fff}
   #lptv-root[data-theme=light] #lptv-settings kbd{
     background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.64));
     border:1px solid rgba(255,255,255,.78);color:#1a2233;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 0 0 1px rgba(24,40,70,.05)}
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-ver,
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-slogan{color:#475569}
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-desc{color:#1a2233}
-  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#64748b}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-logo{background:transparent}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-ver{color:#475569}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-slogan{color:#1a2233}
+  #lptv-root[data-theme=light] #lptv-settings .lv-about-foot{color:#1a2233;
+    background:rgba(15,23,42,.07);border-color:rgba(15,23,42,.12)}
 
   /* ---------- 切台页 ---------- */
   /* 原深色遮罩 + 深色玻璃卡在浅色主题下会变成"深底深字"; 改为浅色遮罩 + 白玻璃卡 */
@@ -2809,6 +2828,10 @@
     border-color:rgba(15,23,42,.06)}
   #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-ring svg circle:not(.lv-sw-arc){
     stroke:rgba(15,23,42,.12)}
+  /* 浅色底上三色环需要更深的饱和色, 否则弧线几乎看不见 */
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-arc.arc-blue{stroke:#0284c7}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-arc.arc-purple{stroke:#7c3aed}
+  #lptv-root[data-theme=light] #lptv-view-switching .lv-sw-arc.arc-cyan{stroke:#0891b2}
   /* ============ 透色玻璃 (设计稿): 面板/控件背景不做磨砂 ============
      设计稿的玻璃是"透色玻璃"而非"磨砂玻璃"; 用户要求各界面去掉磨砂背景。
      统一覆盖所有面板/控件/卡片的 backdrop-filter, 保留半透明底色。 */
@@ -3690,6 +3713,9 @@
     if (uiState === "switching" && _sw && !_sw.done) _sw.sawStreamEvent = true;
   }
   function swState(pid) {
+    // 看门狗 forceReady 必须优先于"无 video 元素"的兜底: 否则官方播放器迟迟没建出
+    // <video> 时, finishSwitching 永远读到 ready:false → 切换页无限转圈。
+    if (_sw && _sw.forceReady) return { score: 100, ready: true };
     var v = lptv.video;
     if (!v) return { score: 8, ready: false };
     var rs = v.readyState || 0;
@@ -3750,7 +3776,10 @@
   function finishSwitching() {
     if (!_sw || _sw.done) return;
     var st = swState(_sw.pid);
-    if (!st.ready) return;   // 轮询/视频事件继续等
+    // forceReady/硬超时是权威收尾信号: 即便 swState 因异常返回未就绪也必须收尾,
+    // 防止切换页无限转圈。
+    if (!st.ready && !(_sw.forceReady ||
+        Date.now() - (_sw.startedAt || _sw.t0) >= SW_HARD_MAX_MS)) return;   // 轮询/视频事件继续等
     var wait = SW_MIN_MS - (Date.now() - _sw.t0);
     if (wait > 0) {
       clearTimeout(_sw.finishT);
@@ -3941,7 +3970,9 @@
               finishSwitching();
             } else if (ref.hint !== hint) {
               ref.hint = hint;
-              var hintEl = v.querySelector("#lv-sw-pct");
+              // 切台页设计稿已移除进度条/百分比, 提示写到现有加载文字元素上,
+              // 让慢流时用户能看到"信号加载中", 而不是看似无限转圈。
+              var hintEl = v.querySelector("#lv-sw-pct") || v.querySelector(".lv-sw-loading-t");
               if (hintEl) hintEl.textContent = hint;
             }
           }
@@ -4214,7 +4245,6 @@
           '<section class="lv-set-sec" id="lptv-sec-about">' +
             '<img class="lv-about-logo" id="lptv-about-logo-img" alt="LPTV">' +
             '<div class="lv-about-ver" id="lptv-about-ver">版本 --</div>' +
-            '<div class="lv-about-desc">LPTV是一款专门为懒猫微服打造的远程电视直播客户端。</div>' +
             '<div class="lv-about-slogan">享受懒在沙发上撸着猫看电视</div>' +
             '<div class="lv-about-foot">Powered by LightOS · Made for LCMD</div>' +
           '</section>' +
@@ -5211,15 +5241,12 @@
   /* 设计稿首页: 频道卡片网格 (状态1) */
   function _homeClock() {
     var d = new Date();
-    var h24 = d.getHours();
-    var ampm = h24 < 12 ? "AM" : "PM";
-    var h12 = h24 % 12; if (h12 === 0) h12 = 12;
-    var hh = String(h12).padStart(2, "0");
+    var hh = String(d.getHours()).padStart(2, "0");
     var mm = String(d.getMinutes()).padStart(2, "0");
     var wd = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
-    // 日期 "YYYY年M月D日 周X" (年月日均为变量)
+    // 24 小时制 HH:MM + 日期 "YYYY年M月D日 周X"
     return '<span class="lv-time-row"><span class="lv-clock-time">' + hh + ':' + mm +
-      '</span><span class="lv-clock-ampm">' + ampm + '</span></span>' +
+      '</span></span>' +
       '<span class="lv-clock-date">' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' +
       d.getDate() + '日 ' + wd + '</span>';
   }
@@ -5453,8 +5480,7 @@
     // 顶栏: 左=品牌 logo, 居中=标签栏(央视/卫视/收藏), 右=主题/设置胶囊。
     // 时间/日期已移到卡片区上方居中 (CCTV3 卡片正上方)。
     html += '<div class="lv-home-top">' +
-      '<div class="lv-brand"><div class="lv-brand-icon"><img src="' + _brandIconSrc() + '" alt="LPTV"></div>' +
-        '<span class="lv-brand-mark"><img class="lv-brand-img" src="' + _brandWordmarkSrc() + '" alt="LPTV"></span></div>' +
+      '<div class="lv-brand"><span class="lv-brand-mark"><img class="lv-brand-img" src="' + _brandWordmarkSrc() + '" alt="LPTV"></span></div>' +
       '<div class="lv-home-tabs" id="lv-home-tabs">' +
         ["央视", "卫视", "收藏"].map(function (g) {
           return '<button class="lv-home-tab' + (g === active ? ' on' : '') +
@@ -5826,21 +5852,23 @@
       listEl.innerHTML = '<div class="lv-right-empty" id="lv-right-empty">当日暂无节目单</div>';
       return;
     }
-    // 幽灵预约清理: 预约键还在, 但当天节目单已无对应开播时间 (EPG 时间变化/历史残留)
-    // 时删除该键, 避免底部统计出现"没点预约却显示 N 个预约"。
+    var now = Math.floor(Date.now() / 1000);
+    // 失效预约清理: 预约键还在, 但当天节目单已无对应开播时间 (EPG 时间变化/历史残留),
+    // 或该节目已经结束 (提醒已过) 时删除该键, 避免底部统计/日期铃铛出现
+    // "没点预约却显示 1 个" 的幽灵预约。
     if (ymd === epgYmdOf(0)) {
       var pre0 = pid + "|" + ymd + "|";
-      var seen = {};
-      for (var si = 0; si < list.length; si++) seen[pre0 + list[si].s0] = 1;
+      var progByKey = {};
+      for (var si = 0; si < list.length; si++) progByKey[pre0 + list[si].s0] = list[si];
       var pruned = false;
       for (var ki in cfg.epgBooks) {
-        if (cfg.epgBooks.hasOwnProperty(ki) && ki.indexOf(pre0) === 0 && !seen[ki]) {
-          delete cfg.epgBooks[ki]; pruned = true;
+        if (cfg.epgBooks.hasOwnProperty(ki) && ki.indexOf(pre0) === 0) {
+          var pg = progByKey[ki];
+          if (!pg || (pg.e0 && pg.e0 < now)) { delete cfg.epgBooks[ki]; pruned = true; }
         }
       }
       if (pruned) saveCfg();
     }
-    var now = Math.floor(Date.now() / 1000);
     var items = list.map(function (p) {
       var isNow = (p.s0 <= now && (!p.e0 || now < p.e0));
       var isPast = !!(p.e0 && p.e0 < now);

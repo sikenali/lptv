@@ -114,7 +114,7 @@
       '.lptv-wave-ring .num{position:absolute;inset:0;display:flex;align-items:center;',
       '  justify-content:center}',
       '.lptv-wave-ring .num img{width:44px;height:44px;object-fit:contain;border-radius:14px;',
-      '  filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
+      '  background:#fff;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
       '.lptv-ring-label{font-family:sans-serif;font-weight:700;font-size:26px;line-height:1;',
       '  letter-spacing:-0.04em;color:#eaf2ff;user-select:none}',
       '.lptv-wave-tip{margin-top:4px;font-size:15px;font-family:sans-serif;',
