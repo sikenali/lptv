@@ -1478,8 +1478,9 @@
     display:flex;align-items:center;justify-content:center;overflow:visible;flex-shrink:0}
   #lptv-view-home .lv-card-logo img{width:100%;height:100%;object-fit:contain}
   #lptv-view-home .lv-card:not(.cur) .lv-card-logo img{
-    /* 更紧的白色描边光晕: 降低模糊半径, 避免台标边缘看起来发虚 */
-    filter:drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 2px rgba(255,255,255,.45))}
+    /* 清晰描边 (0 模糊半径的四向 drop-shadow), 深色台标可读且边缘不发虚 */
+    filter:drop-shadow(1px 0 0 rgba(255,255,255,.78)) drop-shadow(-1px 0 0 rgba(255,255,255,.78))
+      drop-shadow(0 1px 0 rgba(255,255,255,.78)) drop-shadow(0 -1px 0 rgba(255,255,255,.78))}
   #lptv-view-home .lv-live-badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
     color:rgb(239,68,68);line-height:1.25}
   /* 设计稿: 只有当前频道卡显示"直播中"文字, 其余卡仅红点 */
@@ -4957,6 +4958,8 @@
     document.removeEventListener("mousemove", _wdragMove, true);
     document.removeEventListener("mouseup", _wdragEnd, true);
     window.removeEventListener("blur", _wdragEnd);
+    // 拖动期间显式锁定光标: 释放后回到抓握小手 (而不是回落普通箭头)
+    try { document.documentElement.style.cursor = "grab"; } catch (err) {}
     var api = window.lptv;
     try { if (api && api.drag_trace) api.drag_trace({ ev: "end" }); } catch (err) {}
   }
@@ -4966,6 +4969,8 @@
     if (!api || !api.move_win || !api.win_pos) return;
     var p = _wMouse(e);
     _wdrag = { sx: p.mx, sy: p.my, wx: 0, wy: 0, wxSet: false };
+    // 拖动期间显式锁定 grabbing: 避免指针离开顶栏/窗口移动过程中回落普通箭头
+    try { document.documentElement.style.cursor = "grabbing"; } catch (err) {}
     document.addEventListener("mousemove", _wdragMove, true);
     document.addEventListener("mouseup", _wdragEnd, true);
     window.addEventListener("blur", _wdragEnd);
