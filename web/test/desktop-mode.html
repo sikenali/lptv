@@ -24,9 +24,11 @@
   Object.defineProperty(_tv, 'currentSrc', {
     get: function () { return 'https://ysp.local/tv?pid=' + _pid; }, configurable: true
   });
+  var _paused = true;
+  Object.defineProperty(_tv, 'paused', { get: function () { return _paused; }, configurable: true });
   try {
-    _tv.play = function () { return Promise.resolve(); };
-    _tv.pause = function () {};
+    _tv.play = function () { _paused = false; return Promise.resolve(); };
+    _tv.pause = function () { _paused = true; };
   } catch (e) {}
 
   // 官方侧栏项被注入层点击后：更新 currentSrc 并补发换流事件，
@@ -981,6 +983,25 @@
         !trace.pageTurnKey || trace.tabAtEdge === '央视') {
       return finish(false, 'fav-heart-light');
     }
+    // 12) 返回首页断开播放开关: 播放中开启不立即暂停; 换台后回首页应断开播放
+    var _dcb = q('#lptv-s-disc');
+    if (_dcb) { _dcb.checked = false; _dcb.dispatchEvent(new Event('change', { bubbles: true })); }
+    click(q('#lv-home-tabs .lv-home-tab[data-group="央视"]'));
+    await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid="600001859"]'); }, 1500);
+    click(q('#lv-home-cards .lv-card[data-pid="600001859"]'));
+    await waitFor(function () { return state() === 'playing'; }, 3000);
+    if (_dcb) { _dcb.checked = true; _dcb.dispatchEvent(new Event('change', { bubbles: true })); }
+    await new Promise(function (r) { setTimeout(r, 200); });
+    trace.discState = state();
+    trace.discPausedAtToggle = document.getElementById('test-video').paused;
+    trace.discStillPlaying = state() === 'playing' && !document.getElementById('test-video').paused;
+    click(q('#lv-home-cards .lv-card[data-pid="600001802"]'));   // 换台
+    await waitFor(function () { return state() === 'playing'; }, 3000);
+    click(q('#lv-b-home'));
+    await waitFor(function () { return state() === 'home'; }, 3000);
+    await new Promise(function (r) { setTimeout(r, 900); });
+    trace.discPaused = document.getElementById('test-video').paused;
+    if (!trace.discStillPlaying || !trace.discPaused) return finish(false, 'disconnect-home');
     finish(true, 'ok');
   })();
 })();

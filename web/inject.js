@@ -1465,7 +1465,7 @@
      绝对定位只移动导轨本身, 卡片区仍保持屏幕居中。 */
   #lptv-view-home .lv-home-pager{position:absolute;right:0;top:calc(50% - 40px);
     transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:14px;flex-shrink:0}
+    justify-content:center;gap:30px;flex-shrink:0}
   #lptv-view-home .lv-home-prev,
   #lptv-view-home .lv-home-next{width:44px;height:44px;border-radius:9999px;border:none;cursor:pointer;
     background:rgba(255,255,255,.1);color:rgba(255,255,255,.85);display:flex;align-items:center;
@@ -1544,13 +1544,13 @@
   #lptv-view-home .lv-card.focus .lv-card-name{color:var(--tx)}
   #lptv-view-home .lv-card.focus .lv-card-prog{color:rgba(203,213,225,1)}
   #lptv-view-home .lv-card.focus .lv-card-num{color:#fff}
-  /* 页码指示: 小圆点 + 激活短横线; 翻页时短横线滑块上下滑动到新页位置 */
+  /* 页码指示: 小圆点 + 竖向短横线 (激活页); 翻页时竖线滑块上下滑动到新页位置 */
   #lptv-view-home .lv-home-pages{position:relative;display:flex;flex-direction:column;
-    align-items:center;gap:8px}
+    align-items:center;gap:12px;padding-top:6px}
   #lptv-view-home .lv-home-page-dot{width:5px;height:5px;border-radius:9999px;
     background:rgba(148,163,184,.6)}
-  #lptv-view-home .lv-home-page-dot.on{width:22px;background:rgb(255,255,255)}
-  #lptv-view-home .lv-home-page-slider{position:absolute;left:50%;top:0;width:22px;height:5px;
+  #lptv-view-home .lv-home-page-dot.on{background:rgb(255,255,255)}
+  #lptv-view-home .lv-home-page-slider{position:absolute;left:50%;top:0;width:5px;height:16px;
     border-radius:9999px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.55);
     transform:translate(-50%,0);transition:transform .28s cubic-bezier(.22,.9,.3,1);
     pointer-events:none;z-index:1}
@@ -3041,7 +3041,12 @@
       if (cfg.disconnectOnHome) {
         // 用户开启"返回首页断开播放": 暂停官方 video, 释放播放会话;
         // 再次点频道会重新切流播放 (switchChannel → tryPlay)。
+        // 必须清掉自动补播标记: 否则 pause 事件触发 handleExternalPause /
+        // 3s 看门狗看到 _autoplayPending=true 会把刚暂停的频道又补播回来,
+        // 表现为"开关没有生效"。
         lptv._homeMuted = false;
+        lptv._autoplayPending = false;
+        lptv._resumes = 0;
         try { hv.pause(); } catch (e) {}
       } else {
         // 默认: 返回首页后静音继续播放, 再点频道恢复声音。
@@ -5654,15 +5659,19 @@
     // 页码短横线滑块: 翻页时从旧页位置滑到新页位置 (重建后先落旧位, 强制回流再过渡)。
     var pagerSlider = view.querySelector("#lv-home-page-slider");
     if (pagerSlider) {
-      // 实测相邻圆点的纵向间距, 不写死像素。
+      // 实测相邻圆点的纵向间距/圆点高度, 让竖向短横线滑块始终对准激活页圆点中心。
       var pageDots = view.querySelectorAll("#lv-home-pages .lv-home-page-dot");
+      var dot0 = pageDots[0];
       var step = (pageDots.length >= 2)
-        ? (pageDots[1].offsetTop - pageDots[0].offsetTop) : 13;
-      var toY = page * step;
+        ? (pageDots[1].offsetTop - dot0.offsetTop) : 17;
+      var base = dot0
+        ? (dot0.offsetTop + dot0.offsetHeight / 2 - pagerSlider.offsetHeight / 2)
+        : 0;
+      var toY = base + page * step;
       var fromPage = lptv._homePagerFrom;
       if (fromPage != null && fromPage !== page) {
         pagerSlider.style.transition = "none";
-        pagerSlider.style.transform = "translate(-50%," + (fromPage * step) + "px)";
+        pagerSlider.style.transform = "translate(-50%," + (base + fromPage * step) + "px)";
         void pagerSlider.offsetWidth;
         pagerSlider.style.transition = "";
         pagerSlider.style.transform = "translate(-50%," + toY + "px)";
