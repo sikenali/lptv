@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>home shot</title>
+<style>html,body{margin:0;height:100%;background:#04070d}</style>
+</head>
+<body>
+<div class="tv-main-con-r-list-left">
+  <div data-pid="600001859" class="tvSelect">CCTV-1 综合</div>
+  <div data-pid="600001802">CCTV-2 测试</div>
+</div>
+<video id="test-video" muted playsinline></video>
+<script>
+  var _tv = document.getElementById('test-video');
+  Object.defineProperty(_tv, 'readyState', { get: function () { return 4; }, configurable: true });
+  Object.defineProperty(_tv, 'videoWidth', { get: function () { return 1280; }, configurable: true });
+  Object.defineProperty(_tv, 'currentSrc', { get: function () { return 'https://ysp.local/tv?pid=600001859'; }, configurable: true });
+  _tv.play = function () { return Promise.resolve(); };
+  _tv.pause = function () {};
+  window.__LPTV_ENV = { smart: false, container: true, mobile: false };
+  var stub = {
+    get_channels: function () {
+      return Promise.resolve([
+        { name: 'CCTV-1 综合', pid: '600001859', category: '央视' },
+        { name: 'CCTV-2 测试', pid: '600001802', category: '央视' },
+        { name: 'CCTV-3 测试', pid: '600001803', category: '央视' },
+        { name: 'CCTV-4 测试', pid: '600001804', category: '央视' },
+        { name: '湖南卫视 测试', pid: '600001900', category: '卫视' },
+        { name: 'CCTV-5 测试', pid: '600001901', category: '央视' },
+        { name: 'CCTV-6 测试', pid: '600001902', category: '央视' },
+        { name: 'CCTV-7 测试', pid: '600001903', category: '央视' },
+        { name: 'CCTV-8 测试', pid: '600001904', category: '央视' },
+        { name: 'CCTV-9 测试', pid: '600001905', category: '央视' },
+        { name: 'CCTV-10 测试', pid: '600001906', category: '央视' },
+        { name: 'CCTV-11 测试', pid: '600001907', category: '央视' },
+        { name: 'CCTV-12 测试', pid: '600001908', category: '央视' },
+        { name: 'CCTV-13 测试', pid: '600001909', category: '央视' },
+        { name: 'CCTV-14 测试', pid: '600001910', category: '央视' },
+        { name: 'CCTV-15 测试', pid: '600001911', category: '央视' },
+        { name: 'CCTV-17 测试', pid: '600001912', category: '央视' }
+      ]);
+    },
+    get_ui_state: function () { return Promise.resolve({ ok: true, lastPid: '600001859', fit: 'cover' }); },
+    get_version: function () { return Promise.resolve('1.0.2-test'); },
+    get_asset_image: function () { return Promise.resolve({ ok: false, src: '' }); },
+    play_channel: function () { return Promise.resolve({ ok: true }); },
+    fullscreen_toggle: function () { return Promise.resolve({ ok: true, fullscreen: false }); }
+  };
+  window.__LPTV_WORDMARK_SRC = '../lptv.png';
+  window.lptv = new Proxy(stub, {
+    get: function (t, p) { if (p in t) return t[p]; return function () { return Promise.resolve({ ok: true }); }; }
+  });
+</script>
+<script>window.__LPTV_SPACE_SRC = '../home-sky.webp';</script>
+<script src="../inject.js"></script>
+<script>
+(function () {
+  var t = setInterval(function () {
+    var r = document.getElementById('lptv-root');
+    if (r && document.querySelector('.lv-card[data-pid]')) {
+      clearInterval(t);
+      if (location.hash === '#light') r.setAttribute('data-theme', 'light');
+      // 翻到第 2 页以看到短横线滑块
+      var nb = document.getElementById('lv-home-next');
+      if (location.hash.indexOf('page2') >= 0 && nb) nb.click();
+    }
+  }, 100);
+})();
+</script>
+</body>
+</html>

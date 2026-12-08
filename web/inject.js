@@ -2289,12 +2289,19 @@
     backdrop-filter:none;-webkit-backdrop-filter:none}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tips .sep{background:rgba(20,35,60,.12)}
   /* 首页新结构 (标签栏/分页/空态): 数值按 5a1-a */
+  /* 浅色主题首页顶栏标签: 保持黑字白底 (与深色主题选中态一致), 不改成深底白字;
+     只保留标签切换的滑动指示条动画。 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab{
-    background:rgba(255,255,255,.92);color:rgb(51,65,85);
+    background:rgba(255,255,255,.92);color:rgb(15,23,42);
     border:1px solid rgba(15,23,42,.1);padding:11.67px 28.67px}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab:hover{background:#fff}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab.on{
-    background:rgb(15,23,42);color:#fff;border:none;padding:11px 28px}
+    background:rgb(255,255,255);color:rgb(15,23,42);
+    border:1px solid rgba(15,23,42,.1);padding:11.67px 28.67px;font-weight:700}
+  /* 指示条也保持白底 (带深色柔光, 滑动时仍可见动画), 不用全局浅色主题的蓝色指示条。 */
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tabs .lv-tab-ind{
+    background:rgb(255,255,255)!important;border-color:rgba(15,23,42,.12)!important;
+    box-shadow:0 6px 18px rgba(15,23,42,.18)!important}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-prev,
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-next{
     background:rgba(255,255,255,.95);

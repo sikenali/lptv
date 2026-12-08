@@ -274,6 +274,8 @@
       trace.lightPanelImg = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).backgroundImage : '';
       trace.lightTabColor = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).color : '';
       trace.lightTabBg = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).backgroundColor : '';
+      trace.lightTabOnColor = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).color : '';
+      trace.lightTabIndBg = q('#lv-home-tabs .lv-tab-ind') ? getComputedStyle(q('#lv-home-tabs .lv-tab-ind')).backgroundColor : '';
       trace.lightCardBg = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).backgroundColor : '';
       trace.lightCardBorder = q('#lv-home-cards .lv-card:not(.focus)') ? getComputedStyle(q('#lv-home-cards .lv-card:not(.focus)')).borderTopColor : '';
       trace.lightTopBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
@@ -316,8 +318,10 @@
         trace.cardNumFs !== '18px' || trace.cardNumColor !== 'rgb(255, 255, 255)' ||
         trace.homeBgColor !== 'rgb(6, 13, 22)' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
-        trace.lightTabColor !== 'rgb(51, 65, 85)' ||
-        trace.lightTabBg !== 'rgb(15, 23, 42)' ||
+        trace.lightTabColor !== 'rgb(15, 23, 42)' ||
+        trace.lightTabBg !== 'rgb(255, 255, 255)' ||
+        trace.lightTabOnColor !== 'rgb(15, 23, 42)' ||
+        trace.lightTabIndBg !== 'rgb(255, 255, 255)' ||
         trace.lightCardBg !== 'rgba(255, 255, 255, 0.94)' ||
         trace.lightCardBorder !== 'rgba(15, 23, 42, 0.08)' ||
         trace.lightTopBtnBg !== 'rgba(255, 255, 255, 0.92)' ||
