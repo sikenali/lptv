@@ -239,7 +239,10 @@ function earlyCover() {
         const c = document.createElement('div');
         c.id = 'lptv-cover';
         c.setAttribute('data-early', '1');
-        c.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#04070d;pointer-events:none;';
+        // 与 splash 同色系深蓝渐变: 官方页首帧到 splash 出现之间不再是一瞬间纯黑。
+        c.style.cssText = 'position:fixed;inset:0;z-index:2147483000;' +
+          'background:linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);' +
+          'pointer-events:none;';
         (document.body || dEl).appendChild(c);
         done = true;
         return true;

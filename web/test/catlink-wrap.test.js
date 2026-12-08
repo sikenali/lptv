@@ -70,6 +70,13 @@ function runWrapper(ua) {
   return { calls, locks };
 }
 
+test('等待页使用中国空间站背景（与 splash 一致, 不再画天际线）', () => {
+  assert.match(HTML, /background-image:url\("home-sky\.webp"\)/);
+  assert.doesNotMatch(HTML, /skylineSvg/);
+  // 尺寸与 splash 一致: 交接给远端 splash 时无尺寸跳变。
+  assert.match(HTML, /#lptv-wait \.ring\{width:180px;height:180px/);
+});
+
 test('CDE/桌面 UA 不自动全屏（保持普通客户端窗口）', () => {
   const { calls, locks } = runWrapper(
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36'

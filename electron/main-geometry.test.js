@@ -121,11 +121,20 @@ test('CDE 桌面：画布尺寸优先取 xpra 客户端内容区（不是 X 虚�
   assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1706, h: 840 });
 });
 
-test('智慧屏：画布尺寸仍以 X 虚拟屏为准（客户端 screen 可能陈旧）', () => {
+test('智慧屏：客户端 screen 陈旧（竖屏 360x760）时以 X 虚拟屏为准', () => {
   const g = loadScreenSize({
     client: { w: 360, h: 760 },
     mode: 'smart',
     x: { w: 1280, h: 720 },
+  });
+  assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1280, h: 720 });
+});
+
+test('智慧屏：客户端画布尺寸合理时优先客户端画布（避免与 X 屏钳制振荡）', () => {
+  const g = loadScreenSize({
+    client: { w: 1280, h: 720 },
+    mode: 'smart',
+    x: { w: 1706, h: 890 },
   });
   assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1280, h: 720 });
 });

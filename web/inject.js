@@ -481,8 +481,8 @@
       if (v !== lptv.video) return;
       if (_streamLoadT) hideStreamLoading();   // 早交接后新流已起播, 收起加载提示
       else if (_streamLoadDelayT) clearStreamLoadDelay();
-      // 入口不自动播放: 官方首页自动起播默认频道 → 立刻暂停，保持首页无焦点。
-      if (lptv._suppressAutoplay && uiState === "home") {
+      // 入口不自动播放 / 回首页已断开: 官方播放器若自行恢复起播 → 立刻再暂停。
+      if ((lptv._suppressAutoplay || lptv._homeDisconnected) && uiState === "home") {
         lptv._autoplayPending = false;
         try { v.pause(); } catch (e) {}
         return;
@@ -528,6 +528,7 @@
   var _resumeT = null;
   function handleExternalPause() {
     var v = lptv.video;
+    if (lptv._homeDisconnected && uiState === "home") return;   // 主动断开, 不补播
     if (!lptv._autoplayPending || !v) return;
     if (!(v.readyState >= 2 && v.videoWidth)) return;
     if (lptv._resumes > 12) return;
@@ -549,6 +550,9 @@
   function tryPlay() {
     var v = lptv.video;
     if (!v) return;
+    // 回首页已断开播放: 首页期间任何补播请求都不许把频道拉起来 (官方播放器/
+    // 看门狗/加载提示都可能触发补播)。点频道时 switchChannel 会清掉该标记。
+    if (lptv._homeDisconnected && uiState === "home") return;
     if (IS_MOBILE) {
       // 手机系统音量接管：元素固定满音量/不静音，不写 cfg。
       v.volume = 1;
@@ -671,8 +675,8 @@
     styleOfficial();
     var v = lptv.video;
     if (!v) return;
-    if (v.paused && lptv._autoplayPending && v.readyState >= 2 && v.videoWidth &&
-        (lptv._resumes || 0) < 12) {
+    if (v.paused && lptv._autoplayPending && !(lptv._homeDisconnected && uiState === "home") &&
+        v.readyState >= 2 && v.videoWidth && (lptv._resumes || 0) < 12) {
       dbg("wkr " + Math.floor(v.currentTime));
       tryPlay();
     }
@@ -1072,6 +1076,7 @@
     // 用户主动点频道 → 解除"入口不自动播放"抑制，正常切台/记忆 lastPid。
     lptv._suppressAutoplay = false;
     lptv._homeMuted = false;   // 从首页点频道进入播放: 解除首页静音, 恢复声音
+    lptv._homeDisconnected = false;   // 解除"回首页断开播放"状态, 允许重新起播
     // 记录频道在频道表中的序号: 官方播放页可能回写不同的 pid, 步进换台时用它兜底,
     // 避免 findIndex 失败后从第一个频道开始 (27 后下一台错误跳回 1 的根因)。
     var _si = (lptv.channels || []).findIndex(function (c) { return c.pid === pid; });
@@ -3040,28 +3045,51 @@
     var ms = IS_MOBILE ? 3000 : 1500;
     _autoHideTimer = setTimeout(function () { showControls(false); }, ms);
   }
+  /* 断开首页播放: 官方播放器可能保留多个 <video> 元素 (换台会替换/新建元素),
+     lptv.video 在切换后未必还是真正在播的那个。这里重新认一次画面源, 并把所有
+     video 都暂停/静音 —— 只 pause lptv.video 会漏掉官方新建的元素, 表现为
+     "换台后回首页开关不生效"。返回实际暂停的数量供日志诊断。 */
+  function pauseAllVideosForHome() {
+    try { acquireOfficial(); } catch (e) {}
+    var list = document.querySelectorAll("video");
+    var n = 0;
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      try {
+        if (!v.paused) { v.pause(); n++; }
+        v.muted = true;   // 官方若自行恢复播放, 至少不再出声
+      } catch (e) {}
+    }
+    lptv._autoplayPending = false;
+    lptv._resumes = 0;
+    return n;
+  }
   function goHome() {
     // 播放中回首页: 继续播放, 但进入静音模式 (用户要求); 再次点频道进入播放时
     // 由 switchChannel/enterPlaying 解除首页静音, 恢复声音。
     var hv = lptv.video;
-    if (uiState === "playing" && lptv.currentPid && hv && !IS_MOBILE) {
-      if (cfg.disconnectOnHome) {
-        // 用户开启"返回首页断开播放": 暂停官方 video, 释放播放会话;
-        // 再次点频道会重新切流播放 (switchChannel → tryPlay)。
-        // 必须清掉自动补播标记: 否则 pause 事件触发 handleExternalPause /
-        // 3s 看门狗看到 _autoplayPending=true 会把刚暂停的频道又补播回来,
-        // 表现为"开关没有生效"。
-        lptv._homeMuted = false;
-        lptv._autoplayPending = false;
-        lptv._resumes = 0;
-        try { hv.pause(); } catch (e) {}
-      } else {
-        // 默认: 返回首页后静音继续播放, 再点频道恢复声音。
-        lptv._homeMuted = true;
-        lptv._volLock = true;
-        try { hv.muted = true; } catch (e) {}
-        setTimeout(function () { lptv._volLock = false; }, 60);
-      }
+    if (cfg.disconnectOnHome && !IS_MOBILE) {
+      // 用户开启"返回首页断开播放": 暂停所有官方 video, 释放播放会话;
+      // 再次点频道会重新切流播放 (switchChannel → tryPlay)。
+      // 必须清掉自动补播标记: 否则 pause 事件触发 handleExternalPause /
+      // 3s 看门狗看到 _autoplayPending=true 会把刚暂停的频道又补播回来,
+      // 表现为"开关没有生效"。官方播放器也可能在稍后自行恢复, 再补两次暂停。
+      lptv._homeMuted = false;
+      lptv._homeDisconnected = true;
+      var pn = pauseAllVideosForHome();
+      try { console.log("[LPTV-home] disconnect paused " + pn + " video(s) ui=" + uiState + " pid=" + lptv.currentPid); } catch (e) {}
+      setTimeout(function () {
+        if (lptv._homeDisconnected && uiState === "home") pauseAllVideosForHome();
+      }, 400);
+      setTimeout(function () {
+        if (lptv._homeDisconnected && uiState === "home") pauseAllVideosForHome();
+      }, 1500);
+    } else if (uiState === "playing" && lptv.currentPid && hv && !IS_MOBILE) {
+      // 默认: 返回首页后静音继续播放, 再点频道恢复声音。
+      lptv._homeMuted = true;
+      lptv._volLock = true;
+      try { hv.muted = true; } catch (e) {}
+      setTimeout(function () { lptv._volLock = false; }, 60);
     }
     // 首页分组/页码跟随当前频道 (spec): 切台/深链后回首页时定位到当前频道所在组/页
     if (lptv.currentPid) {
@@ -3315,6 +3343,7 @@
     try { acquireOfficial(); } catch (e) {}
     // 解除首页静音模式: 点频道进入播放恢复声音 (cfg.muted 为用户手动静音, 保留)。
     lptv._homeMuted = false;
+    lptv._homeDisconnected = false;
     var epv = lptv.video;
     if (epv && !IS_MOBILE) {
       lptv._volLock = true;
@@ -6453,7 +6482,9 @@
     if (!c) {
       c = document.createElement("div");
       c.id = "lptv-cover";
-      c.style.cssText = "position:fixed;inset:0;z-index:2147483000;background:#04070d;pointer-events:none;";
+      c.style.cssText = "position:fixed;inset:0;z-index:2147483000;" +
+        "background:linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);" +
+        "pointer-events:none;";
       document.documentElement.appendChild(c);
     }
     return c;

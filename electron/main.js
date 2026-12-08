@@ -525,13 +525,24 @@ function queryActualScreenSize() {
   //   - 窗口按更大的坐标系定位，客户端只显示左上角 → 窗口偏移/右侧裁切；
   //   - 3s 几何断言反复把窗口设到 X 屏尺寸，客户端再钳回画布 → 尺寸振荡，
   //     表现为反复闪 LPTV loading。
-  // 智慧屏/移动端仍以 X 虚拟屏为准：xpra info 的 client screen 可能仍是设备
-  // 屏幕（手机竖屏 360x760）或握手旧尺寸，实际画布却是横屏 800x320。
+  // 智慧屏在客户端画布尺寸合理时也优先用客户端画布（实际可见区域），避免 X
+  // 虚拟屏更大时窗口被客户端钳制 → 尺寸振荡/反复 loading。移动端仍以 X 虚拟屏
+  // 为准：xpra info 的 client screen 可能仍是设备屏幕（手机竖屏 360x760）或
+  // 握手旧尺寸，实际画布却是横屏 800x320。
   if (IS_CONTAINER) {
     try {
       const c = getXpraClient();
-      if (c && c.w > 0 && c.h > 0 && clientMode(c) === 'desktop') {
-        return { w: c.w, h: c.h };
+      const mode = clientMode(c);
+      if (c && c.w > 0 && c.h > 0) {
+        // CDE 桌面 / 智慧屏：客户端画布就是用户实际可见区域，优先用它，避免按
+        // 更大的 X 虚拟屏定位导致窗口被客户端钳制 → 尺寸振荡/反复 loading。
+        // 移动端例外：xpra info 的 client screen 可能是握手旧尺寸（竖屏 360x760），
+        // 实际画布却是横屏 800x320；移动端仍以 X 虚拟屏为准。
+        if (mode === 'desktop') return { w: c.w, h: c.h };
+        if (mode === 'smart' && c.w >= 640 && c.h >= 360 &&
+            c.w <= 2560 && c.h <= 1600) {
+          return { w: c.w, h: c.h };
+        }
       }
     } catch (e) {}
     try {
@@ -869,8 +880,8 @@ function createWindow() {
     minWidth: 360,
     minHeight: 220,
     frame: false,
-    // 与 splash.js 底色一致（#04070d），窗口建立到 splash 注入之间不闪黑
-    backgroundColor: '#04070d',
+    // 与 splash.js 底色一致（#081426 深蓝），窗口建立到 splash 注入之间不闪黑
+    backgroundColor: '#081426',
     // 容器：立即显示（xpra 在首次绘制前也要看到窗口映射，否则远程端"已投射"却
     // 长时间无画面）；splash 与底色一致，无闪白。本地桌面：ready-to-show 才显示，
     // 否则真实 WM 会在渲染首帧前以默认白呈现窗口 → 白闪。splash 于 document-start
@@ -1283,6 +1294,16 @@ function createWindow() {
     screen.on('display-metrics-changed', () => reapplyGeometry('metrics'));
     screen.on('display-added', () => reapplyGeometry('added'));
     screen.on('display-removed', () => reapplyGeometry('removed'));
+    // 启动早期客户端刚连上时尽快应用正确模式/几何: 建窗时客户端可能还没在 xpra
+    // info 注册, 只能用"未连接兜底几何"(大画布=CDE 固定窗口)。若等 2.5s 轮询才切到
+    // 智慧屏整屏, 等待页已露出 → 用户看到窗口/整屏反复跳。这里 0.6/1.4/2.6s 各刷新
+    // 一次客户端信息并套几何, 把跳变压在等待页盖住期间。
+    [600, 1400, 2600].forEach((ms) => setTimeout(() => {
+      if (!win || win.isDestroyed()) return;
+      refreshXpraClientAsync((c, connected) => {
+        if (connected) reapplyGeometry('startup_client');
+      });
+    }, ms));
     // 低频异步探测 xpra 客户端尺寸：CDE 客户端窗口最大化/缩放后虚拟屏可能变化，
     // 但 Electron 的 screen 模块不一定触发 display-metrics-changed（Xdummy RandR
     // 变化不落缓存）。execFile 异步、不阻塞主进程；只在尺寸真变化时重新套几何，

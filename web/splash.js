@@ -92,12 +92,16 @@
       /* 全覆盖: 锁死 html/body 背景与滚动, 官方页无法从缝隙/滚动边缘漏出 */
       'html.lptv-splash-lock,html.lptv-splash-lock body{background:#060d16!important;',
       '  overflow:hidden!important;height:100%!important}',
+      /* 底色/背景先用深蓝渐变兜底: 太空背景 webp 解码完成前不会出现"纯黑一瞬间",
+         解码完成后图片覆盖渐变, 视觉上从星空渐变平滑过渡到实际背景。 */
       '#lptv-splash{position:fixed;inset:0;z-index:2147483647;overflow:hidden;',
-      '  background:rgba(6,13,22,1);display:flex;align-items:center;justify-content:center;',
+      '  background:#081426;display:flex;align-items:center;justify-content:center;',
       '  transition:opacity .45s ease}',
       '#lptv-splash.lptv-out{opacity:0;pointer-events:none}',
       /* 统一太空背景 (首页 + LPTV LOADING 共用) */
       '.lptv-splash-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;',
+      '  background-color:#081426;',
+      '  background-image:linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);',
       '  background-size:cover;background-position:center bottom;background-repeat:no-repeat}',
       '.lptv-splash-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.28)}',
       '#lptv-splash::before{content:"";position:absolute;inset:-24%;pointer-events:none;',
@@ -147,7 +151,10 @@
     /* 背景: 统一太空背景 */
     var bg = document.createElement('div');
     bg.className = 'lptv-splash-bg';
-    bg.style.backgroundImage = 'url("' + SPACE + '")';
+    /* 图片层叠在深蓝渐变之上: webp 解码前先显示渐变 (不黑屏), 解码后无缝显示背景。 */
+    bg.style.backgroundImage = SPACE
+      ? 'url("' + SPACE + '"), linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%)'
+      : 'linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%)';
     mask.appendChild(bg);
 
     /* 主视觉: 三色旋转加载环 + 中心图标 + LPTV LOADING 文案 (与切台页一致)。

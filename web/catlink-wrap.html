@@ -7,41 +7,48 @@
 <style>
   html,body{margin:0;height:100%;background:#060d16;overflow:hidden}
   #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#060d16}
-  /* 等待动画: 与启动 splash/切台页一致(首页天际线背景 + 三色旋转加载环/中心图标),
-     盖在 xpra 客户端之上, 等远端 LPTV 窗口真正绘出首页内容(不是"窗口刚映射、画布还空白")
-     后淡出, 直接露全屏主界面 —— 动画 → 主界面无缝, 中间不留白屏。
+  /* 等待动画: 与远端启动 splash / 切台页完全一致(中国空间站背景 + 三色旋转加载环/中心
+     图标 + LPTV LOADING)。盖在 xpra 客户端之上, 等远端 LPTV 窗口真正绘出内容(不是
+     "窗口刚映射、画布还空白")后淡出, 直接交给远端 splash/主界面 —— 动画 → 主界面无缝,
+     中间不留白屏。
      —— 目的: 打开 CDE/智慧屏时不显示 xpra 客户端自身的连接/工具 UI, 也不显示远端
-     窗口首帧前的空白画布, 只显示"等待动画 → 主界面"。 */
+     窗口首帧前的空白画布; 等待页与远端 splash 同一视觉, 不再出现"天际线 → 空间站"
+     两套加载页反复跳变。 */
   #lptv-wait{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:18px;
-    background:rgba(6,13,22,1);transition:opacity .45s ease}
+    background:#081426;transition:opacity .45s ease}
   #lptv-wait.out{opacity:0;pointer-events:none}
-  #lptv-wait-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
-  #lptv-wait-bg svg{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block}
-  #lptv-wait-bg .s-back{fill:#1a3c60}
-  #lptv-wait-bg .s-mid{fill:#0a1726}
-  #lptv-wait-bg .s-front{fill:#234a70}
-  #lptv-wait-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.45)}
+  /* 统一太空背景: 与 splash.js / inject.js 的 LPTV LOADING 同一张中国空间站图
+     (home-sky.webp 与 catlink-wrap.html 同目录, 经 /web/ 同源提供)。
+     深蓝渐变兜底: webp 解码完成前不出现"纯黑一瞬间", 解码后图片覆盖渐变。 */
+  #lptv-wait-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;
+    background-color:#081426;
+    background-image:url("home-sky.webp"),linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);
+    background-position:center bottom,center;
+    background-size:cover,cover;
+    background-repeat:no-repeat,no-repeat}
+  #lptv-wait-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.28)}
   #lptv-wait::before{content:"";position:absolute;inset:-24%;pointer-events:none;
     background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}
-  #lptv-wait .ring{width:320px;height:320px;position:relative;z-index:1}
-  #lptv-wait .halo{position:absolute;left:50%;top:50%;width:320px;height:320px;
+  /* 尺寸与 splash.js 一致(180/64, 小屏 90/44): 等待页交接给远端 splash 时无尺寸跳变。 */
+  #lptv-wait .ring{width:180px;height:180px;position:relative;z-index:1}
+  #lptv-wait .halo{position:absolute;left:50%;top:50%;width:180px;height:180px;
     transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);
     border:1px solid rgba(255,255,255,.06);animation:lptvBreath 3.2s ease-in-out infinite}
-  #lptv-wait .spin{position:absolute;inset:0;width:320px;height:320px;
+  #lptv-wait .spin{position:absolute;inset:0;width:180px;height:180px;
     transform-origin:center;will-change:transform;animation:lptvRing 1.6s linear infinite}
   #lptv-wait .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
   #lptv-wait .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-  #lptv-wait .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
+  #lptv-wait .num img{width:64px;height:64px;object-fit:contain;border-radius:16px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   #lptv-wait .tip{position:relative;z-index:1;margin-top:4px;font-size:15px;font-family:sans-serif;
     letter-spacing:.5px;color:#38bdf8;animation:lptvTipHue 3.6s linear infinite}
-  /* 小屏/移动端: 与切台页 mobile 尺寸一致 */
+  /* 小屏/移动端: 与 splash.js mobile 尺寸一致 */
   @media (max-width:900px){
-    #lptv-wait .ring{width:120px;height:120px}
-    #lptv-wait .halo{width:104px;height:104px}
-    #lptv-wait .spin{width:120px;height:120px}
-    #lptv-wait .num img{width:52px;height:52px}}
+    #lptv-wait .ring{width:90px;height:90px}
+    #lptv-wait .halo{width:78px;height:78px}
+    #lptv-wait .spin{width:90px;height:90px}
+    #lptv-wait .num img{width:44px;height:44px}}
   @keyframes lptvRing{to{transform:rotate(360deg)}}
   @keyframes lptvBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
     50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
@@ -92,29 +99,8 @@
 </div>
 <script>
 (function(){
-  /* 首页同款天际线背景: 与 inject.js 的 _skylineSvg 同一套建筑剪影/配色 */
-  function skylineSvg(){
-    var b=[[0,640,64,440],[70,760,60,320],[140,540,52,540],[200,120,56,960],[264,470,58,610],[330,720,60,360],
-      [396,640,54,440],[460,560,58,520],[520,690,70,390],[598,820,60,260],[664,480,62,600],[734,610,58,470],
-      [800,300,60,780],[868,560,56,520],[930,700,66,380],[1004,640,60,440],[1072,430,58,650],
-      [1138,760,60,320],[1204,540,62,540],[1274,660,56,420],[1338,480,60,600],[1406,600,58,480],
-      [1470,340,62,740],[1540,700,60,380],[1608,560,56,520],[1672,460,60,620],[1740,640,58,440],
-      [1806,720,60,360],[1872,620,48,460]];
-    var back=[],mid=[],front=[];
-    b.forEach(function(r){
-      var y=r[1],cls=y<=380?'s-back':(y<=620?'s-mid':'s-front');
-      var rect='<rect class="'+cls+'" x="'+r[0]+'" y="'+y+'" width="'+r[2]+'" height="'+r[3]+'"/>';
-      if(cls==='s-back')back.push(rect);else if(cls==='s-mid')mid.push(rect);else front.push(rect);
-    });
-    back.push('<rect class="s-back" x="200" y="86" width="6" height="40"/>');
-    back.push('<rect class="s-back" x="800" y="266" width="4" height="40"/>');
-    return '<svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice" aria-hidden="true">'+
-      back.join('')+mid.join('')+front.join('')+'</svg>';
-  }
-  try{
-    var wbg=document.getElementById('lptv-wait-bg');
-    if(wbg&&!wbg.firstChild)wbg.innerHTML=skylineSvg();
-  }catch(e){}
+  // 背景由 CSS 直接使用 home-sky.webp (与远端 splash/inject 同一张中国空间站图),
+  // 不再画天际线 SVG —— 启动等待页与远端 splash 同一视觉, 避免两套加载页跳变。
   // 中心图标加载失败时回退 LPTV 字标, 避免中心空白 (被当成"logo 不可见")。
   try{
     var limg=document.querySelector('#lptv-wait .num img');
@@ -348,9 +334,10 @@
     // xpra 会跳到该页, 自动点击 Connect 期间不能让用户看到 xpra 的连接界面。
     s.textContent='#connect,#connect_form,#connection,#connection_error,#progress,'+
       '#float_menu,#float_menu_button,#float_tray,#login-overlay,'+
-      '.notifications,#window_preview,#about,#upload_form,.windowhead,'+
-      '#session_connected,#pasteboard,'+
-      '.form-signin,.bg-image,#alert-disconnect,'+
+      '.notifications,.notification,#window_preview,#about,#upload_form,'+
+      '.windowhead,.window-title,.window-border,.window-border-wrap,'+
+      '#session_connected,#pasteboard,#clipboard,#notification,'+
+      '.form-signin,.bg-image,#alert-disconnect,#alert_disconnect,#menu,.menu,'+
       // 移动端 WebView：xpra 默认弹屏幕键盘，横屏 800x320 画布下键盘占掉
       // 底部大半屏 → 视频只剩顶部一条（"没有画面"）。LPTV 无文本输入，隐藏。
       '.simple-keyboard,#keyboard_button{display:none!important}'+
@@ -444,7 +431,12 @@
       hideXpraUI();
       var wins=screenWindows(d);
       if(!wins.length) wins=anyWindows(d);   // 宽松兜底: 小窗/高分辨率下也算有画面
-      if(wins.length){ noWindowSince=0; hideWait(); hideReconnect(); }
+      if(wins.length){
+        noWindowSince=0;
+        // 窗口存在不等于画布已出帧: 等待层已显示时, 等内容真的绘出再撤,
+        // 避免露出空白画布(黑屏)或 xpra 连接界面。已露出时保持露出, 不再闪。
+        if(waitHidden || hasPaintedContent(d)){ hideWait(); hideReconnect(); }
+      }
       else coverWaitDebounced();
     }catch(e){ coverWaitDebounced(); }
   }
@@ -567,7 +559,7 @@
   function reveal(){
     if(revealed)return; revealed=true;
     if(t){clearInterval(t);t=null;}
-    try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms splash='+splashSeen); }catch(e){}
+    try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms'); }catch(e){}
     try{ hideXpraUI(); }catch(e){}   // 露出前再压一次 xpra 自带 UI, 防连接/进度界面闪出
     hideWrapRing();   // 露出后由远端圆环接管, 避免外层旧圆环残留
     noWindowSince=0;
@@ -636,17 +628,35 @@
   }
   f.addEventListener('load', bindIframeGesture);
   // 就绪判定: 等远端画布真正绘出内容才撤动画 —— 目标"等待动画 → 主界面"无缝,
-  // 中间不留白屏/空窗。两个阶段:
-  //  1) 先认出远端启动遮罩(深色底 #04070d): 证明 LPTV 窗口已映射且已出帧;
-  //  2) 同一窗口画布出现首页内容(明暗跨度 + 内容亮像素) → 首页已画出, 立刻淡出动画。
-  // 快速启动(遮罩还没被采样到就已经出首页)时, 内容连续命中且跨度很大也直接露出。
-  // 读不到画布/长时间透明则按时间兜底, 绝不卡死。
+  // 中间不留白屏/空窗。
+  // 只认"画布真的绘出了内容"(明暗跨度 + 内容亮像素):
+  //  - 远端 splash(中国空间站背景 + 加载环) 和首页(卡片/文字) 都有内容, 一旦出现
+  //    就露出 —— 等待页与 splash 同一视觉, 交接无跳变, 也让启动更快(不必等首页)。
+  //  - 窗口刚映射、画布还空白(均匀透明/深底/白底)时没有跨度 → 不撤动画, 避免露出
+  //    xpra 自身连接界面或黑屏。此前把"均匀深色"当成 splash, 会在画布空白时误露出;
+  //    空间站 splash 也不再是均匀深色, 故统一改成"有内容才露出"。
+  //  - 画布读不到(跨域/WebGL/OffscreenCanvas) 或内容极暗时按时间兜底, 绝不卡死。
   var t0=Date.now();
   var lastWindowAt=0;
-  var splashSeen=false, splashId=null, splashAt=0, contentHits=0, readFails=0, blankTicks=0;
-  function byId(wins,id){
-    for(var i=0;i<wins.length;i++){ if((wins[i].id||'')===id) return wins[i]; }
-    return null;
+  var readFails=0;
+  function largestWindow(wins){
+    var el=null, bestArea=0;
+    for(var i=0;i<wins.length;i++){
+      var a=(wins[i].offsetWidth||0)*(wins[i].offsetHeight||0);
+      if(a>=bestArea){bestArea=a;el=wins[i];}
+    }
+    return el;
+  }
+  function hasPaintedContent(d){
+    try{
+      var wins=screenWindows(d);
+      if(!wins.length) wins=anyWindows(d);
+      if(!wins.length) return false;
+      var el=largestWindow(wins);
+      var s=el?samplePainted(el):null;
+      if(s===null) return true;   // 读不到就不阻塞露出
+      return !!(s.painted && s.spread>=22 && s.bright>=0.05);
+    }catch(e){ return true; }
   }
   function ready(){
     try{
@@ -657,71 +667,21 @@
       bindIframeGesture();
       watchXpraDoc();
       var wins=screenWindows(d);
+      if(!wins.length) wins=anyWindows(d);
       if(!wins.length) return false;
       everHadWindow=true;
       lastWindowAt=Date.now();
-
-      // 1) 还没认出启动遮罩: 逐窗口采样。远端 LPTV 窗口一映射, 首帧就是窗口
-      //    底色/启动遮罩(整屏均匀深色) —— 这个信号只在"该窗口已真正出帧"时出现,
-      //    空白画布(透明/白底)不会命中。
-      if(!splashSeen){
-        var sampled=false;
-        for(var i=0;i<wins.length;i++){
-          var s0=samplePainted(wins[i]);
-          if(s0===null) continue;
-          sampled=true;
-          if(s0.painted && s0.spread<=26 && s0.mean<=45){
-            splashSeen=true; splashId=wins[i].id||''; splashAt=Date.now(); contentHits=0;
-            try{ console.log('[LPTV-wrap] splash painted wid='+splashId+' t='+(Date.now()-t0)+'ms'); }catch(e){}
-            return false;
-          }
-        }
-        if(!sampled){
-          readFails++;
-          if(readFails>=8) return true;
-          return false;
-        }
-        readFails=0;
-        // 没采到遮罩(首帧已是首页): 只有跨度很大(明确是 UI)才提前露出, 否则等到 5s
-        var el=null, bestArea=0;
-        for(var i=0;i<wins.length;i++){
-          var a=(wins[i].offsetWidth||0)*(wins[i].offsetHeight||0);
-          if(a>=bestArea){bestArea=a;el=wins[i];}
-        }
-        var s1=el?samplePainted(el):null;
-        if(s1 && s1.painted && s1.spread>=22 && s1.bright>=0.05){
-          contentHits++;
-          if(s1.spread>=45 && s1.bright>=0.10 && contentHits>=3 && Date.now()-t0>=1500) return true;
-        } else {
-          contentHits=0;
-        }
-        return Date.now()-t0>=5000;
-      }
-
-      // 2) 遮罩已确认: 盯同一窗口, 画布出现首页内容(明暗跨度 + 内容亮像素) → 露出。
-      //    空白画布无论白底/深底都是均匀色块(跨度≈0); 启动遮罩(深底+径向微光)亮度
-      //    跨度小且没有 >60 的亮像素; 浅色/深色主题首页都有卡片/文字, 跨度与亮像素
-      //    都明显。单看 mean/bright 不行 —— 未绘制的白底画布 mean/bright 都很高。
-      var target=byId(wins,splashId);
-      if(!target) target=wins[wins.length-1];
-      var s=samplePainted(target);
+      var el=largestWindow(wins);
+      var s=el?samplePainted(el):null;
       if(s===null){
+        // 画布读不到(跨域/WebGL/OffscreenCanvas): 无法判断是否出帧, ~8s 兜底露出。
         readFails++;
-        if(readFails>=8) return true;
-        return false;
+        return readFails>=40;
       }
       readFails=0;
-      if(!s.painted){
-        blankTicks++;
-        // 占位画布采样恒为透明 → 2.4s 后按窗口存在兜底
-        if(blankTicks>=12) return true;
-        return false;
-      }
-      blankTicks=0;
-      var hasContent=(s.spread>=22 && s.bright>=0.05);
-      if((target.id||'')===splashId && hasContent) return true;
-      // 遮罩确认后最多再等 3.5s: 首页即使主题偏暗/采样跨度偏低也不会卡住
-      return Date.now()-splashAt>=3500;
+      if(s.painted && s.spread>=22 && s.bright>=0.05) return true;
+      // 已出帧但内容很暗/低对比(极端主题): 8s 兜底, 避免永远停在等待页。
+      return s.painted && Date.now()-t0>=8000;
     }catch(e){ return true; } // 跨域读不到: 直接露出, 交给 xpra 自身 UI
   }
   // 最短展示 900ms: 即使远端很快出首页, 也不让等待动画一闪而过。
@@ -770,8 +730,13 @@
       hideXpraUI();
       var wins=screenWindows(d);
       if(!wins.length) wins=anyWindows(d);   // 宽松兜底, 避免播放中窗口尺寸/替换瞬间误判
-      if(wins.length){ noWindowSince=0; lastWindowAt=Date.now(); hideWait(); hideReconnect(); }
-      // 已连上后窗口消失: 先等 ~700ms 确认不是 DOM 抖动, 再盖回等待动画;
+      if(wins.length){
+        noWindowSince=0; lastWindowAt=Date.now();
+        // 窗口在但画布还没出帧(几何校正/重建窗口 DOM 的瞬间)不要急着撤等待层:
+        // 等待层已显示时等内容绘出再撤; 已露出时保持露出, 避免反复闪 loading/黑屏。
+        if(waitHidden || hasPaintedContent(d)){ hideWait(); hideReconnect(); }
+      }
+      // 已连上后窗口消失: 先等 ~2.5s 确认不是 DOM 抖动, 再盖回等待动画;
       // 15s 仍不回来就转明确的"正在重连", 不再让等待动画无限转。
       else if(everHadWindow && Date.now()-lastWindowAt<15000){ coverWaitDebounced(); hideReconnect(); }
       else {
