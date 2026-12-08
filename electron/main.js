@@ -545,6 +545,16 @@ function queryActualScreenSize() {
         }
       }
     } catch (e) {}
+    // 容器内客户端尚未注册（首开/重连）：Electron 的 bounds 与 xdpyinfo 报的是
+    // X 虚拟屏上限(8192x4096)，不是客户端画布；xpra 已把 _NET_WORKAREA 设成
+    // 客户端画布(1280x720)。用 workArea 兜底，避免建窗/重算把窗口撑到 8192x4096
+    // （真机 fs.log: startup win=8191x4095, canvas=1280x720 → 缩放/黑边/振荡）。
+    try {
+      const { screen } = require('electron');
+      const pd = screen.getPrimaryDisplay();
+      const wa = pd && pd.workArea;
+      if (wa && wa.width > 0 && wa.height > 0) return { w: wa.width, h: wa.height };
+    } catch (e) {}
     try {
       const { execSync } = require('child_process');
       const out = execSync('xdpyinfo 2>/dev/null | grep dimensions',
@@ -750,7 +760,14 @@ function applyFullCover(rect) {
     const s = screen.getPrimaryDisplay();
     const strut = !!(s && s.workArea && s.bounds &&
       (s.workArea.height < s.bounds.height || s.workArea.width < s.bounds.width));
-    if (IS_CONTAINER && strut) {
+    // 容器(xpra)没有真实 WM：X 屏幕 bounds 是虚拟屏上限(8192x4096)，xpra 把
+    // _NET_WORKAREA 设成客户端画布(1280x720)。此时 strut 恒为真，若走
+    // setFullScreen(true) 窗口会被撑到 8192x4096 → xpra 缩放/重建会话 →
+    // 黑边、反复 loading、启动不到主界面（2026-12-08 真机 fs.log 实测
+    // win=8192x4096 与 canvas=1280x720 反复振荡）。容器内一律 setBounds 到
+    // 画布尺寸（等同 09c2a39 之前的 setPos 行为）。
+    if (IS_CONTAINER) { setPos(d.x, d.y, d.w, d.h); return; }
+    if (strut) {
       // 已全屏但画布尺寸变了（客户端放大/缩小）：WM 未必跟随，退出/重进全屏
       // 让 WM 重新声明；仍在目标尺寸则 no-op。
       try {

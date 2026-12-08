@@ -12,7 +12,8 @@ const test = require('node:test');
 
 const MAIN = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
 const START = MAIN.indexOf('function containerWinRect');
-const END = MAIN.indexOf('// 把给定区域收敛成居中的 16:9 矩形');
+// 包含 setPos/applyFullCover/applyRect（容器内铺满不得走 setFullScreen 的回归）。
+const END = MAIN.indexOf('// CDE 桌面两态窗口锁');
 assert.ok(START >= 0 && END > START, 'geometry block found');
 const BLOCK = MAIN.slice(START, END);
 
@@ -29,12 +30,21 @@ function loadScreenSize(opts) {
     IS_CONTAINER: opts.container !== false,
     getXpraClient: () => opts.client,
     clientMode: () => opts.mode,
-    require: () => ({
-      execSync: () => {
-        if (opts.noX) throw new Error('X query should not run');
-        return 'dimensions:    ' + opts.x.w + 'x' + opts.x.h + ' pixels';
-      },
-    }),
+    require: (m) => {
+      if (m === 'electron') {
+        return {
+          screen: {
+            getPrimaryDisplay: () => ({ workArea: opts.workArea, bounds: opts.bounds }),
+          },
+        };
+      }
+      return {
+        execSync: () => {
+          if (opts.noX) throw new Error('X query should not run');
+          return 'dimensions:    ' + opts.x.w + 'x' + opts.x.h + ' pixels';
+        },
+      };
+    },
     process: { env: {} },
     console,
   };
@@ -145,6 +155,53 @@ test('智慧屏：客户端画布尺寸合理时优先客户端画布（避免�
     x: { w: 1706, h: 890 },
   });
   assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1280, h: 720 });
+});
+
+test('容器客户端未注册：用 workArea(客户端画布) 兜底, 不取 X 虚拟屏上限', () => {
+  // 真机 fs.log: 客户端未注册时 bounds/xdpyinfo = 8192x4096, workArea = 1280x720。
+  // 取 8192x4096 会把窗口撑到虚拟屏上限 → xpra 缩放/黑边/反复 loading。
+  const g = loadScreenSize({
+    client: null,
+    workArea: { x: 0, y: 0, width: 1280, height: 720 },
+    bounds: { x: 0, y: 0, width: 8192, height: 4096 },
+    x: { w: 8192, h: 4096 },
+  });
+  assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1280, h: 720 });
+});
+
+test('容器内铺满用 setBounds, 不调用 setFullScreen（避免窗口被撑到 8192x4096）', () => {
+  const calls = [];
+  const win = {
+    isDestroyed: () => false,
+    isFullScreen: () => false,
+    setFullScreen: (v) => calls.push(['setFullScreen', v]),
+    setBounds: (b) => calls.push(['setBounds', b]),
+    getBounds: () => ({ x: 0, y: 0, width: 1280, height: 720 }),
+  };
+  const ctx = {
+    IS_CONTAINER: true,
+    win,
+    displayBounds: () => ({ x: 0, y: 0, w: 1280, h: 720 }),
+    require: (m) => m === 'electron'
+      ? {
+          screen: {
+            getPrimaryDisplay: () => ({
+              workArea: { x: 0, y: 0, width: 1280, height: 720 },
+              bounds: { x: 0, y: 0, width: 8192, height: 4096 },
+            }),
+          },
+        }
+      : {},
+    setTimeout: (fn) => fn(),
+    Math,
+    console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(BLOCK, ctx, { filename: 'main-geometry.js' });
+  ctx.applyFullCover({ x: 0, y: 0, w: 1280, h: 720 });
+  assert.equal(calls.filter((c) => c[0] === 'setFullScreen').length, 0, '容器内不得 setFullScreen');
+  assert.equal(calls[0][0], 'setBounds');
+  assert.deepEqual(plain(calls[0][1]), { x: 0, y: 0, width: 1280, height: 720 });
 });
 
 test('窗口位置钳制：越界右下回到屏内', () => {
