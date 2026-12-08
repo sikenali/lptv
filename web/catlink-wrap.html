@@ -334,8 +334,9 @@
     // connect.html 自身的连接表单/白底/断开原因也一并隐藏: 会话被冲掉或 lpk 升级后
     // xpra 会跳到该页, 自动点击 Connect 期间不能让用户看到 xpra 的连接界面。
     s.textContent='#connect,#connect_form,#connection,#connection_error,#progress,'+
-      '#float_menu,#float_menu_button,#login-overlay,'+
+      '#float_menu,#float_menu_button,#float_tray,#login-overlay,'+
       '.notifications,#window_preview,#about,#upload_form,.windowhead,'+
+      '#session_connected,#pasteboard,'+
       '.form-signin,.bg-image,#alert-disconnect,'+
       // 移动端 WebView：xpra 默认弹屏幕键盘，横屏 800x320 画布下键盘占掉
       // 底部大半屏 → 视频只剩顶部一条（"没有画面"）。LPTV 无文本输入，隐藏。
