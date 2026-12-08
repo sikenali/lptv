@@ -18,19 +18,15 @@ if (/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) {
 
 const params = new URLSearchParams(window.location.search)
 
-// 智慧屏（HDMI 直连的电视 Chromium，UA 含 LazyCatTvOsClient / lazycattvos）：
-// 直接走 /web/ 纯 Web 播放器 —— 智慧屏浏览器本地 MSE 解码，无需容器 Chromium
-// （lzc-cde 镜像不含 Chromium 二进制，xpra 链路因此无画面）。央视频接口经 Service
-// Worker 转发到 /rim/yspapi（rim 服务端转发，绕开浏览器 CORS/401，2026-11-25 实测
-// 401 由此解决）。
-// CDE 桌面：仍经 /catlink/ xpra 链路观看 rim 管理的容器 Chromium 窗口。
+// 智慧屏（HDMI 直连的电视 Chromium，UA 含 LazyCatTvOsClient / lazycattvos）与
+// CDE 桌面统一走 /web/catlink-wrap.html → /catlink/ xpra 链路观看容器内 Electron
+// 窗口。纯 Web 播放器 /web/ 仍保留（Android/调试用），但智慧屏当前走 xpra：
+// 纯 Web 路径依赖 Service Worker 代理央视频接口，部分电视浏览器/缓存环境下
+// auth/get_live_info 会返回 10012 请求异常；xpra 里 Electron 直接加载央视频页
+// （同源），接口签名正常。
 const isSmartClient = /LazyCatTvOsClient|Lazycat_ContentView|lazycattvos/i.test(navigator.userAgent)
 if (!params.has('setting')) {
-  if (isSmartClient) {
-    window.location.replace('/web/?smart_mode=1')
-  } else {
-    window.location.replace('/web/catlink-wrap.html')
-  }
+  window.location.replace('/web/catlink-wrap.html')
 } else {
   createApp(App).mount('#app')
 }
