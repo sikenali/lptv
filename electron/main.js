@@ -421,6 +421,10 @@ const st = { max: false, fs: false, fsUserExit: false, fsDefault: !!IS_CONTAINER
 // corral 行为/旧 xpra）。setPos 直接用 x,y（见 setPos 注释）。winOrigin 于 ready-to-show
 // 记录窗口初始位置（容器模式）。
 let winOrigin = null;
+// 拖动期间的固定窗口尺寸（拖动起点在 win_pos 记录，drag_trace end 清空）。
+// Windows 高 DPI 下 setBounds 的 DIP↔物理像素往返会 ±1px（Electron #9477），
+// 若每帧重新 getBounds 再把结果喂回 setBounds，尺寸会逐帧累积变大。
+let dragSize = null;
 // 页面加载诊断：did-fail-load / did-finish-load 记录，供 collectDiag 判断白屏是
 // 页面没加载(网络/域名)还是渲染问题。
 const pageLoad = { fail: null, finish: null };
@@ -1892,19 +1896,44 @@ function registerIpc() {
   h('win_pos', () => {
     if (!win) return { ok: false };
     const b = win.getBounds();
-    return { ok: true, x: b.x, y: b.y };
+    // 拖动起点缓存尺寸：拖动全程尺寸必须恒定（原因见 dragSize 注释）。
+    dragSize = { width: b.width, height: b.height };
+    return { ok: true, x: b.x, y: b.y, width: b.width, height: b.height };
   });
 
   h('move_win', (x, y) => {
     if (!win) return { ok: false };
     const b = win.getBounds();
-    setPos(parseInt(x, 10) || b.x, parseInt(y, 10) || b.y, b.width, b.height);
+    // 尺寸只取拖动起点缓存，不再用逐帧 getBounds 的尺寸回喂 setBounds：
+    // 高 DPI Windows 上 setBounds 往返会 ±1px，逐帧回喂 → 窗口持续"往下拉伸"。
+    const w = dragSize ? dragSize.width : b.width;
+    const hh = dragSize ? dragSize.height : b.height;
+    // 0 是合法坐标（贴屏幕左/上边），不能用 || 兜底成当前坐标。
+    const nx = Number.isFinite(Number(x)) ? Number(x) : b.x;
+    const ny = Number.isFinite(Number(y)) ? Number(y) : b.y;
+    setPos(nx, ny, w, hh);
     return { ok: true };
   });
 
   // 拖动轨迹诊断：记录每个 mousemove 的鼠标 screen 坐标/按钮状态与目标窗口位置，
   // 判断拖动是否 1:1 跟手、是否被 e.buttons 检查误杀、是否 IPC 延迟。
   h('drag_trace', (info) => {
+    // 拖动结束（mouseup/失焦）释放尺寸缓存，下次拖动重新取当前几何；顺手记录
+    // 结束时尺寸是否漂移（高 DPI 放大 bug 的回归证据，正常应始终相等）。
+    if (info && info.ev === 'end') {
+      try {
+        if (dragSize && win && !win.isDestroyed()) {
+          const b = win.getBounds();
+          if (b.width !== dragSize.width || b.height !== dragSize.height) {
+            fs.mkdirSync(DATA_DIR, { recursive: true });
+            fs.appendFileSync(path.join(DATA_DIR, 'lptv.drag.log'),
+              `[${new Date().toISOString()}] size_drift start=${dragSize.width}x${dragSize.height} ` +
+              `end=${b.width}x${b.height}\n`);
+          }
+        }
+      } catch (e) {}
+      dragSize = null;
+    }
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.appendFileSync(path.join(DATA_DIR, 'lptv.drag.log'),
