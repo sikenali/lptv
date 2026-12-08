@@ -139,19 +139,20 @@
       "#lptv-bootmask .lptv-bmask-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}\n" +
       "#lptv-bootmask .lptv-bmask-ring .num{position:absolute;inset:0;display:flex;" +
       "align-items:center;justify-content:center}\n" +
-      "#lptv-bootmask .lptv-bmask-ring .num img{width:44px;height:44px;object-fit:contain;" +
-      "border-radius:22px;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}\n" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:64px;height:64px;object-fit:contain;" +
+      "border-radius:16px;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}\n" +
       "#lptv-bootmask .lptv-bmask-tip{position:relative;z-index:1;font-size:15px;font-family:sans-serif;" +
-      "color:rgba(255,255,255,.55);letter-spacing:.5px}\n" +
+      "letter-spacing:.5px;color:#38bdf8;animation:lptvbmaskhue 3.6s linear infinite}\n" +
+      "@keyframes lptvbmaskhue{0%{color:#38bdf8}33%{color:#a78bfa}66%{color:#22d3ee}" +
+      "100%{color:#38bdf8}}\n" +
       "@media (max-width:900px){#lptv-bootmask .lptv-bmask-ring{width:90px;height:90px}" +
       "#lptv-bootmask .lptv-bmask-halo{width:78px;height:78px}" +
       "#lptv-bootmask .lptv-bmask-spin{width:90px;height:90px}" +
-      "#lptv-bootmask .lptv-bmask-ring .num img{width:52px;height:52px}}\n" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:44px;height:44px}}\n" +
       "@keyframes lptvbmaskring{to{transform:rotate(360deg)}}\n" +
       "@keyframes lptvbmaskbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}" +
       "50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}\n" +
-      "@media (prefers-reduced-motion:reduce){#lptv-bootmask .lptv-bmask-spin," +
-      "#lptv-bootmask .lptv-bmask-halo{animation:none}}";
+      "@media (prefers-reduced-motion:reduce){#lptv-bootmask .lptv-bmask-halo{animation:none}}";
     (document.head || document.documentElement).appendChild(st);
     var m = el("div", { id: "lptv-bootmask" });
     var bg = el("div", { class: "lptv-bmask-bg" });
@@ -165,7 +166,20 @@
       '<circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>' +
       '</svg></div><div class="num"></div>' });
     var num = ring.querySelector(".num");
-    if (icon) num.appendChild(el("img", { src: icon, alt: "LPTV" }));
+    if (icon) {
+      var iconImg = el("img", { src: icon, alt: "LPTV" });
+      /* 图标加载失败 → 回退 LPTV 字标, 避免中心空白被当成"logo 不可见"。 */
+      iconImg.onerror = function () {
+        try {
+          if (!iconImg.parentNode) return;
+          var lab = el("div", { class: "lptv-ring-label", text: "LPTV" });
+          lab.style.cssText = "font-family:sans-serif;font-weight:700;font-size:26px;" +
+            "line-height:1;letter-spacing:-0.04em;color:#eaf2ff";
+          iconImg.parentNode.replaceChild(lab, iconImg);
+        } catch (e) {}
+      };
+      num.appendChild(iconImg);
+    }
     m.appendChild(ring);
     m.appendChild(el("div", { class: "lptv-bmask-tip", text: "LPTV LOADING ..." }));
     // 8s 后文案切换: 与 splash.js 一致, 长时间启动时让等待有进展感。

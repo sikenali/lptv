@@ -35,7 +35,7 @@
   #lptv-wait .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
     filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   #lptv-wait .tip{position:relative;z-index:1;margin-top:4px;font-size:15px;font-family:sans-serif;
-    color:rgba(255,255,255,.55);letter-spacing:.5px}
+    letter-spacing:.5px;color:#38bdf8;animation:lptvTipHue 3.6s linear infinite}
   /* 小屏/移动端: 与切台页 mobile 尺寸一致 */
   @media (max-width:900px){
     #lptv-wait .ring{width:120px;height:120px}
@@ -45,8 +45,10 @@
   @keyframes lptvRing{to{transform:rotate(360deg)}}
   @keyframes lptvBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
     50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
+  @keyframes lptvTipHue{0%{color:#38bdf8}33%{color:#a78bfa}66%{color:#22d3ee}
+    100%{color:#38bdf8}}
+  /* 减少动态效果: 只停呼吸光晕, 三色加载环继续转 —— 否则等待页看起来像卡死。 */
   @media (prefers-reduced-motion:reduce){
-    #lptv-wait .spin{animation:none}
     #lptv-wait .halo{animation:none}}
   /* 连接失败/超时后显示"正在重连"而不是永远转 splash: 首载若一直等不到远端窗口
      (客户端 JS 失败 / WS 不通 / 容器还在启动), 动画会误导用户"永远在路上"。超时后
@@ -112,6 +114,17 @@
   try{
     var wbg=document.getElementById('lptv-wait-bg');
     if(wbg&&!wbg.firstChild)wbg.innerHTML=skylineSvg();
+  }catch(e){}
+  // 中心图标加载失败时回退 LPTV 字标, 避免中心空白 (被当成"logo 不可见")。
+  try{
+    var limg=document.querySelector('#lptv-wait .num img');
+    if(limg)limg.addEventListener('error',function(){
+      var lab=document.createElement('div');
+      lab.textContent='LPTV';
+      lab.style.cssText='font-family:sans-serif;font-weight:700;font-size:26px;'+
+        'line-height:1;letter-spacing:-0.04em;color:#eaf2ff';
+      if(limg.parentNode)limg.parentNode.replaceChild(lab,limg);
+    });
   }catch(e){}
   var f=document.getElementById('lptv-xpra'), w=document.getElementById('lptv-wait');
   var revealed=false, t=null, uiHidden=false;

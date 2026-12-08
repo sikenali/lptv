@@ -113,12 +113,17 @@
       '.lptv-wave-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}',
       '.lptv-wave-ring .num{position:absolute;inset:0;display:flex;align-items:center;',
       '  justify-content:center}',
-      '.lptv-wave-ring .num img{width:44px;height:44px;object-fit:contain;border-radius:14px;',
-      '  background:#fff;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
+      /* 中心 logo: 图标本体是浅色猫, 深色太空底上直接显示对比最高; 不再垫白底
+         (白底会把浅色猫身融成一块白方块, 智慧屏远看像"logo 不可见")。 */
+      '.lptv-wave-ring .num img{width:64px;height:64px;object-fit:contain;border-radius:16px;',
+      '  filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
       '.lptv-ring-label{font-family:sans-serif;font-weight:700;font-size:26px;line-height:1;',
       '  letter-spacing:-0.04em;color:#eaf2ff;user-select:none}',
+      /* LOADING 文案做三色循环渐变 (与加载环同配色), 不再是一行静止灰字 */
       '.lptv-wave-tip{margin-top:4px;font-size:15px;font-family:sans-serif;',
-      '  color:rgba(255,255,255,.55);letter-spacing:.5px}',
+      '  letter-spacing:.5px;color:#38bdf8;animation:lxTipHue 3.6s linear infinite}',
+      '@keyframes lxTipHue{0%{color:#38bdf8}33%{color:#a78bfa}66%{color:#22d3ee}',
+      '  100%{color:#38bdf8}}',
       '@keyframes lxRing{to{transform:rotate(360deg)}}',
       '@keyframes lxBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}',
       '  50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}',
@@ -127,9 +132,10 @@
       '  .lptv-wave-ring{width:90px;height:90px}',
       '  .lptv-wave-halo{width:78px;height:78px}',
       '  .lptv-wave-spin{width:90px;height:90px}',
-      '  .lptv-wave-ring .num img{width:36px;height:36px}}',
+      '  .lptv-wave-ring .num img{width:44px;height:44px}}',
+      /* 系统开启"减少动态效果"时只停装饰性的呼吸光晕; 三色加载环必须继续旋转,
+         否则等待页看起来像卡死 (智慧屏浏览器默认可能开启该设置)。 */
       '@media (prefers-reduced-motion:reduce){',
-      '  .lptv-wave-spin{animation:none}',
       '  .lptv-wave-halo{animation:none}}',
       ''
     ].join('\n');
@@ -166,6 +172,17 @@
       img.src = ICON;
       img.alt = TITLE;
       img.draggable = false;
+      /* 图标加载失败时回退到 LPTV 字标: 否则中心只剩空白, 用户看到"logo 不可见"。 */
+      img.onerror = function () {
+        try {
+          if (!img.parentNode) return;
+          var lab = document.createElement('div');
+          lab.className = 'lptv-ring-label';
+          lab.textContent = 'LPTV';
+          lab.setAttribute('aria-label', TITLE);
+          img.parentNode.replaceChild(lab, img);
+        } catch (e) {}
+      };
       num.appendChild(img);
       /* 共享给 inject.js 频道切换动画复用(同一图标+配色):
          写入共享 DOM, 跨隔离世界读该节点即可取到 data URI。 */
