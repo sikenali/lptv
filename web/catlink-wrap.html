@@ -693,6 +693,9 @@
   var t0=Date.now();
   var lastWindowAt=0;
   var readFails=0;
+  // 连续采样命中计数: 单帧"有内容"可能是半绘制/几何校正瞬间，连续 2 次才认定
+  // 已稳定出帧，避免早露一帧空白/半张画面（启动黑屏/花屏根因之一）。
+  var contentHits=0;
   function largestWindow(wins){
     var el=null, bestArea=0;
     for(var i=0;i<wins.length;i++){
@@ -733,7 +736,14 @@
         return readFails>=40;
       }
       readFails=0;
-      if(s.painted && s.spread>=22 && s.bright>=0.05) return true;
+      if(s.painted && s.spread>=22 && s.bright>=0.05){
+        contentHits++;
+        // 连续 2 次采样都有内容才露出（约 400ms 确认窗口）: 单帧可能是半绘制/
+        // 几何校正瞬间，早露会闪空白或半张画面。
+        if(contentHits>=2) return true;
+        return false;
+      }
+      contentHits=0;
       // 已出帧但内容很暗/低对比(极端主题): 8s 兜底, 避免永远停在等待页。
       return s.painted && Date.now()-t0>=8000;
     }catch(e){ return true; } // 跨域读不到: 直接露出, 交给 xpra 自身 UI
@@ -768,9 +778,9 @@
             return;
           } else {
             setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
-            // 客户端页面活着(#screen 在)但 18s 没出窗口: 可能 WS/客户端脚本半初始化
-            // 卡住。此时允许一次硬重载(20s 节流), 给客户端一次干净重连的机会。
-            hardReload('no window 18s');
+            // 18s 只切换文案（给慢机器/官方页脚本留时间）；30s 仍无窗口才硬重载。
+            // 太早重载会 abort 正在建立的 WS/客户端脚本，慢机器上反而更慢、反复重连。
+            if(Date.now()-t0>=30000) hardReload('no window 30s');
           }
         }catch(e){}
         hideWait();
@@ -792,11 +802,13 @@
       }
       // 已连上后窗口消失: 先等 ~2.5s 确认不是 DOM 抖动, 再盖回等待动画;
       // 15s 仍不回来就转明确的"正在重连", 不再让等待动画无限转。
-      else if(everHadWindow && Date.now()-lastWindowAt<15000){ coverWaitDebounced(); hideReconnect(); }
+      // 已连上后窗口消失: 先盖等待动画; 25s 仍不回来才硬重载（给 xpra 自动重连
+      // 留时间，避免重载打断正在恢复的会话）。
+      else if(everHadWindow && Date.now()-lastWindowAt<25000){ coverWaitDebounced(); hideReconnect(); }
       else {
         setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
         hideWait(); showReconnect();
-        hardReload('window lost 15s');
+        hardReload('window lost 25s');
       }
     }catch(e){}
   }, 800);

@@ -679,6 +679,12 @@
     styleOfficial();
     var v = lptv.video;
     if (!v) return;
+    // 首页抑制/断开期间兜底暂停: 官方播放器可能在 playing 事件丢失/延迟后才起播,
+    // 保活时再压一次，避免视频在首页后面继续播放（用户听到声音、画面被首页遮挡）。
+    if ((lptv._suppressAutoplay || lptv._homeDisconnected) && uiState === "home") {
+      try { if (!v.paused) v.pause(); } catch (e) {}
+      lptv._autoplayPending = false;
+    }
     if (v.paused && lptv._autoplayPending && !(lptv._homeDisconnected && uiState === "home") &&
         v.readyState >= 2 && v.videoWidth && (lptv._resumes || 0) < 12) {
       dbg("wkr " + Math.floor(v.currentTime));
@@ -6542,6 +6548,10 @@
     // 提前注入(document-start)时 <body> 可能还没解析出来: 黑幕/底衬/root 都优先挂
     // <html>, 等 body 出现后也不用搬家。所有 body 访问都加空值守卫。
     _bm('begin');
+    // 入口自动播放意图必须在 buildUI/acquireOfficial 之前确定: 官方页可能在
+    // 认领 <video> 时已经开始播放，若等到 boot 末尾才置 _suppressAutoplay，
+    // playing 事件已经错过 → 视频在首页后面继续播（有声音、画面被首页遮挡）。
+    lptv._suppressAutoplay = IS_MOBILE ? false : !cfg.autoPlayOnLaunch;
     bootmask();
     // 页面深色底: 拖动/缩放时新暴露区域若未被视频即时重绘, 显示深色而非白底,
     // 消除"白线/白块"(xpra 软件合成重绘延迟下, 白底在深色视频旁极显眼)。
@@ -6640,6 +6650,24 @@
     setQuality();
     _bm('before initChannels');
     initChannels();
+    // 首页就绪后立即撤掉启动黑幕: 此前只靠 bootImpl 末尾的 15s 兜底定时器移除，
+    // splash 淡出后黑幕仍盖着首页 → 用户要等 15s 才看到主界面（启动慢的根因）。
+    // splash 淡出后会派发 lptv:player-ready；这里同时用短定时器兜底（无 splash 的
+    // reload/降级场景），两者都幂等。
+    try {
+      window.addEventListener("lptv:player-ready", removeBootmask);
+      setTimeout(function () {
+        try {
+          // splash 在场时它盖在最上层，黑幕可以先撤（不可见，避免 splash 淡出后
+          // 黑幕还盖着首页/播放器）；首页卡片就绪/播放器已有帧时也撤。
+          var splash = document.getElementById("lptv-splash");
+          var homeReady = uiState === "home" && !!document.querySelector("#lptv-view-home .lv-card");
+          var v = lptv.video;
+          var playReady = uiState === "playing" && !!(v && v.readyState >= 2 && v.videoWidth > 0);
+          if (splash || homeReady || playReady) removeBootmask();
+        } catch (e) {}
+      }, 600);
+    } catch (e) {}
     // 智慧屏首开兜底（①）：官方播放器首次加载可能显示"网络未连接/解码页"需手动点重试。
     // 检测用户已发起的播放迟迟未就绪（网络/SW 未就绪）时自动重切当前频道一次。
     // 仅智慧屏（isTv）+ 非首页态（用户已点卡片）触发；home 态不自动播放。

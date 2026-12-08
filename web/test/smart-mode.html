@@ -132,6 +132,11 @@
     if (trace.bootState !== 'home' || !trace.homeCards || !trace.homeFocus || !trace.settingsBtn) {
       return finish(false, 'boot');
     }
+    // 启动黑幕必须在首页就绪后尽快撤掉: 不能等 15s 兜底（否则 splash 淡出后
+    // 黑幕仍盖着首页, 用户要等十几秒才看到主界面）。
+    await waitFor(function () { return !document.getElementById('lptv-bootmask'); }, 2500);
+    trace.bootmaskGone = !document.getElementById('lptv-bootmask');
+    if (!trace.bootmaskGone) return finish(false, 'bootmask');
 
     // 2) 设置弹窗: 三 tab 切换 (播放/快捷键/关于)
     click(q('#lv-settings-btn'));
