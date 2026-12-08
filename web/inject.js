@@ -1440,9 +1440,9 @@
   /* 顶栏按钮: 设计稿为平涂半透色 (不做磨砂) */
   #lptv-view-home .lv-theme-toggle,
   #lptv-view-home .lv-settings-btn{backdrop-filter:none;-webkit-backdrop-filter:none}
-  /* 居中卡片区: 2 排 × 5 = 10 张/页; 翻页导轨放在卡片右侧竖排 */
-  #lptv-view-home .lv-home-center{flex:1;display:flex;flex-direction:row;align-items:center;
-    justify-content:center;gap:24px;margin-top:0;min-height:0;
+  /* 居中卡片区: 2 排 × 5 = 10 张/页; 翻页导轨放在卡片右侧竖排 (绝对定位, 卡片保持居中) */
+  #lptv-view-home .lv-home-center{position:relative;flex:1;display:flex;flex-direction:row;
+    align-items:center;justify-content:center;gap:0;margin-top:0;min-height:0;
     /* 卡片区整体上移: 底部留白让居中块上移约 40px */
     padding-bottom:80px;box-sizing:border-box}
   /* 标签栏移入顶栏, 绝对居中 (与左侧时间/右侧主题·设置·logo 同一排) */
@@ -1461,8 +1461,10 @@
   /* 遥控/键盘焦点落在标签上 (蓝色描边) */
   #lptv-view-home .lv-home-tab.focus{outline:2px solid var(--accent2);
     box-shadow:0 0 0 3px rgba(77,124,254,.40)}
-  /* 翻页导轨: 位于卡片右侧, 竖向排列 (上一页 / 页码短横线+滑块 / 下一页) */
-  #lptv-view-home .lv-home-pager{display:flex;flex-direction:column;align-items:center;
+  /* 翻页导轨: 位于卡片右侧靠外, 竖向排列 (上一页 / 页码 / 下一页)。
+     绝对定位只移动导轨本身, 卡片区仍保持屏幕居中。 */
+  #lptv-view-home .lv-home-pager{position:absolute;right:0;top:calc(50% - 40px);
+    transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;
     justify-content:center;gap:14px;flex-shrink:0}
   #lptv-view-home .lv-home-prev,
   #lptv-view-home .lv-home-next{width:44px;height:44px;border-radius:9999px;border:none;cursor:pointer;
@@ -1542,11 +1544,16 @@
   #lptv-view-home .lv-card.focus .lv-card-name{color:var(--tx)}
   #lptv-view-home .lv-card.focus .lv-card-prog{color:rgba(203,213,225,1)}
   #lptv-view-home .lv-card.focus .lv-card-num{color:#fff}
-  /* 页码指示: 沿用原圆点/激活胶囊元素, 只把排列方向改为竖向 */
-  #lptv-view-home .lv-home-pages{display:flex;flex-direction:column;align-items:center;gap:8px}
+  /* 页码指示: 小圆点 + 激活短横线; 翻页时短横线滑块上下滑动到新页位置 */
+  #lptv-view-home .lv-home-pages{position:relative;display:flex;flex-direction:column;
+    align-items:center;gap:8px}
   #lptv-view-home .lv-home-page-dot{width:5px;height:5px;border-radius:9999px;
     background:rgba(148,163,184,.6)}
   #lptv-view-home .lv-home-page-dot.on{width:22px;background:rgb(255,255,255)}
+  #lptv-view-home .lv-home-page-slider{position:absolute;left:50%;top:0;width:22px;height:5px;
+    border-radius:9999px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.55);
+    transform:translate(-50%,0);transition:transform .28s cubic-bezier(.22,.9,.3,1);
+    pointer-events:none;z-index:1}
   /* 收藏空态 (设计稿: 无收藏时提示长按 OK) */
   #lptv-view-home .lv-home-empty{display:flex;align-items:center;justify-content:center;
     width:100%;height:190px;font-size:15px;font-weight:400;color:var(--tx2)}
@@ -2298,6 +2305,8 @@
     background:#fff;color:rgb(15,23,42)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-page-dot{background:rgba(15,23,42,.25)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-page-dot.on{background:rgb(15,23,42)}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-page-slider{background:rgb(15,23,42);
+    box-shadow:0 0 8px rgba(15,23,42,.35)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-empty{color:rgb(100,116,139)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-card.cur .lv-card-prog{color:rgb(100,116,139)}
 
@@ -3165,6 +3174,7 @@
     var pages = Math.max(1, Math.ceil(list.length / HOME_PAGE_SIZE));
     var np = (lptv.homePage || 0) + delta;
     if (np < 0 || np >= pages) return false;
+    lptv._homePagerFrom = lptv.homePage || 0;   // 供重渲染后的短横线滑块从旧页起滑
     lptv.homePage = np;
     lptv.homeFocusPid = null;
     renderHome();
@@ -5622,6 +5632,7 @@
       for (var pi = 0; pi < pages; pi++) {
         html += '<span class="lv-home-page-dot' + (pi === page ? ' on' : '') + '"></span>';
       }
+      html += '<span class="lv-home-page-slider" id="lv-home-page-slider"></span>';
       html += '</div>';
     }
     html += '<button class="lv-home-next" id="lv-home-next"' + (page >= pages - 1 ? ' disabled' : '') +
@@ -5640,6 +5651,26 @@
         (lastCh ? '上次观看：' + lastCh.name + (lastProg ? ' · ' + lastProg : '') : '上次观看：--') +
       '</div></div></div>';
     view.innerHTML = html;
+    // 页码短横线滑块: 翻页时从旧页位置滑到新页位置 (重建后先落旧位, 强制回流再过渡)。
+    var pagerSlider = view.querySelector("#lv-home-page-slider");
+    if (pagerSlider) {
+      // 实测相邻圆点的纵向间距, 不写死像素。
+      var pageDots = view.querySelectorAll("#lv-home-pages .lv-home-page-dot");
+      var step = (pageDots.length >= 2)
+        ? (pageDots[1].offsetTop - pageDots[0].offsetTop) : 13;
+      var toY = page * step;
+      var fromPage = lptv._homePagerFrom;
+      if (fromPage != null && fromPage !== page) {
+        pagerSlider.style.transition = "none";
+        pagerSlider.style.transform = "translate(-50%," + (fromPage * step) + "px)";
+        void pagerSlider.offsetWidth;
+        pagerSlider.style.transition = "";
+        pagerSlider.style.transform = "translate(-50%," + toY + "px)";
+      } else {
+        pagerSlider.style.transform = "translate(-50%," + toY + "px)";
+      }
+      lptv._homePagerFrom = null;
+    }
     try { console.log('[LPTV-home] html ' + Math.round(performance.now() - _rht) + 'ms'); } catch (e) {}
     view.querySelectorAll(".lv-card").forEach(function (card) {
       // 点卡片 -> 切台 (状态6 加载 -> 就绪状态2/3), 而非直接显示播放界面
@@ -5671,6 +5702,7 @@
           lptv.homeGroup = name;
           lptv.homePage = 0;
           lptv.homeFocusPid = null;
+          lptv._homePagerFrom = null;
           renderHome();
           applyHomeFocus(null);
         }
