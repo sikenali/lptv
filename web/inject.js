@@ -3751,6 +3751,7 @@
     if (_sw && _sw.finishT) clearTimeout(_sw.finishT);
     if (_sw && _sw.fadeT) clearTimeout(_sw.fadeT);
     if (_sw && _sw.attemptT) clearTimeout(_sw.attemptT);
+    if (_sw && _sw.hardT) clearTimeout(_sw.hardT);
     hideStreamLoading();
     // 切台一开始就降到 lite: 官方换台 handler 会在点击后同步占满主线程 ~1-2s
     // (auth/换流), 卡顿发生后再降级已经晚了。远程/软合成环境启动时通常已是 lite,
@@ -3785,9 +3786,29 @@
             oldSrc: oldV ? String(oldV.currentSrc || oldV.src || "") : "",
             sawLoading: false, sawStreamEvent: false, sameStream: sameTarget,
             forceReady: false, retries: 0, urlOkAt: 0,
-            timer: null, finishT: null, fadeT: null, attemptT: null };
+            timer: null, finishT: null, fadeT: null, attemptT: null, hardT: null };
+    // 硬超时兜底: 不依赖 renderSwitching 的 240ms 轮询。若轮询回调因异常/主线程
+    // 被官方换台占满而停止推进 (智慧屏软解换台峰值常见), 这里独立的定时器仍会
+    // 在硬上限后强制收尾 —— 否则切换页会无限停在"频道切换中…"(用户反馈的卡死)。
+    // 先于 setView/renderSwitching 注册: renderSwitching 自身抛异常时兜底仍然有效。
+    _sw.hardT = setTimeout(function () {
+      var ref = _sw;
+      if (!ref || ref.done || ref.pid !== pid) return;
+      try {
+        console.log("[LPTV-switchhard] pid=" + pid + " el=" + (Date.now() - ref.startedAt)
+          + " rs=" + (lptv.video ? lptv.video.readyState : -1));
+        var v = lptv.video;
+        var hasFrame = !!(v && v.readyState >= 2 && v.videoWidth > 0);
+        if (!hasFrame) setChannelDown("unavailable", "频道暂时无法播放 · 请换台");
+      } catch (e) {}
+      ref.forceReady = true;
+      finishSwitching();
+    }, SW_HARD_MAX_MS + 1000);
     setView("switching");
-    renderSwitching(pid);
+    try { renderSwitching(pid); } catch (e) {
+      // 切换页渲染失败也要能收尾: 至少保证视图状态正确, 由硬超时兜底退出。
+      console.log("[LPTV-switchrendererr] " + (e && e.message));
+    }
   }
 
   /* 撤掉启动黑幕与启动动画遮罩, 让切换台动画可见 */
@@ -3902,7 +3923,10 @@
 
   function finishSwitching() {
     if (!_sw || _sw.done) return;
-    var st = swState(_sw.pid);
+    // swState 读视频元素/官方 DOM, 极端情况下可能抛异常; 不能让收尾函数本身
+    // 因此中断 (否则 forceReady/硬超时都收不了尾 → 无限转圈)。
+    var st;
+    try { st = swState(_sw.pid); } catch (e) { st = { score: 0, ready: false }; }
     // forceReady/硬超时是权威收尾信号: 即便 swState 因异常返回未就绪也必须收尾,
     // 防止切换页无限转圈。
     if (!st.ready && !(_sw.forceReady ||
@@ -3916,6 +3940,7 @@
     _sw.done = true;
     if (_sw.timer) { clearInterval(_sw.timer); _sw.timer = null; }
     if (_sw.attemptT) { clearTimeout(_sw.attemptT); _sw.attemptT = null; }
+    if (_sw.hardT) { clearTimeout(_sw.hardT); _sw.hardT = null; }
     var swRef = _sw;
     console.log("[LPTV-switchdone] pid=" + _sw.pid + " el=" + (Date.now() - _sw.t0)
       + " rs=" + (lptv.video ? lptv.video.readyState : -1)
@@ -4034,6 +4059,10 @@
     // 进度条用 transform(合成层)过渡, 视觉更顺、主线程负担更小。
     var lastUiAt = 0, shownPct = -1;
     var timer = setInterval(function () {
+      // 轮询回调里任何异常都不能让看门狗停摆: 一次 throw 会跳过下面的
+      // st.ready/hard 分支, 切换页就永远停在"频道切换中…"。异常吞掉后继续
+      // 下一轮, 硬超时定时器 (openSwitching 的 hardT) 作为最后兜底。
+      try {
       if (!_sw || _sw.done || _sw.pid !== pid) { clearInterval(timer); return; }
       // 主线程卡顿检测: 换台软解+软编峰值若饿死渲染主线程, setInterval 实际间隔
       // 会远大于 240ms → 转圈动画停住 + 看门狗也跑不动。记录最大间隔以定位根因。
@@ -4105,6 +4134,12 @@
           }
         }
       }
+      } catch (err) {
+        try {
+          window.__lptvSwitchTickErrors = (window.__lptvSwitchTickErrors || 0) + 1;
+          console.log("[LPTV-switchtickerr] pid=" + pid + " " + (err && err.message));
+        } catch (e2) {}
+      }
     }, 240);
     v._timer = timer;
     if (_sw) _sw.timer = timer;
@@ -4119,6 +4154,7 @@
     if (sw.finishT) clearTimeout(sw.finishT);
     if (sw.fadeT) clearTimeout(sw.fadeT);
     if (sw.attemptT) clearTimeout(sw.attemptT);
+    if (sw.hardT) clearTimeout(sw.hardT);
     _sw = null;
     var sv = lptv.ui && lptv.ui.switching;
     if (sv) { sv.style.opacity = ""; sv.style.transition = ""; }

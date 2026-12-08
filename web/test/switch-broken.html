@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LPTV switch watchdog assertion (broken video state)</title>
+<style>html,body{margin:0;height:100%;background:#04070d}</style>
+</head>
+<body>
+<!-- 官方频道侧栏 stub：智慧屏 Electron 走 findOfficialButtons 点击路径。 -->
+<div class="tv-main-con-r-list-left">
+  <div data-pid="600001859" class="tvSelect">CCTV-1 综合</div>
+  <div data-pid="600001802">CCTV-2 测试</div>
+</div>
+<video id="test-video" muted playsinline></video>
+<script>
+  var _pid = '600001859';
+  var _tv = document.getElementById('test-video');
+  // 关键: videoWidth 读取抛异常。这会让切台轮询 swState 每一轮都 throw —— 旧实现
+  // 里轮询回调没有 try/catch, 一次 throw 就跳过 st.ready/hard 分支, 切换页永远停在
+  // "频道切换中…"。修复后: 轮询异常被吞, 独立硬超时定时器强制收尾进入播放态。
+  Object.defineProperty(_tv, 'readyState', { get: function () { return 0; }, configurable: true });
+  // 启动阶段保持正常 (让 buildUI/bindEvents 完成), 点击频道后再开始抛异常,
+  // 模拟"换台期间官方播放器状态异常"导致 swState 每轮 throw 的场景。
+  Object.defineProperty(_tv, 'videoWidth', {
+    get: function () { if (window.__boom) throw new Error('videoWidth boom'); return 0; },
+    configurable: true
+  });
+  Object.defineProperty(_tv, 'paused', { get: function () { return true; }, configurable: true });
+  Object.defineProperty(_tv, 'currentSrc', {
+    get: function () { return 'https://ysp.local/tv?pid=' + _pid; }, configurable: true
+  });
+  try {
+    _tv.play = function () { return Promise.resolve(); };
+    _tv.pause = function () {};
+  } catch (e) {}
+
+  // 官方侧栏点击: 只记选中, 永远不出帧 (模拟慢流/无帧)
+  var _items = Array.prototype.slice.call(document.querySelectorAll('.tv-main-con-r-list-left > div'));
+  _items.forEach(function (it) {
+    it.addEventListener('click', function () {
+      _items.forEach(function (x) { x.classList.remove('tvSelect'); });
+      it.classList.add('tvSelect');
+    });
+  });
+
+  window.__LPTV_ENV = { smart: true, container: true, mobile: false };
+  var stub = {
+    get_channels: function () {
+      return Promise.resolve([
+        { name: 'CCTV-1 综合', pid: '600001859' },
+        { name: 'CCTV-2 测试', pid: '600001802' }
+      ]);
+    },
+    get_ui_state: function () { return Promise.resolve({ ok: true, lastPid: '600001859', fit: 'cover' }); },
+    get_version: function () { return Promise.resolve('1.0.2-test'); },
+    get_asset_image: function () { return Promise.resolve({ ok: false, src: '' }); },
+    play_channel: function () { return Promise.resolve({ ok: true }); },
+    fullscreen_toggle: function () { return Promise.resolve({ ok: true, fullscreen: false }); },
+    set_quality: function () { return Promise.resolve({ ok: true }); },
+    set_state: function () { return Promise.resolve({ ok: true }); }
+  };
+  window.lptv = new Proxy(stub, {
+    get: function (t, p) {
+      if (p in t) return t[p];
+      return function () { return Promise.resolve({ ok: true }); };
+    }
+  });
+</script>
+<script src="../inject.js"></script>
+<script>
+(function () {
+  var t0 = Date.now();
+  var trace = {};
+  function root() { return document.getElementById('lptv-root'); }
+  function state() { var r = root(); return r ? r.getAttribute('data-state') : ''; }
+  function q(sel) { return document.querySelector(sel); }
+  function click(el) {
+    if (!el) return false;
+    try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 })); return true; }
+    catch (e) { try { el.click(); return true; } catch (e2) { return false; } }
+  }
+  function waitFor(fn, timeout) {
+    var t = Date.now();
+    return new Promise(function (resolve) {
+      (function poll() {
+        var v = null;
+        try { v = fn(); } catch (e) {}
+        if (v) return resolve(v);
+        if (Date.now() - t > timeout) return resolve(null);
+        setTimeout(poll, 60);
+      })();
+    });
+  }
+  function finish(pass, extra) {
+    trace.elapsed = Date.now() - t0;
+    trace.pass = !!pass;
+    if (extra) trace.extra = extra;
+    try { console.log('[broken] RESULT ' + JSON.stringify(trace)); } catch (e) {}
+    document.body.dataset.test = JSON.stringify(trace);
+    document.body.dataset.pass = pass ? '1' : '0';
+  }
+  (async function () {
+    await waitFor(function () { return root() && q('.lv-card[data-pid]'); }, 6000);
+    if (!root()) return finish(false, 'boot');
+    var btn = q('#lv-b-ch');
+    trace.btn = !!btn;
+    click(btn);
+    trace.stateSync = state();
+    await waitFor(function () { return state() === 'leftPanel'; }, 2500);
+    trace.stateAfter = state();
+    await waitFor(function () { return q('.lv-left-item[data-pid="600001802"]'); }, 3000);
+    var item = q('.lv-left-item[data-pid="600001802"]');
+    if (!item) return finish(false, 'no-ui-item');
+    window.__boom = true;   // 从这里开始 videoWidth 读取抛异常 (轮询每轮 throw)
+    click(item);
+    var tClick = Date.now();
+    await waitFor(function () { return state() === 'playing' && window.__lptv && window.__lptv.currentPid === '600001802'; }, 42000);
+    trace.wait = Date.now() - tClick;
+    trace.state = state();
+    trace.pidNow = window.__lptv ? window.__lptv.currentPid : '';
+    trace.tickErrors = window.__lptvSwitchTickErrors || 0;
+    // 硬超时约 31s; 允许 35s 内收尾, 不允许永远停在切换页。
+    var ok = trace.state === 'playing' && trace.pidNow === '600001802' && trace.wait <= 35000;
+    finish(ok, ok ? 'ok' : ('state=' + trace.state + ' wait=' + trace.wait));
+  })();
+})();
+</script>
+</body>
+</html>

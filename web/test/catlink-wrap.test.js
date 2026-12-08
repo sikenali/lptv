@@ -123,6 +123,92 @@ test('移动端 iOS UA 也锁横屏', () => {
   assert.ok(locks.every((x) => x === 'landscape'));
 });
 
+// ---- 键盘投递回归 ----
+// 智慧屏遥控的数字/上下键换台依赖按键真正到达 iframe 内的 xpra HTML5 客户端。
+// 焦点在外层包装页时按键不会进入 iframe → 必须由包装页转发, 否则"按数字/上下键
+// 不能换台"。这里驱动外层 keydown, 断言事件被转发进 iframe 文档并聚焦。
+function runKeyHarness() {
+  const handlers = {};
+  const fdoc = {
+    events: [],
+    dispatchEvent(ev) { this.events.push(ev); },
+    getElementById() { return null; },
+    body: { focus() { fdoc.bodyFocused = true; } },
+    createEvent() {
+      const ev = { type: '' };
+      ev.initKeyboardEvent = (type) => { ev.type = type; };
+      return ev;
+    },
+  };
+  const f = {
+    addEventListener() {},
+    contentDocument: fdoc,
+    contentWindow: null,
+    src: '',
+    focus() { f.focused = true; },
+  };
+  const w = { classList: { add() {}, remove() {} }, style: {}, parentNode: null };
+  const doc = {
+    activeElement: null,
+    getElementById(id) {
+      if (id === 'lptv-xpra') return f;
+      if (id === 'lptv-wait') return w;
+      return null;
+    },
+    addEventListener(type, fn) {
+      (handlers[type] = handlers[type] || []).push(fn);
+    },
+    removeEventListener(type, fn) {
+      handlers[type] = (handlers[type] || []).filter((x) => x !== fn);
+    },
+    documentElement: {
+      requestFullscreen() { return Promise.resolve(); },
+      webkitRequestFullscreen() { return Promise.resolve(); },
+    },
+    fullscreenElement: null,
+  };
+  const ctx = {
+    document: doc,
+    navigator: { userAgent: 'Mozilla/5.0 LazyCatTvOsClient/1.0' },
+    screen: { orientation: { lock() { return Promise.resolve(); } } },
+    window: { addEventListener() {}, removeEventListener() {} },
+    setInterval() { return 1; },
+    clearInterval() {},
+    setTimeout(fn) { return 1; },
+    clearTimeout() {},
+    console: { log() {} },
+    Date,
+    Promise,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx, { filename: 'catlink-wrap.html' });
+  return { handlers, fdoc, f };
+}
+
+test('外层按键转发进 iframe (智慧屏数字/上下键换台)', () => {
+  const { handlers, fdoc, f } = runKeyHarness();
+  let prevented = false;
+  const ev = {
+    type: 'keydown', key: '7', code: 'Digit7', keyCode: 55, which: 55,
+    ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, repeat: false,
+    location: 0, preventDefault() { prevented = true; },
+  };
+  const fns = handlers.keydown || [];
+  assert.ok(fns.length, '外层应注册 keydown 转发');
+  fns.forEach((fn) => fn(ev));
+  assert.equal(fdoc.events.length, 1, '按键应被转发进 iframe 文档');
+  assert.equal(fdoc.events[0].type, 'keydown');
+  assert.equal(fdoc.events[0].keyCode, 55, 'keyCode 必须保留 (xpra 用它算键码)');
+  assert.ok(f.focused, '转发后应聚焦 iframe, 后续按键走原生投递');
+  assert.ok(prevented, '外层不应重复处理该按键');
+});
+
+test('#pasteboard 保持可聚焦 (display:none 会丢失键盘焦点)', () => {
+  // xpra 用 pasteboard 承接键盘焦点; display:none 的元素无法 focus()。
+  assert.match(HTML, /#pasteboard\{position:fixed!important;left:-10px!important/);
+  assert.doesNotMatch(HTML, /#session_connected,#pasteboard,#clipboard/);
+});
+
 // ---- 冷启动重试回归 ----
 // 首次打开时容器 cde/xpra 未就绪 → /catlink/ 反向代理 502；客户端已加载时不得
 // 盲目 f.src=f.src（会 abort 正在建立的连接, 拖慢启动）。这里驱动 setTimeout
