@@ -227,6 +227,18 @@
     if (trace.digitPid !== '600001859') return finish(false, 'digit');
     if (!trace.digitOsd || !trace.digitOsdHidden) return finish(false, 'digit-osd');
 
+    // 8b) 上下键换台: ↓ → 下一台, ↑ → 上一台 (与智慧屏同一按键路径)
+    key('ArrowDown');
+    await waitFor(function () { return state() === 'playing' && window.__lptv.currentPid === '600001802'; }, 6000);
+    trace.downPid = window.__lptv.currentPid;
+    key('ArrowUp');
+    await waitFor(function () { return state() === 'playing' && window.__lptv.currentPid === '600001859'; }, 6000);
+    trace.upPid = window.__lptv.currentPid;
+    trace.upDownState = state();
+    if (trace.downPid !== '600001802' || trace.upPid !== '600001859' || trace.upDownState !== 'playing') {
+      return finish(false, 'updown');
+    }
+
     // 9) 版权受限提示：官方页出现提示语后，播放态应显示说明卡片
     q('#official-copyright').style.display = '';
     await waitFor(function () { var n = q('#lptv-signal-notice'); return n && n.classList.contains('on'); }, 5000);

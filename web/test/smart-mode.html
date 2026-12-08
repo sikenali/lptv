@@ -16,6 +16,8 @@
   <div data-pid="600001803">CCTV-3 测试</div>
 </div>
 <video id="test-video" muted playsinline></video>
+<!-- 官方版权受限提示 stub (默认隐藏, 测试里显示/隐藏驱动版权卡片) -->
+<div id="official-copyright" style="display:none">应版权方要求，本频道暂停提供信号</div>
 <script>
   var _pid = '600001859';
   var _tv = document.getElementById('test-video');
@@ -47,6 +49,7 @@
 
   window.__LPTV_ENV = { smart: true, container: true, mobile: false };
   // 不设 __lptvBridge → isTv() 走 __LPTV_ENV.smart，switchChannel 走官方侧栏点击。
+  var calls = window.__stubCalls = { fullscreen: 0 };
   var stub = {
     get_channels: function () {
       return Promise.resolve([
@@ -62,7 +65,8 @@
     get_version: function () { return Promise.resolve('1.0.2-test'); },
     get_asset_image: function () { return Promise.resolve({ ok: false, src: '' }); },
     play_channel: function () { return Promise.resolve({ ok: true }); },
-    fullscreen_toggle: function () { return Promise.resolve({ ok: true, fullscreen: false }); },
+    fullscreen_toggle: function () { calls.fullscreen++; return Promise.resolve({ ok: true, fullscreen: true }); },
+    is_fullscreen: function () { return Promise.resolve({ ok: true, fullscreen: true }); },
     set_quality: function () { return Promise.resolve({ ok: true }); },
     set_state: function () { return Promise.resolve({ ok: true }); }
   };
@@ -97,6 +101,18 @@
     if (!el) return false;
     try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 })); return true; }
     catch (e) { try { el.click(); return true; } catch (e2) { return false; } }
+  }
+  // 智慧屏遥控/键盘: 在 document 上派发, 冒泡到 window 的捕获监听 (inject.js)
+  function key(k, code) {
+    document.dispatchEvent(new KeyboardEvent('keydown', {
+      key: k, code: code || k, bubbles: true, cancelable: true
+    }));
+  }
+  // 与 inject.js 的 ymdStr 一致: 紧凑格式 (20261208), 无分隔符
+  function ymd() {
+    var d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') +
+      String(d.getDate()).padStart(2, '0');
   }
   function finish(pass, extra) {
     trace.elapsed = Date.now() - started;
@@ -162,7 +178,80 @@
       return finish(false, 'home/card');
     }
 
-    // 5) 播放页控件：频道/首页/节目单按钮存在
+    // 5) 遥控数字键换台 + 右上角数字 OSD (智慧屏核心操作)
+    key('1');
+    var osdEl = q('#lptv-digit-osd'), osdVal = q('#lptv-digit-val');
+    trace.digitOsd = !!(osdEl && osdEl.classList.contains('on') && osdVal && osdVal.textContent === '1');
+    await waitFor(function () {
+      return state() === 'playing' && window.__lptv.currentPid === '600001859';
+    }, 6000);
+    trace.digitPid = window.__lptv.currentPid;
+    trace.digitState = state();
+    trace.digitOsdHidden = !(osdEl && osdEl.classList.contains('on'));
+    if (trace.digitPid !== '600001859' || trace.digitState !== 'playing') return finish(false, 'digit');
+    if (!trace.digitOsd || !trace.digitOsdHidden) return finish(false, 'digit-osd');
+
+    // 6) 遥控上下键换台 (用户反馈的重点): ↓ → 下一台, ↑ → 上一台
+    key('ArrowDown', 'ArrowDown');
+    await waitFor(function () {
+      return state() === 'playing' && window.__lptv.currentPid === '600001802';
+    }, 6000);
+    trace.downPid = window.__lptv.currentPid;
+    key('ArrowUp', 'ArrowUp');
+    await waitFor(function () {
+      return state() === 'playing' && window.__lptv.currentPid === '600001859';
+    }, 6000);
+    trace.upPid = window.__lptv.currentPid;
+    trace.upDownState = state();
+    if (trace.downPid !== '600001802' || trace.upPid !== '600001859' || trace.upDownState !== 'playing') {
+      return finish(false, 'updown');
+    }
+
+    // 7) 音量/静音键
+    var volBefore = window.__lptv.video.volume;
+    key('ArrowLeft', 'ArrowLeft');
+    trace.volDown = window.__lptv.video.volume < volBefore;
+    key('ArrowRight', 'ArrowRight');
+    trace.volUp = window.__lptv.video.volume >= volBefore;
+    key('m');
+    trace.mutedOn = window.__lptv.video.muted === true;
+    key('m');
+    trace.mutedOff = window.__lptv.video.muted === false;
+    if (!trace.volDown || !trace.mutedOn || !trace.mutedOff) return finish(false, 'volume/mute');
+
+    // 8) 节目单面板 (遥控/按钮打开, 有行, Esc 关闭回播放)
+    // 测试环境把 capi.yangshipin.cn 映射到 127.0.0.1, EPG 网络请求必然失败 → 预置缓存。
+    window.__lptv.epg.cache[window.__lptv.currentPid + '|' + ymd()] = [
+      { name: '测试节目一', start: '20:00', end: '20:30' },
+      { name: '测试节目二', start: '20:30', end: '21:00' }
+    ];
+    click(q('#lv-b-epg'));
+    await waitFor(function () { return state() === 'rightPanel'; }, 2500);
+    trace.rightPanel = state();
+    await waitFor(function () { return document.querySelectorAll('#lv-right-list .lv-right-item').length > 0; }, 2500);
+    trace.epgRows = document.querySelectorAll('#lv-right-list .lv-right-item').length;
+    key('Escape');
+    await waitFor(function () { return state() === 'playing'; }, 2500);
+    trace.epgClosed = state() === 'playing';
+    if (trace.rightPanel !== 'rightPanel' || trace.epgRows < 1 || !trace.epgClosed) return finish(false, 'epg');
+
+    // 9) 全屏键
+    var fs0 = calls.fullscreen;
+    key('F11', 'F11');
+    await waitFor(function () { return calls.fullscreen > fs0; }, 1500);
+    trace.f11Calls = calls.fullscreen > fs0;
+    if (!trace.f11Calls) return finish(false, 'fullscreen');
+
+    // 10) 版权受限提示: 官方页出现提示语 → 说明卡片; 提示消失 → 卡片收起
+    q('#official-copyright').style.display = '';
+    await waitFor(function () { var n = q('#lptv-signal-notice'); return n && n.classList.contains('on'); }, 5000);
+    trace.copyrightNotice = !!(q('#lptv-signal-notice') && q('#lptv-signal-notice').classList.contains('on'));
+    q('#official-copyright').style.display = 'none';
+    await waitFor(function () { var n = q('#lptv-signal-notice'); return n && !n.classList.contains('on'); }, 5000);
+    trace.copyrightCleared = !(q('#lptv-signal-notice') && q('#lptv-signal-notice').classList.contains('on'));
+    if (!trace.copyrightNotice || !trace.copyrightCleared) return finish(false, 'copyright');
+
+    // 11) 播放页控件：频道/首页/节目单按钮存在
     trace.playButtons = {
       ch: !!q('#lv-b-ch'), home: !!q('#lv-b-home'), epg: !!q('#lv-b-epg'), vol: !!q('#lv-b-vol')
     };
