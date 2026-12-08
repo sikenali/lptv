@@ -139,6 +139,10 @@
     trace.homePageCards = _hcards.length;
     trace.homeDots = _hdots.length;
     trace.homePrevNext = !!(q('#lv-home-prev') && q('#lv-home-next'));
+    // 翻页导轨: 竖向排列 + 页码滑块 + 首页标签滑动指示条
+    trace.homePagerVertical = q('.lv-home-pager') ? getComputedStyle(q('.lv-home-pager')).flexDirection === 'column' : false;
+    trace.homePageSlider = !!q('#lv-home-page-slider');
+    trace.homeTabInd = q('#lv-home-tabs .lv-tab-ind') ? getComputedStyle(q('#lv-home-tabs .lv-tab-ind')).display : '';
     var _hc = q('#lv-home-cards');
     trace.homeNoOverflow = _hc ? (_hc.scrollWidth <= _hc.clientWidth + 2) : false;
     // 设计稿 cd01-8: 未选中卡片平涂 rgba(17,24,39,.92) + 1px 内描边
@@ -300,7 +304,8 @@
     trace.darkSwLogoBg = q('#lv-sw-info-logo') ? getComputedStyle(q('#lv-sw-info-logo')).backgroundColor : '';
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
-        !trace.homePrevNext || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
+        !trace.homePrevNext || !trace.homePagerVertical || !trace.homePageSlider ||
+        trace.homeTabInd === 'none' || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
         !trace.homeTabFocus || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skylineOk ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' ||
@@ -345,6 +350,9 @@
     // Task 7: 右侧面板 + 三 tab 切换 (播放/快捷键/关于), 保留现有开关
     trace.setOpts = document.querySelectorAll('.lv-set-opt').length;
     trace.setClose = !!q('#lv-set-close');
+    // 新增播放设置: 返回首页断开播放开关; 设置标签滑动指示条
+    trace.discRow = !!q('#lptv-s-disc');
+    trace.setTabInd = q('#lv-set-opts .lv-tab-ind') ? getComputedStyle(q('#lv-set-opts .lv-tab-ind')).display : '';
     // 设计稿 917-a: 面板 620 / 选项 52 (用户要求放大)
     trace.setPanelW = q('#lptv-settings .lv-set-card-wrap').offsetWidth;
     trace.setOptH = q('.lv-set-opt') ? q('.lv-set-opt').offsetHeight : 0;
@@ -442,7 +450,8 @@
     // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示手型, 否则悬停顶部
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
     trace.stripGrabCursor = _cur('.lv-drag-strip');
-    if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.panePlay ||
+    if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.discRow ||
+        trace.setTabInd === 'none' || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 52 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||
         !trace.noGroupTitle || !trace.panelBackHome || !trace.sceneFull ||
