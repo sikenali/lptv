@@ -358,6 +358,10 @@
     trace.setClose = !!q('#lv-set-close');
     // 新增播放设置: 返回首页断开播放开关; 设置标签滑动指示条
     trace.discRow = !!q('#lptv-s-disc');
+    // 断开播放行的图标不能与上一行(点击频道默认全屏)重复
+    var _setIcos = document.querySelectorAll('#lptv-sec-play .lv-set-row .lv-set-ico');
+    trace.discIconUnique = _setIcos.length >= 3 &&
+      _setIcos[2].innerHTML !== _setIcos[1].innerHTML && _setIcos[2].innerHTML.length > 0;
     trace.setTabInd = q('#lv-set-opts .lv-tab-ind') ? getComputedStyle(q('#lv-set-opts .lv-tab-ind')).display : '';
     // 设计稿 917-a: 面板 620 / 选项 52 (用户要求放大)
     trace.setPanelW = q('#lptv-settings .lv-set-card-wrap').offsetWidth;
@@ -457,6 +461,7 @@
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
     trace.stripGrabCursor = _cur('.lv-drag-strip');
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.discRow ||
+        !trace.discIconUnique ||
         trace.setTabInd === 'none' || !trace.panePlay ||
         !trace.setTabByKey || trace.setPanelW !== 620 || trace.setOptH !== 52 ||
         !trace.paneKeys || !trace.panePlayHidden || !trace.autoplayKept || !trace.settingsClosed ||

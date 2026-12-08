@@ -4185,7 +4185,9 @@
     volMuted: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M22 9l-1.5-1.5L18 10l-2.5-2.5L14 9l2.5 2.5L14 14l1.5 1.5L18 13l2.5 2.5L22 14l-2.5-2.5L22 9z"/></svg>',
     volHint: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/><path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
     volMutedHint: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M22 9l-1.5-1.5L18 10l-2.5-2.5L14 9l2.5 2.5L14 14l1.5 1.5L18 13l2.5 2.5L22 14l-2.5-2.5L22 9z"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>'
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>',
+    // "播放界面返回主页时断开播放"专用: 电源断开图标, 不与上面的主页图标重复
+    power: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 3v9"/><path d="M7.05 6.05a8 8 0 1 0 9.9 0"/></svg>'
   };
 
   /* 网页播放器(iframe 模型, __lptvBridge): 官方页在 #lptv-iframe 内, 顶层
@@ -4365,7 +4367,7 @@
               '<span class="lv-set-txt"><span class="lv-set-title-t">点击频道默认全屏播放</span>' +
                 '<span class="lv-set-desc">点击频道时自动进入全屏</span></span>' +
               '<input type="checkbox" id="lptv-s-clickfs"></label>' +
-            '<label class="lv-set-row"><span class="lv-set-ico">' + RI.home + '</span>' +
+            '<label class="lv-set-row"><span class="lv-set-ico">' + RI.power + '</span>' +
               '<span class="lv-set-txt"><span class="lv-set-title-t">播放界面返回主页时断开播放</span>' +
                 '<span class="lv-set-desc">开启：返回首页即停止播放；关闭（默认）：返回后静音继续播放</span></span>' +
               '<input type="checkbox" id="lptv-s-disc"></label>' +
