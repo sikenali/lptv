@@ -510,12 +510,14 @@
   var waitHidden=false;
   // 播放中 xpra 客户端会频繁增删/替换窗口 DOM(改尺寸/换帧), 单次 MutationObserver
   // 回调可能正好落在窗口元素被替换的瞬间 → 严格判定为空 → 立刻盖回启动动画,
-  // 随后又撤掉, 表现"播放画面反复闪加载"。这里要求"连续 ~1200ms 都看不到窗口"
-  // 才真正盖回, 避免瞬时 DOM 抖动/换帧间隙造成闪烁。
+  // 随后又撤掉, 表现"播放画面反复闪加载"。这里要求"连续 ~2500ms 都看不到窗口"
+  // 才真正盖回: 窗口尺寸/位置校正、换帧重建窗口 DOM 的间隙可能超过 1.2s,
+  // 1.2s 去抖仍会周期性闪 loading。2.5s 对真实掉线只晚一拍, 但能彻底吸收
+  // 几何校正造成的窗口替换抖动。
   var noWindowSince=0;
   function coverWaitDebounced(){
     if(!noWindowSince) noWindowSince=Date.now();
-    if(Date.now()-noWindowSince>=1200 && waitHidden) {
+    if(Date.now()-noWindowSince>=2500 && waitHidden) {
       try{ console.log('[LPTV-wrap] cover wait t='+(Date.now()-t0)+'ms noWindow='+(Date.now()-noWindowSince)+'ms'); }catch(e){}
       showWait();
     }

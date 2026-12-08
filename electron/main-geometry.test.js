@@ -16,6 +16,33 @@ const END = MAIN.indexOf('// 把给定区域收敛成居中的 16:9 矩形');
 assert.ok(START >= 0 && END > START, 'geometry block found');
 const BLOCK = MAIN.slice(START, END);
 
+// 画布尺寸来源：CDE 桌面必须优先 xpra 客户端画布（用户实际可见区域），而不是
+// X 虚拟屏。否则窗口按更大的坐标系居中/铺满，客户端只显示左上角 → 偏移/裁切，
+// 且 3s 几何断言与客户端钳制互相拉扯 → 尺寸振荡/反复 loading。
+const S_START = MAIN.indexOf('function queryActualScreenSize');
+const S_END = MAIN.indexOf('function displayBounds');
+assert.ok(S_START >= 0 && S_END > S_START, 'screen size block found');
+const SIZE_BLOCK = MAIN.slice(S_START, S_END);
+
+function loadScreenSize(opts) {
+  const ctx = {
+    IS_CONTAINER: opts.container !== false,
+    getXpraClient: () => opts.client,
+    clientMode: () => opts.mode,
+    require: () => ({
+      execSync: () => {
+        if (opts.noX) throw new Error('X query should not run');
+        return 'dimensions:    ' + opts.x.w + 'x' + opts.x.h + ' pixels';
+      },
+    }),
+    process: { env: {} },
+    console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(SIZE_BLOCK, ctx, { filename: 'main-screen-size.js' });
+  return ctx;
+}
+
 function loadGeometry(opts) {
   const ctx = {
     displayBounds: () => opts.bounds,
@@ -83,6 +110,24 @@ test('窗口位置钳制：越界左上回到屏内', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
   const r = g.clampRectPos({ x: -100, y: -80, w: 1000, h: 600 }, full);
   assert.deepEqual(plain(r), { x: 0, y: 0, w: 1000, h: 600 });
+});
+
+test('CDE 桌面：画布尺寸优先取 xpra 客户端内容区（不是 X 虚拟屏）', () => {
+  const g = loadScreenSize({
+    client: { w: 1706, h: 840, display: 'Chromium', ua: 'Mozilla/5.0 Chrome' },
+    mode: 'desktop',
+    noX: true,
+  });
+  assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1706, h: 840 });
+});
+
+test('智慧屏：画布尺寸仍以 X 虚拟屏为准（客户端 screen 可能陈旧）', () => {
+  const g = loadScreenSize({
+    client: { w: 360, h: 760 },
+    mode: 'smart',
+    x: { w: 1280, h: 720 },
+  });
+  assert.deepEqual(plain(g.queryActualScreenSize()), { w: 1280, h: 720 });
 });
 
 test('窗口位置钳制：越界右下回到屏内', () => {

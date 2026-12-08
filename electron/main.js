@@ -519,12 +519,21 @@ function isChromiumXpraClient(c) {
 // 因此全屏/最大化的目标尺寸不能依赖 Electron 缓存，须直接查询 X 服务器：
 // xpra 客户端真实屏幕 (首选) → xrandr → xdpyinfo → Electron 缓存 → env 兜底。
 function queryActualScreenSize() {
-  // 容器：实际 X 显示尺寸优先。xpra 的 resize-display=yes 会把虚拟屏跟随客户端
-  // 画布；而 xpra info 的 client.screen.0.size 可能仍是设备屏幕（手机竖屏
-  // 360x760）或握手时的旧尺寸，实际画布却是横屏 800x320。若用客户端尺寸建窗，
-  // 会得到竖屏窗口，在横屏画布中被裁掉 → 移动端"没有画面"/大片空白。
-  // xdpyinfo/xrandr 读的是服务端真实虚拟屏（已随客户端画布 resize），权威。
+  // 容器：CDE 桌面优先用 xpra 客户端画布尺寸。用户实际看到/能操作的是客户端
+  // 浏览器内容区（client.screen.0.size，通常比 X 虚拟屏矮一个标题栏/工作区，
+  // 也可能比 X 屏窄）。若按 X 虚拟屏尺寸铺满/居中：
+  //   - 窗口按更大的坐标系定位，客户端只显示左上角 → 窗口偏移/右侧裁切；
+  //   - 3s 几何断言反复把窗口设到 X 屏尺寸，客户端再钳回画布 → 尺寸振荡，
+  //     表现为反复闪 LPTV loading。
+  // 智慧屏/移动端仍以 X 虚拟屏为准：xpra info 的 client screen 可能仍是设备
+  // 屏幕（手机竖屏 360x760）或握手旧尺寸，实际画布却是横屏 800x320。
   if (IS_CONTAINER) {
+    try {
+      const c = getXpraClient();
+      if (c && c.w > 0 && c.h > 0 && clientMode(c) === 'desktop') {
+        return { w: c.w, h: c.h };
+      }
+    } catch (e) {}
     try {
       const { execSync } = require('child_process');
       const out = execSync('xdpyinfo 2>/dev/null | grep dimensions',
@@ -760,10 +769,16 @@ function fsDiag(tag, extra) {
   try {
     const s = screen.getPrimaryDisplay();
     const b = win && !win.isDestroyed() ? win.getBounds() : null;
+    let canvas = null;
+    try {
+      const c = getXpraClient();
+      if (c && c.w > 0 && c.h > 0) canvas = { w: c.w, h: c.h };
+    } catch (e) {}
     const line = {
       t: new Date().toISOString(), tag,
       disp: { x: s.bounds.x, y: s.bounds.y, w: s.bounds.width, h: s.bounds.height },
       work: { x: s.workArea.x, y: s.workArea.y, w: s.workArea.width, h: s.workArea.height },
+      canvas,
       origin: winOrigin ? { x: winOrigin.x, y: winOrigin.y } : null,
       win: b ? { x: b.x, y: b.y, w: b.width, h: b.height } : null,
       isContainer: !!IS_CONTAINER,

@@ -6238,6 +6238,13 @@
       return;
     }
     var desktop = !!(window.lptv && !isTv());
+    // 兜底：CDE/容器桌面即使 window.lptv 尚未就绪（提前注入/隔离世界时序），
+    // 也按"铺满视口"处理，而不是走智慧屏的居中分支。居中分支会按 window.innerWidth
+    // 计算 left/top，一旦视口宽于客户端实际画布就会整体右移/下移（CDE 错位）。
+    try {
+      if (!desktop && window.__LPTV_ENV && window.__LPTV_ENV.container === true &&
+          window.__LPTV_ENV.smart !== true && !IS_MOBILE) desktop = true;
+    } catch (e) {}
     // 用 zoom 做等比缩放: 文字按缩放后尺寸重栅格化 → 不发虚。transform:scale 会把
     // 整个画布当一张图缩放, 文字不重栅格化 → 模糊(软件合成下尤甚, 且非等比还会拉伸)。
     // zoom 双值(非等比)本 Chromium 不支持, 故:
