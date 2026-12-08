@@ -48,6 +48,7 @@ function loadGeometry(opts) {
     displayBounds: () => opts.bounds,
     getXpraClient: () => opts.client,
     clientMode: () => opts.mode,
+    st: opts.st || { fsUserExit: false },
     Math,
     console,
   };
@@ -59,8 +60,14 @@ function loadGeometry(opts) {
 const full = { x: 0, y: 0, w: 1920, h: 1200 };
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
-test('CDE 桌面：固定 1280×720、16:9、居中（固定尺寸但可拖动）', () => {
+test('CDE 桌面：默认铺满客户端画布（零底部/右侧多余）', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
+  const r = g.containerWinRect(full);
+  assert.deepEqual(plain(r), full);
+});
+
+test('CDE 桌面：F11 显式退出全屏后固定 1280×720、16:9、居中', () => {
+  const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop', st: { fsUserExit: true } });
   const r = g.containerWinRect(full);
   assert.equal(r.h, 720);
   assert.equal(r.w, 1280);
@@ -68,7 +75,7 @@ test('CDE 桌面：固定 1280×720、16:9、居中（固定尺寸但可拖动�
   assert.equal(r.y, 240);
 });
 
-test('CDE 桌面：小画布（1280x720）固定窗口=整屏，不被缩到 75%', () => {
+test('CDE 桌面：小画布（1280x720）铺满=整屏，不被缩到 75%', () => {
   const g = loadGeometry({ bounds: { x: 0, y: 0, w: 1280, h: 720 }, client: {}, mode: 'desktop' });
   const r = g.containerWinRect({ x: 0, y: 0, w: 1280, h: 720 });
   assert.deepEqual(plain(r), { x: 0, y: 0, w: 1280, h: 720 });
@@ -89,17 +96,18 @@ test('客户端未连接 + 小画布：按整屏兜底（智慧屏首开行为�
   assert.deepEqual(plain(g.containerWinRect({ x: 0, y: 0, w: 1280, h: 720 })), { x: 0, y: 0, w: 1280, h: 720 });
 });
 
-test('客户端未连接 + 大画布：按固定 1280×720 窗口几何兜底', () => {
+test('客户端未连接 + 大画布：铺满画布兜底（CDE 首开不露边）', () => {
   const g = loadGeometry({ bounds: full, client: null, mode: '' });
   const r = g.containerWinRect(full);
-  assert.equal(r.w, 1280);
-  assert.equal(r.h, 720);
+  assert.deepEqual(plain(r), full);
 });
 
-test('超宽屏：固定 1280×720 居中（不再按 75% 放大编码区域）', () => {
+test('超宽屏：默认铺满画布（F11 退出后才回到 1280×720 居中）', () => {
   const b = { x: 0, y: 0, w: 3372, h: 1308 };
   const g = loadGeometry({ bounds: b, client: {}, mode: 'desktop' });
-  const r = g.containerWinRect(b);
+  assert.deepEqual(plain(g.containerWinRect(b)), b);
+  const g2 = loadGeometry({ bounds: b, client: {}, mode: 'desktop', st: { fsUserExit: true } });
+  const r = g2.containerWinRect(b);
   assert.equal(r.h, 720);
   assert.equal(r.w, 1280);
   assert.equal(r.x, 1046);
@@ -145,8 +153,15 @@ test('窗口位置钳制：越界右下回到屏内', () => {
   assert.deepEqual(plain(r), { x: 920, y: 600, w: 1000, h: 600 });
 });
 
-test('desktopWindowRect 返回钳制后的固定 1280×720 窗口', () => {
+test('desktopWindowRect 返回默认铺满的窗口（F11 退出后才钳回固定窗口）', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
   const r = g.desktopWindowRect(full);
-  assert.deepEqual(plain(r), { x: 320, y: 240, w: 1280, h: 720 });
+  assert.deepEqual(plain(r), full);
+  const g2 = loadGeometry({ bounds: full, client: {}, mode: 'desktop', st: { fsUserExit: true } });
+  assert.deepEqual(plain(g2.desktopWindowRect(full)), { x: 320, y: 240, w: 1280, h: 720 });
+});
+
+test('fixedDesktopRect 保留固定 1280×720 恢复几何', () => {
+  const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
+  assert.deepEqual(plain(g.fixedDesktopRect(full)), { x: 320, y: 240, w: 1280, h: 720 });
 });

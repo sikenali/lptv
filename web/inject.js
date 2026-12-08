@@ -385,7 +385,7 @@
     // 帧率/quality 侧平衡。
     var vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
     var vW = vw, vH = vh, vL = 0, vT = 0;
-    var key = vW + "x" + vH + "@" + vL + "," + vT + "|" + cfg.fit;
+    var key = vW + "x" + vH + "@" + vL + "," + vT + "|" + cfg.fit + "|" + (isTv() ? "tv" : "desk");
     // 值未变化不重写: 保活每 3s 调 styleOfficial, 若无条件 setProperty 即使值相同
     // 也触发 style 失效 → 重排/重绘 → xpra 捕获差异重编码 → 周期性卡顿。仅在
     // video 元素变化(官方换台替换 <video>)或尺寸/fit 变化时重写。
@@ -404,6 +404,10 @@
     v.style.setProperty("transform", "none", "important");
     v.style.setProperty("z-index", "2147483001", "important");
     v.style.setProperty("object-fit", cfg.fit === "cover" ? "cover" : (cfg.fit === "fill" ? "fill" : "contain"), "important");
+    // 官方播放器给 video/容器设 cursor:none。CDE/桌面（非智慧屏）显式恢复默认
+    // 指针，避免播放区域看不到鼠标；智慧屏保持官方值（圆环/空闲隐藏用 !important）。
+    if (!isTv()) v.style.setProperty("cursor", "default", "important");
+    else v.style.removeProperty("cursor");
     v.style.setProperty("background", "#000", "important");
     v.style.setProperty("max-width", "none", "important");
     v.style.setProperty("max-height", "none", "important");
@@ -1286,6 +1290,10 @@
     font-family:Inter,"Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC","WenQuanYi Micro Hei",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
     color:var(--tx);font-size:calc(13.0px * var(--fs-scale));line-height:1.6;
+    /* CDE/桌面显式 default: 官方播放器给 video/容器设 cursor:none, 若被继承或
+       远程 X 光标同步成 none, 客户端在播放区域会看不到指针。显式 default 让
+       整层始终解析为系统默认箭头；智慧屏圆环/空闲隐藏用 !important 覆盖, 不受影响。 */
+    cursor:default;
     overflow:hidden;user-select:none}
   /* 深色主题: 液态玻璃 = 渐变透色底 + 发丝描边 + 顶边高光 + 投影。硬件合成
      保留静态 backdrop blur(设计稿质感); 软件合成(.perf, xpra/盒子)关掉 blur,
@@ -1580,7 +1588,7 @@
   #lptv-root.perf .lv-home-tips{backdrop-filter:none;-webkit-backdrop-filter:none}
 
   /* 播放界面 (状态2/3) — 设计稿 d9c-1: 液态玻璃信息层 + 玻璃控制栏 */
-  #lptv-view-playing{position:absolute;inset:0;flex-direction:column;overflow:hidden;background:transparent}
+  #lptv-view-playing{position:absolute;inset:0;flex-direction:column;overflow:hidden;background:transparent;cursor:default}
   /* 播放画面顶部渐变区 = 窗口拖动手柄 (重写后无可见顶栏, 顶部组件即此渐变条):
      悬停出现小手光标, 按住拖动窗口。pointer-events:auto 让小手/拖动生效;
      事件仍冒泡到根, 悬停呼出控制栏/双击全屏不受影响。 */
