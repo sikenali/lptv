@@ -139,9 +139,8 @@
     trace.homePageCards = _hcards.length;
     trace.homeDots = _hdots.length;
     trace.homePrevNext = !!(q('#lv-home-prev') && q('#lv-home-next'));
-    // 翻页导轨: 竖向排列 + 页码滑块 + 首页标签滑动指示条
+    // 翻页导轨: 竖向排列 + 首页标签滑动指示条 (页码元素保持原样)
     trace.homePagerVertical = q('.lv-home-pager') ? getComputedStyle(q('.lv-home-pager')).flexDirection === 'column' : false;
-    trace.homePageSlider = !!q('#lv-home-page-slider');
     trace.homeTabInd = q('#lv-home-tabs .lv-tab-ind') ? getComputedStyle(q('#lv-home-tabs .lv-tab-ind')).display : '';
     var _hc = q('#lv-home-cards');
     trace.homeNoOverflow = _hc ? (_hc.scrollWidth <= _hc.clientWidth + 2) : false;
@@ -304,7 +303,7 @@
     trace.darkSwLogoBg = q('#lv-sw-info-logo') ? getComputedStyle(q('#lv-sw-info-logo')).backgroundColor : '';
     try { trace.selfTest = window.__lptvSelfTest ? window.__lptvSelfTest() : null; } catch (e) { trace.selfTest = null; }
     if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
-        !trace.homePrevNext || !trace.homePagerVertical || !trace.homePageSlider ||
+        !trace.homePrevNext || !trace.homePagerVertical ||
         trace.homeTabInd === 'none' || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
         !trace.homeTabFocus || !trace.homeFavEmpty ||
         !trace.tabByKey || !trace.topOk || !trace.skylineOk ||
