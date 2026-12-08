@@ -196,14 +196,22 @@
     // (此前 boot 抛错 → 15s 兜底计时器永远不建 → 用户看到永久卡启动动画)
     setTimeout(removeBootmask, 20000);
   }
-  function removeBootmask() {
+  function removeBootmask(instant) {
     var m = document.getElementById("lptv-bootmask");
     var st = document.getElementById("lptv-bootmask-style");
     if (m) {
-      try { m.style.transition = "opacity .6s"; m.style.opacity = "0"; } catch (e) {}
-      setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 700);
+      if (instant) {
+        // splash 盖在上面时直接撤（不可见），不留 0.6s 淡出尾巴盖住首页。
+        try { if (m.parentNode) m.parentNode.removeChild(m); } catch (e) {}
+      } else {
+        try { m.style.transition = "opacity .6s"; m.style.opacity = "0"; } catch (e) {}
+        setTimeout(function () { if (m.parentNode) m.parentNode.removeChild(m); }, 700);
+      }
     }
-    if (st) setTimeout(function () { if (st.parentNode) st.parentNode.removeChild(st); }, 800);
+    if (st) {
+      if (instant) { try { if (st.parentNode) st.parentNode.removeChild(st); } catch (e) {} }
+      else setTimeout(function () { if (st.parentNode) st.parentNode.removeChild(st); }, 800);
+    }
   }
 
   /* ================= Hook: 拦截 get_live_info → playUrl ================= */
@@ -367,6 +375,8 @@
       // loadeddata/playing，切换态永远等不到进入播放态 (桌面点频道卡在注水动画)。
       bindVideoEvents();
       styleOfficial();
+      // 官方换台/重建播放器后可能重新写回 cursor:none → 补一次桌面指针兜底。
+      enforceDesktopCursor();
     }
   }
 
@@ -677,6 +687,9 @@
     ensureCover();
     acquireOfficial();
     styleOfficial();
+    // 官方播放器可能在任何时候把 cursor:none 写回 inline（换台/重建播放器/悬停），
+    // 低频补一次桌面指针兜底，保证 CDE 播放区鼠标始终可见。
+    enforceDesktopCursor();
     var v = lptv.video;
     if (!v) return;
     // 首页抑制/断开期间兜底暂停: 官方播放器可能在 playing 事件丢失/延迟后才起播,
@@ -1321,6 +1334,13 @@
   /* 智慧屏 Electron：xpra 客户端层已注入圆环覆盖层（唯一指针），远端文档必须
      cursor:none，否则远端 PNG 光标会与客户端圆环叠加成两颗指针。CDE/桌面不加。 */
   html.lptv-tv-ring, html.lptv-tv-ring *{cursor:none!important}
+  /* CDE/桌面：官方播放器给 video/容器/遮罩层设 cursor:none。只把 #lptv-root 自身
+     设成 default 不够 —— 官方 DOM 在 #lptv-root 之外，播放区仍解析为 none，xpra
+     把远程 X 光标同步成"无"，客户端整个播放画面看不到鼠标（用户反馈"CDE 播放区
+     看不到鼠标"）。桌面模式给官方 DOM 强制 default，并用 :not 排除本应用 UI 层，
+     保留 #lptv-root 内的 pointer/grab 光标。智慧屏模式不加此类（走 tv-ring none）。 */
+  html.lptv-desk-cursor{cursor:default!important}
+  html.lptv-desk-cursor *:not(#lptv-root):not(#lptv-root *){cursor:default!important}
   /* 鼠标/遥控指针空闲隐藏: 1.5s 不操作后整页 cursor:none (包括官方视频层/按钮),
      移动/按下立即恢复。xpra 会把远程 X 光标同步给客户端, 因此 CDE/智慧屏都生效。 */
   html.lptv-cursor-hidden, html.lptv-cursor-hidden *{cursor:none!important}
@@ -4289,6 +4309,7 @@
       }
     } else {
       try { console.log('[LPTV-inject] isTv()=false → 保持系统鼠标指针 (CDE/桌面)'); } catch (e) {}
+      enforceDesktopCursor();
     }
     var style = el("style", { id: "lptv-style" });
     style.textContent = CSS;
@@ -4649,6 +4670,26 @@
     if (ov && typeof ov.smart === 'boolean') return window.__lptvBridge === true || ov.smart;
     return window.__lptvBridge === true ||
            !!(window.__LPTV_ENV && (window.__LPTV_ENV.smart === true || window.__LPTV_ENV.isTv === true));
+  }
+
+  /* CDE/桌面鼠标指针兜底：官方播放器会给 video/容器/遮罩写 cursor:none（部分版本
+     是 inline !important，CSS 规则压不过）。桌面模式在官方 DOM 上补 inline default
+     !important —— 只扫带 inline cursor 的元素，代价很小；#lptv-root 子树跳过，避免
+     覆盖本应用自己的 pointer/grab 光标。智慧屏不执行（走圆环/空闲隐藏）。 */
+  function enforceDesktopCursor() {
+    if (isTv()) return;
+    try { document.documentElement.classList.add("lptv-desk-cursor"); } catch (e) {}
+    try {
+      var root = lptv.ui && lptv.ui.root;
+      var els = document.querySelectorAll('[style*="cursor"]');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (root && (el === root || root.contains(el))) continue;
+        if (el.style && el.style.getPropertyValue("cursor") === "none") {
+          el.style.setProperty("cursor", "default", "important");
+        }
+      }
+    } catch (e) {}
   }
 
   /* ================= 面板 / 设置 ================= */
@@ -5853,6 +5894,14 @@
     }
     try { console.log('[LPTV-home] render ' + Math.round(performance.now() - _rht) + 'ms cards=' +
       view.querySelectorAll('.lv-card').length + ' logos=' + Object.keys(lptv.logoCache).length); } catch (e) {}
+    // 首页首帧就绪 → 通知 splash 立即淡出（跨隔离世界用 DOM 事件）。splash 的
+    // 260ms 轮询会被官方页阻塞脚本饿死几秒；这里在首帧渲染完成后同步派发，
+    // 让合成层的 opacity 过渡先开始，启动不必等轮询恢复。
+    if (firstPaint && !lptv._homeReadyFired && view.querySelectorAll('.lv-card').length &&
+        lptv.ui && lptv.ui.root && lptv.ui.root.getAttribute('data-state') === 'home') {
+      lptv._homeReadyFired = true;
+      try { window.dispatchEvent(new CustomEvent('lptv:home-ready')); } catch (e) {}
+    }
   }
 
   /* 设计稿播放界面 (状态2/3): 更新频道信息 + 绑定控制栏按钮 */
@@ -5964,7 +6013,14 @@
         if (_nav && _nav.key === "leftPanel") _nav.idx = _curIdx;
       }
     }
-    lptv.channels.forEach(function (c) { getLogoDataUri(c.pid); });
+    // 台标: 只加载当前列表实际渲染的项；其余频道由首页的 60ms 预热补齐。
+    // 此前每次打开面板都一次性请求全部 59 张（IPC+base64），弱核主线程会被
+    // 这一波请求打满 → 面板打开瞬间卡顿。
+    var _logoSeen = {};
+    listEl.querySelectorAll(".lv-left-item[data-pid]").forEach(function (it) {
+      var pid = it.getAttribute("data-pid");
+      if (pid && !_logoSeen[pid]) { _logoSeen[pid] = 1; getLogoDataUri(pid); }
+    });
     // 页码指示随滚动位置更新 (设计稿 "N / M 页"; 每页按 12 行计)
     if (!listEl._pageBound) {
       listEl._pageBound = true;
@@ -6664,7 +6720,10 @@
           var homeReady = uiState === "home" && !!document.querySelector("#lptv-view-home .lv-card");
           var v = lptv.video;
           var playReady = uiState === "playing" && !!(v && v.readyState >= 2 && v.videoWidth > 0);
-          if (splash || homeReady || playReady) removeBootmask();
+          // splash 在场时黑幕被完全盖住，直接撤（instant），避免它 0.6s 淡出尾巴
+          // 在 splash 淡出后继续盖着首页；否则走淡出。
+          if (splash) removeBootmask(true);
+          else if (homeReady || playReady) removeBootmask();
         } catch (e) {}
       }, 600);
     } catch (e) {}
@@ -6745,11 +6804,15 @@
         if (smartElectron) {
           de.classList.add('lptv-tv-ring');
           de.classList.remove('lptv-tv-cursor');
+          de.classList.remove('lptv-desk-cursor');
         } else {
           de.classList.remove('lptv-tv-ring');
+          de.classList.remove('lptv-desk-cursor');
           if (window.__lptvBridge) de.classList.add('lptv-tv-cursor');
         }
       }
+      // 切回 CDE/桌面时重新补官方 DOM 的 cursor:default（切到智慧屏时上面已移除）。
+      enforceDesktopCursor();
       // 智慧屏默认 cover；从桌面切到智慧屏时补一次（桌面默认 contain）。
       if (smartElectron && cfg.fit === 'contain') {
         cfg.fit = 'cover';

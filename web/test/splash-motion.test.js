@@ -27,6 +27,14 @@ test('splash: 减少动态效果时三色环仍旋转, 只停呼吸光晕', () =
   assert.match(src, /animation:lxTipHue 3\.6s linear infinite/);
 });
 
+test('splash: 首页首帧就绪事件可立即淡出（不等轮询被官方页阻塞）', () => {
+  const splash = read('splash.js');
+  const inject = read('inject.js');
+  assert.match(splash, /addEventListener\('lptv:home-ready'/);
+  assert.match(splash, /fadeSplash\('home-ready',\s*true\)/);
+  assert.match(inject, /dispatchEvent\(new CustomEvent\(["']lptv:home-ready["']\)\)/);
+});
+
 test('splash: 中心 logo 不垫白底, 并放大到 64px', () => {
   const src = read('splash.js');
   const line = src.match(/\.lptv-wave-ring \.num img\{[^']*/)[0];

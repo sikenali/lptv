@@ -259,6 +259,50 @@
   var t0 = Date.now();
   var splashLogged = false;
   var tipUpdated = false;
+  var faded = false;
+  /* 淡出: 抽成函数, 供轮询与 inject 的"首页首帧就绪"事件共用。
+     关键: 首页就绪事件在主世界派发, 隔离世界监听 → 立即同步加 lptv-out class,
+     合成层的 opacity 过渡先跑起来; 不再依赖 260ms 轮询 —— 官方页的阻塞脚本
+     会把轮询饿死几秒, 之前启动因此停在 splash 4s+。 */
+  function fadeSplash(reason, immediate) {
+    if (faded || !mask) return;
+    faded = true;
+    try { console.log('[LPTV-splash] fade t=' + (Date.now() - t0) + 'ms (' + reason + ')'); } catch (e) {}
+    var m = mask;
+    mask = null;
+    var beginFade = function () {
+      try { m.classList.add('lptv-out'); } catch (e) {}
+    };
+    // immediate: 首页首帧就绪事件里同步加 class —— 官方页随后若阻塞主线程，
+    // opacity 过渡已在合成层排队，启动不必等阻塞结束后的定时器。
+    // 非 immediate: 等首页真正绘出一帧(两个 rAF)再淡出, 并给 xpra 编码/客户端
+    // 解码留余量; quick 模式再多等 250ms 让首页内容完成首帧合成。
+    var settle = immediate ? 0 : (CFG.quick ? 250 : 0);
+    if (immediate) {
+      beginFade();
+    } else {
+      setTimeout(function () {
+        try { requestAnimationFrame(function () { requestAnimationFrame(beginFade); }); }
+        catch (e) { beginFade(); }
+      }, settle);
+    }
+    setTimeout(function () {
+      try { if (m.parentNode) m.parentNode.removeChild(m); } catch (e) {}
+      try {
+        var dE = document.documentElement;
+        if (dE) dE.classList.remove('lptv-splash-lock');
+      } catch (e) {}
+      try { var s = document.getElementById('lptv-splash-style'); if (s && s.parentNode) s.parentNode.removeChild(s); } catch (e) {}
+      try { window.__lptvSplash = false; } catch (e) {}
+      window.dispatchEvent(new CustomEvent('lptv:player-ready'));
+    }, settle + 950);
+  }
+  // inject 首页首帧就绪(卡片已渲染) → 立即淡出 (quick 模式直达首页)。
+  try {
+    window.addEventListener('lptv:home-ready', function () {
+      if (CFG.quick) fadeSplash('home-ready', true);
+    });
+  } catch (e) {}
   var timer = setInterval(function () {
     var el = Date.now() - t0;
     // 启动超过 8s 仍未就绪: 文案从"正在路上"切到"正在加载频道", 让等待有进展感,
@@ -304,30 +348,7 @@
     }
     if (mask && fadeNow) {
       clearInterval(timer);
-      try { console.log('[LPTV-splash] fade t=' + el + 'ms'); } catch (e) {}
-      var m = mask;
-      mask = null;
-      var beginFade = function () {
-        try { m.classList.add('lptv-out'); } catch (e) {}
-      };
-      // 等首页真正绘出一帧(两个 rAF)再淡出, 并给 xpra 编码/客户端解码留余量:
-      // 淡出瞬间底下若仍是空白底色 → 白屏。quick 模式再多等 250ms 让首页内容
-      // 完成首帧合成(智慧屏走 xpra 投屏, 本地绘制到远端出帧有额外延迟)。
-      var settle = CFG.quick ? 250 : 0;
-      setTimeout(function () {
-        try { requestAnimationFrame(function () { requestAnimationFrame(beginFade); }); }
-        catch (e) { beginFade(); }
-      }, settle);
-      setTimeout(function () {
-        try { if (m.parentNode) m.parentNode.removeChild(m); } catch (e) {}
-        try {
-          var dE = document.documentElement;
-          if (dE) dE.classList.remove('lptv-splash-lock');
-        } catch (e) {}
-        try { var s = document.getElementById('lptv-splash-style'); if (s && s.parentNode) s.parentNode.removeChild(s); } catch (e) {}
-        try { window.__lptvSplash = false; } catch (e) {}
-        window.dispatchEvent(new CustomEvent('lptv:player-ready'));
-      }, settle + 950);
+      fadeSplash('auto');
       return;
     }
     /* 兜底：inject.js 的 15s 黑幕也会自己消失，这里不重复管理 */
