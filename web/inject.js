@@ -2330,16 +2330,20 @@
   /* 首页新结构 (标签栏/分页/空态): 数值按 5a1-a */
   /* 浅色主题首页顶栏标签: 保持黑字白底 (与深色主题选中态一致), 不改成深底白字;
      只保留标签切换的滑动指示条动画。 */
+  /* 浅色主题未选中标签用淡墨底: 此前是 92% 白底, 与白色滑动指示条同色, 滑动
+     途中看起来像"背景滑块重复/多出一个胶囊"。淡墨底让白色指示条成为唯一的
+     选中胶囊, 滑动动画清晰且不再重复。 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab{
-    background:rgba(255,255,255,.92);color:rgb(15,23,42);
+    background:rgba(15,23,42,.06);color:rgb(15,23,42);
     border:1px solid rgba(15,23,42,.1);padding:11.67px 28.67px}
-  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab:hover{background:#fff}
+  #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab:hover{background:rgba(15,23,42,.10)}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tab.on{
     background:rgb(255,255,255);color:rgb(15,23,42);
     border:1px solid rgba(15,23,42,.1);padding:11.67px 28.67px;font-weight:700}
-  /* 指示条也保持白底 (带深色柔光, 滑动时仍可见动画), 不用全局浅色主题的蓝色指示条。 */
+  /* 指示条保持白底 (带深色柔光, 滑动时仍可见动画), 不用全局浅色主题的蓝色
+     指示条; 边框透明, 避免与选中标签自身的发丝边叠成"双层边框"。 */
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-tabs .lv-tab-ind{
-    background:rgb(255,255,255)!important;border-color:rgba(15,23,42,.12)!important;
+    background:rgb(255,255,255)!important;border-color:transparent!important;
     box-shadow:0 6px 18px rgba(15,23,42,.18)!important}
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-prev,
   #lptv-root[data-theme=light] #lptv-view-home .lv-home-next{
@@ -5519,6 +5523,26 @@
   function _gearIcon() {
     return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1-1.55 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34h0a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.55h0a1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v0a1.7 1.7 0 001.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg>';
   }
+  /* 顶栏主题/设置胶囊与中间 3 个标签胶囊同尺寸 (用户要求)。图标按钮默认比
+     2 字标签窄；这里按当前主题下标签的实际 offsetWidth/Height 同步。主题切换
+     会改变标签的 padding/边框, 所以 applyThemeCore 之后也必须重算。 */
+  function syncTopButtonSize() {
+    try {
+      var tabs = document.getElementById("lv-home-tabs");
+      var tab0 = tabs && tabs.querySelector(".lv-home-tab");
+      if (!tab0) return;
+      var w = tab0.offsetWidth, h = tab0.offsetHeight;
+      if (!w || !h) return;
+      var btns = document.querySelectorAll("#lv-theme-toggle,#lv-settings-btn");
+      Array.prototype.forEach.call(btns, function (b) {
+        b.style.width = w + "px";
+        b.style.height = h + "px";
+        b.style.padding = "0";
+        b.style.minWidth = "0";
+      });
+    } catch (e) {}
+  }
+  try { window.__lptvSyncTopButtons = syncTopButtonSize; } catch (e) {}
   /* 应用主题令牌: light=true 浅色, false 深色。只切属性/图标/持久化,
      不重建首页 —— 颜色全走令牌, 重建会打断过渡并丢滚动位置。 */
   function applyThemeCore(light) {
@@ -5530,6 +5554,8 @@
     saveCfg();
     var btn = document.getElementById("lv-theme-toggle");
     if (btn) btn.innerHTML = light ? _themeIcon("moon") : _themeIcon("sun");
+    // 浅色主题标签的 padding/边框比深色大 → 顶栏胶囊按新尺寸重算。
+    syncTopButtonSize();
   }
   /* 过渡期帧采样: 连续 3 帧 > 50ms 即永久降级 (cfg.motionLite), 供 CDE/智慧屏自保。 */
   var _mp = { raf: null, last: 0, frames: [], worst: 0, sum: 0, bad: 0 };
@@ -5902,6 +5928,8 @@
       lptv._homeReadyFired = true;
       try { window.dispatchEvent(new CustomEvent('lptv:home-ready')); } catch (e) {}
     }
+    // 顶栏主题/设置胶囊与中间标签同尺寸 (每次重建后重算)。
+    syncTopButtonSize();
   }
 
   /* 设计稿播放界面 (状态2/3): 更新频道信息 + 绑定控制栏按钮 */

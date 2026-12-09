@@ -16,6 +16,12 @@
   <div data-pid="600001803">CCTV-3 测试</div>
 </div>
 <video id="test-video" muted playsinline></video>
+<!-- 官方播放器 DOM stub：模拟官方给 video/容器/遮罩写 cursor:none（inline 与 class
+     两种）。桌面模式必须把它们压成 default，否则 xpra 会把远程 X 光标同步成"无"，
+     CDE 播放区看不到鼠标。 -->
+<div id="official-cursor-inline" style="position:absolute;left:0;top:0;width:1px;height:1px;cursor:none"></div>
+<div id="official-cursor-class" class="official-cursor-none" style="position:absolute;left:0;top:0;width:1px;height:1px"></div>
+<style>.official-cursor-none{cursor:none}</style>
 <script>
   var _pid = '600001859';
   var _tv = document.getElementById('test-video');
@@ -224,6 +230,16 @@
     trace.themeBtnIcon = !!q('#lv-theme-toggle svg');
     trace.setBtnIcon = !!q('#lv-settings-btn svg');
     trace.themeBtnW = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetWidth : 0;
+    // 主题/设置胶囊必须与中间 3 个标签胶囊同尺寸 (用户要求)。
+    var _tabSz = q('#lv-home-tabs .lv-home-tab');
+    trace.tabW = _tabSz ? _tabSz.offsetWidth : 0;
+    trace.tabH = _tabSz ? _tabSz.offsetHeight : 0;
+    trace.setBtnW = q('#lv-settings-btn') ? q('#lv-settings-btn').offsetWidth : 0;
+    trace.setBtnH = q('#lv-settings-btn') ? q('#lv-settings-btn').offsetHeight : 0;
+    trace.btnSizeMatch = Math.abs(trace.themeBtnW - trace.tabW) <= 2 &&
+      Math.abs(trace.themeBtnH - trace.tabH) <= 2 &&
+      Math.abs(trace.setBtnW - trace.tabW) <= 2 &&
+      Math.abs(trace.setBtnH - trace.tabH) <= 2;
     trace.hbtnLabels = document.querySelectorAll('.lv-hbtn-label').length;
     trace.topOk = (trace.topBrandLeft >= 0 && trace.topBrandLeft <= 200) &&
       trace.clockCenterOffset >= 0 && trace.clockCenterOffset <= 8 &&
@@ -242,7 +258,7 @@
       trace.themeBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.setBtnBg === 'rgba(255, 255, 255, 0.1)' &&
       trace.themeBtnRadius === '9999px' && trace.setBtnRadius === '9999px' &&
-      trace.themeBtnH >= 40 && trace.themeBtnW >= 70 &&
+      trace.themeBtnH >= 40 && trace.themeBtnW >= 70 && trace.btnSizeMatch &&
       trace.themeBtnText === '' && trace.setBtnText === '' &&
       trace.themeBtnIcon && trace.setBtnIcon && trace.themeIconW === '18' &&
       trace.themeBtnColor === 'rgb(255, 255, 255)' &&
@@ -271,7 +287,9 @@
         '.lv-home-tab, #lv-home-cards .lv-card, #lv-theme-toggle, .lv-home-page-dot, .lv-home-tips'));
       _animEls.forEach(function (el) { if (el) el.style.transition = 'none'; });
       root().setAttribute('data-theme', 'light');
+      if (window.__lptvSyncTopButtons) window.__lptvSyncTopButtons();
       trace.lightPanelImg = q('.lv-left-panel') ? getComputedStyle(q('.lv-left-panel')).backgroundImage : '';
+      trace.lightTabUnselBg = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).backgroundColor : '';
       trace.lightTabColor = q('.lv-home-tab:not(.on)') ? getComputedStyle(q('.lv-home-tab:not(.on)')).color : '';
       trace.lightTabBg = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).backgroundColor : '';
       trace.lightTabOnColor = q('.lv-home-tab.on') ? getComputedStyle(q('.lv-home-tab.on')).color : '';
@@ -281,6 +299,13 @@
       trace.lightTopBtnBg = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).backgroundColor : '';
       trace.lightThemeBtnColor = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).color : '';
       trace.lightTopBtnBorder = q('#lv-theme-toggle') ? getComputedStyle(q('#lv-theme-toggle')).borderTopWidth : '';
+      var _lt = q('#lv-home-tabs .lv-home-tab');
+      trace.lightTabW = _lt ? _lt.offsetWidth : 0;
+      trace.lightThemeBtnW = q('#lv-theme-toggle') ? q('#lv-theme-toggle').offsetWidth : 0;
+      trace.lightSetBtnW = q('#lv-settings-btn') ? q('#lv-settings-btn').offsetWidth : 0;
+      trace.lightBtnSizeMatch = trace.lightTabW > 0 &&
+        Math.abs(trace.lightThemeBtnW - trace.lightTabW) <= 2 &&
+        Math.abs(trace.lightSetBtnW - trace.lightTabW) <= 2;
       trace.lightClockColor = q('.lv-clock-time') ? getComputedStyle(q('.lv-clock-time')).color : '';
       trace.lightBrandDir = q('.lv-brand') ? getComputedStyle(q('.lv-brand')).flexDirection : '';
       trace.lightWordmarkFilter = q('.lv-brand-img') ? getComputedStyle(q('.lv-brand-img')).filter : '';
@@ -319,6 +344,8 @@
         trace.homeBgColor !== 'rgb(6, 13, 22)' ||
         trace.lightTabColor === 'rgb(255, 255, 255)' || trace.lightPanelImg !== 'none' ||
         trace.lightTabColor !== 'rgb(15, 23, 42)' ||
+        trace.lightTabUnselBg !== 'rgba(15, 23, 42, 0.06)' ||
+        !trace.lightBtnSizeMatch ||
         trace.lightTabBg !== 'rgb(255, 255, 255)' ||
         trace.lightTabOnColor !== 'rgb(15, 23, 42)' ||
         trace.lightTabIndBg !== 'rgb(255, 255, 255)' ||
@@ -460,6 +487,11 @@
     // 顶边不可见拖拽条盖在标题栏上方 40px, 也必须显示手型, 否则悬停顶部
     // 空白带显示默认箭头、小手只出现在靠近顶栏的窄条 (用户: "hover 偏下")。
     trace.stripGrabCursor = _cur('.lv-drag-strip');
+    // CDE 播放区鼠标可见: 桌面模式给官方 DOM（含 inline/class cursor:none）压成
+    // default；同时 UI 层自身仍保留 pointer/grab（上面已断言）。
+    trace.deskCursorClass = document.documentElement.classList.contains('lptv-desk-cursor');
+    trace.officialCursorInline = getComputedStyle(q('#official-cursor-inline')).cursor;
+    trace.officialCursorClass = getComputedStyle(q('#official-cursor-class')).cursor;
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.discRow ||
         !trace.discIconUnique ||
         trace.setTabInd === 'none' || !trace.panePlay ||
@@ -474,6 +506,8 @@
         trace.homeTabGrabCursor !== 'default' || trace.homeSetGrabCursor !== 'default' ||
         trace.playGrabCursor !== 'default' ||
         trace.stripGrabCursor !== 'default' ||
+        !trace.deskCursorClass || trace.officialCursorInline !== 'default' ||
+        trace.officialCursorClass !== 'default' ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||
