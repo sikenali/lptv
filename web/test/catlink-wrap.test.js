@@ -226,7 +226,8 @@ function runRetryHarness(contentDoc) {
   };
   Object.defineProperty(f, 'src', {
     get() { return this._src; },
-    set(v) { this._src = v; this._srcSet++; },
+    // 只统计"重载"(f.src=f.src, 值不变); 启动时全屏前置后的首次设置不算重载。
+    set(v) { if (v === this._src) this._srcSet++; this._src = v; },
   });
   const w = { classList: { add() {}, remove() {} }, style: {}, parentNode: null };
   const doc = {
@@ -278,4 +279,63 @@ test('客户端没加载(502/错误页, 无 #screen 无按钮) → 重载重试'
   const dead = { getElementById: () => null };
   const r = runRetryHarness(dead);
   assert.equal(r.srcSet, 6, '6 个退避重试都应在 502 时重载');
+});
+
+test('智慧屏指针：用透明光标图隐藏原生指针（兼容不识别 cursor:none 的浏览器）', () => {
+  // 部分电视浏览器/WebView 把 cursor:none 回落成默认白圈 → 原生白圈与自绘圆环
+  // 叠加成两颗指针，且白圈热点在顶部，用户对着白圈中心点会"点不中"。
+  // 透明 1x1 PNG 光标在支持光标图的浏览器上一定生效，图片失效时回落 none。
+  assert.match(HTML, /var HIDE_CURSOR='url\("data:image\/png;base64,[^"]+"\) 0 0, none'/);
+  assert.match(HTML, /html,html \*\{cursor:'\+HIDE_CURSOR\+'!important\}/);
+  assert.doesNotMatch(HTML, /html,html \*\{cursor:none!important\}/);
+});
+
+test('智慧屏指针：圆环中心=点击热点，并有中心点标记', () => {
+  // 圆环必须用 translate(-50%,-50%) 把视觉中心对齐指针坐标（点击热点），
+  // 中心点让用户明确看到精确落点，避免对着圆环边缘点导致"点不中"。
+  assert.match(HTML, /ring\.style\.transform='translate3d\('\+x\+'px,'\+y\+'px,0\) translate\(-50%,-50%\)'/);
+  assert.match(HTML, /#lptv-tv-ring::after\{content:"";position:absolute;left:50%;top:50%/);
+  assert.match(HTML, /#lptv-wrap-ring::after\{content:"";position:absolute;left:50%;top:50%/);
+});
+
+test('启动时序: 先请求全屏, 再设 iframe src (避免 reveal 后改视口重置会话)', () => {
+  // iframe 不写死 src; 由 startXpra 在全屏尝试后设置。
+  assert.doesNotMatch(HTML, /<iframe id="lptv-xpra" src=/);
+  assert.match(HTML, /function startXpra\(\)[\s\S]*?f\.src=XPRA_URL/);
+  assert.match(HTML, /p\.then\(startXpra, startXpra\)/);
+  assert.match(HTML, /setTimeout\(startXpra, 0\)/);
+});
+
+test('xpra 客户端参数裁剪: 关掉剪贴板/打印/文件传输/远端日志, 对齐 vrefresh', () => {
+  assert.match(HTML, /clipboard=false/);
+  assert.match(HTML, /printing=false/);
+  assert.match(HTML, /file_transfer=false/);
+  assert.match(HTML, /remote_logging=false/);
+  assert.match(HTML, /vrefresh=30/);
+  assert.match(HTML, /offscreen=true/);
+});
+
+test('hideXpraUI 选择器必须有声明块 (不再靠 #pasteboard 顺带隐藏)', () => {
+  assert.match(HTML, /\.form-signin,.bg-image,#alert-disconnect,#alert_disconnect,#menu,.menu'\+[\s\S]*?\{display:none!important\}/);
+  assert.match(HTML, /#pasteboard\{position:fixed!important;left:-10px!important/);
+});
+
+test('启动握手: 挂接 do_process_draw 替代每 200ms 像素采样', () => {
+  assert.match(HTML, /c\.do_process_draw=function\(packet,start\)/);
+  assert.match(HTML, /_firstDrawAt=Date.now\(\)/);
+  assert.match(HTML, /if\(c && c\.connected && _firstDrawAt\)/);
+  assert.match(HTML, /getXpraClient/);
+});
+
+test('输入/音频前置: reveal 后聚焦 pasteboard 并 resume AudioContext', () => {
+  assert.match(HTML, /function unlockAudio\(\)/);
+  assert.match(HTML, /ac\.state==='suspended' && ac\.resume/);
+  assert.match(HTML, /setTimeout\(function\(\)\{ focusXpra\(\); unlockAudio\(\); \}, 0\)/);
+});
+
+test('诊断: ?diag=1 输出启动阶段计时', () => {
+  assert.match(HTML, /\[LPTV-wrap-diag\]/);
+  assert.match(HTML, /diag\('xpra-src'\)/);
+  assert.match(HTML, /diag\('first-draw'/);
+  assert.match(HTML, /diag\('reveal'\)/);
 });

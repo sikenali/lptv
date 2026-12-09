@@ -129,6 +129,14 @@
     trace.homeCards = document.querySelectorAll('.lv-card[data-pid]').length;
     trace.homeFocus = !!q('.lv-card.focus');
     trace.settingsBtn = !!q('#lv-settings-btn');
+    // 智慧屏模式：远端文档必须走 tv-ring（cursor:none），且不能带 CDE 的
+    // desk-cursor 类（否则会把圆环指针压成系统箭头）。
+    trace.tvRing = document.documentElement.classList.contains('lptv-tv-ring');
+    trace.deskCursor = document.documentElement.classList.contains('lptv-desk-cursor');
+    trace.tvCursor = getComputedStyle(document.documentElement).cursor;
+    if (!trace.tvRing || trace.deskCursor || trace.tvCursor !== 'none') {
+      return finish(false, 'cursor-mode');
+    }
     if (trace.bootState !== 'home' || !trace.homeCards || !trace.homeFocus || !trace.settingsBtn) {
       return finish(false, 'boot');
     }

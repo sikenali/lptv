@@ -267,10 +267,12 @@
       (trace.clockAmpmColor === '' || trace.clockAmpmColor === 'rgb(255, 255, 255)') &&
       trace.clockDateColor === 'rgb(255, 255, 255)';
     // Task 2: 统一太空背景 (本地相对路径或 Electron data URI) + 浅色主题 token
-    trace.skyline = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundImage : '';
+    // 首页背景已改由全视口固定层 #lptv-fullbg 提供 (首页 .lv-home-bg 仅浅色主题保留),
+    // 深色主题要检查 #lptv-fullbg 的天空图与底色。
+    trace.skyline = q('#lptv-fullbg') ? getComputedStyle(q('#lptv-fullbg')).backgroundImage : '';
     trace.skylineOk = trace.skyline.indexOf('home-sky.webp') >= 0 ||
       trace.skyline.indexOf('data:image/webp') >= 0;
-    trace.homeBgColor = q('.lv-home-bg') ? getComputedStyle(q('.lv-home-bg')).backgroundColor : '';
+    trace.homeBgColor = q('#lptv-fullbg') ? getComputedStyle(q('#lptv-fullbg')).backgroundColor : '';
     // 测试桩无台标资源: 给卡片台标补一张占位图以读取深色/浅色滤镜
     (function () {
       var cl = q('.lv-card-logo');

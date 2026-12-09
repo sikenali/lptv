@@ -31,7 +31,10 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // 硬件视频解码 (VAAPI)：盒子无 GPU/驱动不支持时 Chromium 自动回退软解，无副作用。
 // YSP 720p H.264 软解在弱核 CPU 上是掉帧主因，打开后可显著提升流畅度。
 app.commandLine.appendSwitch('enable-accelerated-video-decode');
-app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoDecodeLinuxGL');
+// VaapiIgnoreDriverChecks: 容器内 iHD 驱动版本常被 Chromium 的驱动检查拦下，
+// 不绕过检查时 video_decode 恒为 disabled_software（软解掉帧）。2026-12-09 实测
+// 容器里 vainfo 有 H.264 VLD/EncSlice，但 GPU feature 仍报软解，故加此开关。
+app.commandLine.appendSwitch('enable-features', 'VaapiVideoDecoder,VaapiVideoDecodeLinuxGL,VaapiIgnoreDriverChecks');
 // 视频流畅度：禁止渲染器/后台定时器节流（配合 webPreferences.backgroundThrottling=false）。
 // 窗口被判定"被遮挡/隐藏"或系统判定后台时，Chromium 默认降渲染至 ~1fps 甚至暂停视频，
 // xpra/浮窗模式下遮挡判定不可靠极易误触发 → 本可流畅却被节流的假卡顿。双保险。
@@ -152,11 +155,16 @@ function lazycatSignals() {
   } catch (e) {}
   return false;
 }
+// 注意：容器/远程桌面环境变量在部分桌面会话里会被导出成空串（实测 lightos
+// 桌面：CATLINK_APP_ID="" / XPRA_SCALING="" …）。只判断 typeof 会把普通桌面
+// 误判成容器 → 建窗走"铺满画布"几何，窗口被 WM 钳到工作区后宽高比失真，
+// 界面看起来被纵向压缩。空串必须视为"未设置"。
+const envSet = (name) => !!(process.env[name] && String(process.env[name]).length);
 const IS_CONTAINER = !!(
-  typeof process.env.CATLINK_APP_ID !== 'undefined' ||
-  typeof process.env.XPRA_ENCODING_STRICT_MODE !== 'undefined' ||
-  typeof process.env.XPRA_SCALING !== 'undefined' ||
-  typeof process.env.LPTV_DISPLAY !== 'undefined' ||
+  envSet('CATLINK_APP_ID') ||
+  envSet('XPRA_ENCODING_STRICT_MODE') ||
+  envSet('XPRA_SCALING') ||
+  envSet('LPTV_DISPLAY') ||
   lazycatSignals()
 );
 
@@ -766,7 +774,43 @@ function applyFullCover(rect) {
     // 黑边、反复 loading、启动不到主界面（2026-12-08 真机 fs.log 实测
     // win=8192x4096 与 canvas=1280x720 反复振荡）。容器内一律 setBounds 到
     // 画布尺寸（等同 09c2a39 之前的 setPos 行为）。
-    if (IS_CONTAINER) { setPos(d.x, d.y, d.w, d.h); return; }
+    //
+    // 但 lightos 远程桌面会话虽然也是"容器"（/run/xpra socket），却有真实 WM：
+    // bounds=客户端画布(1706x890)，workArea 被任务栏/面板压到 840。此时 setBounds
+    // 会被 WM 钳到 840 → 窗口比画布矮 50px，UI 按 1706x840 非等比缩放 → 看起来
+    // 被纵向压缩。判据：bounds 是合理桌面尺寸(≤2560x1600)且 strut 很小(≤160px)
+    // 时，用系统全屏态铺满画布；否则按原容器路径 setBounds。
+    if (IS_CONTAINER) {
+      const saneBounds = s && s.bounds && s.bounds.width > 0 && s.bounds.height > 0 &&
+        s.bounds.width <= 2560 && s.bounds.height <= 1600;
+      const smallStrut = saneBounds && s.workArea &&
+        Math.abs(s.bounds.width - s.workArea.width) <= 160 &&
+        Math.abs(s.bounds.height - s.workArea.height) <= 160;
+      if (smallStrut) {
+        // 全屏目标尺寸必须用整屏 bounds，不能用 d：容器内客户端未注册时
+        // displayBounds() 取的是 workArea（被面板压矮，真机 1706x840），而系统
+        // 全屏窗口铺的是 bounds（1706x890）。若拿 840 当目标，已全屏窗口每次
+        // 3s 断言都被判"没铺满" → 退出/重进全屏，窗口在 840↔890 反复跳动。
+        const targetW = s.bounds.width, targetH = s.bounds.height;
+        try {
+          if (!win.isFullScreen()) {
+            st.fs = true;
+            win.setFullScreen(true);
+            return;
+          }
+          const b = win.getBounds();
+          if (Math.abs(b.width - targetW) <= 8 && Math.abs(b.height - targetH) <= 8) return;
+          st.fs = true;
+          win.setFullScreen(false);
+          setTimeout(function () {
+            try { if (win && !win.isDestroyed()) win.setFullScreen(true); } catch (e) {}
+          }, 120);
+          return;
+        } catch (e) {}
+      }
+      setPos(d.x, d.y, d.w, d.h);
+      return;
+    }
     if (strut) {
       // 已全屏但画布尺寸变了（客户端放大/缩小）：WM 未必跟随，退出/重进全屏
       // 让 WM 重新声明；仍在目标尺寸则 no-op。
@@ -1193,6 +1237,7 @@ function createWindow() {
   }, ms);
   diagAt(3000);
   diagAt(15000);
+  diagAt(30000);
 
   win.on('closed', () => { win = null; });
 
@@ -1756,6 +1801,18 @@ async function collectDiag() {
       if (pageLoad.fail) d.verdict.push('did-fail-load: code=' + pageLoad.fail.code + ' ' + pageLoad.fail.desc + ' url=' + pageLoad.fail.url);
     }
   } catch (e) {}
+  // 视频解码/掉帧实况：区分"前端软解掉帧"与"xpra 编码/传输掉帧"。软解时
+  // decoded 增速明显低于流帧率、dropped 增长；若 decoded≈25 而 xpra damage.fps
+  // 只有 17-19，则瓶颈在 xpra 采集/编码侧。
+  try {
+    if (win && win.webContents && !win.webContents.isDestroyed()) {
+      d.video = await win.webContents.executeJavaScript(
+        "(()=>{var v=(window.lptv&&window.lptv.video)||document.querySelector('video');if(!v)return null;" +
+        "return {w:v.videoWidth,h:v.videoHeight,rs:v.readyState,ct:Math.round(v.currentTime*100)/100," +
+        "decoded:v.webkitDecodedFrameCount||0,dropped:v.webkitDroppedFrameCount||0};})()"
+      );
+    }
+  } catch (e) { d.video = { error: String(e && e.message || e) }; }
   // xpra.conf 是懒猫容器 launcher(90_lzc.conf)写入的产物，只在容器模式有意义。
   // 本地桌面/手动运行 AppImage 时该文件必然不存在，若无条件判缺失会误报
   // "90_lzc.conf 未安装"（false positive，手动运行 diag 每次必现，实测确认）。

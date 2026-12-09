@@ -46,6 +46,7 @@
     devHidden: false,
     _lastLoad: 0,
     _loadedPid: "",
+    _loadedPidAliased: false,   // 官方流 pid 已归到本次切台目标频道(非频道表 pid)
     _autoplayPending: false,
     epg: { cache: {} },
     _dbg: [],
@@ -289,7 +290,37 @@
         var ch = lptv.channels.find(function (c) { return c.pid === lptv.currentPid; });
         if (ch) ch.pid = pid;
       }
-      lptv.currentPid = pid;
+      // 官方播放地址的 pid 不一定等于频道表 pid: 实测 CCTV-6 流地址回写
+      // 600001802, 该 pid 不在频道表内。切台窗口内收到这种"未知 pid"时, 它
+      // 属于本次目标台的流地址, 不能覆盖频道身份 —— 否则播放页名称/台标会
+      // 找不到频道对象, 控制栏左侧台标变空白(名称也回退成 "--")。
+      var pidKnown = (lptv.channels || []).some(function (c) {
+        return String(c.pid) === String(pid);
+      });
+      var targetPid = lptv._switchChannelPid;
+      var targetKnown = !!targetPid && (lptv.channels || []).some(function (c) {
+        return String(c.pid) === String(targetPid);
+      });
+      var inSwitch = uiState === "switching" ||
+        (Date.now() - (lptv._switchAt || 0) < 10000);
+      // 切台窗口内以用户选中的目标频道为权威身份: 官方流地址回写的 pid 可能
+      // 未知(CCTV-6→600001802)也可能是别的已知 pid(实测偶发回写 CCTV-1 的
+      // 600001859), 都不应改写控制栏显示。就绪判定仍按目标 pid 走。
+      if (targetKnown && inSwitch && String(pid) !== String(targetPid)) {
+        // 旧台标别名到官方流 pid, 供后续按流 pid 查台标时兜底。
+        if (lptv.logoCache[targetPid]) lptv.logoCache[pid] = lptv.logoCache[targetPid];
+        lptv._loadedPidAliased = true;
+        lptv._loadedPid = targetPid;
+      } else {
+        if (!pidKnown) {
+          // 整页重载/外部深链: url pid 不在频道表时, 用官方侧栏选中项反查频道,
+          // 把 currentPid 归到本地频道 pid(名称/台标/EPG 才能对上)。
+          var selCh = channelFromOfficialSelection();
+          if (selCh) { pid = selCh.pid; pidKnown = true; }
+        }
+        lptv._loadedPidAliased = false;
+        lptv.currentPid = pid;
+      }
     }
     // 记忆最后播放频道 (含启动首台)
     if (pid && /^\d+$/.test(String(pid))) {
@@ -300,7 +331,9 @@
     markActive();
     if (url === lptv.playUrl) return;
     lptv.playUrl = url;
-    lptv._loadedPid = pid || lptv._loadedPid;
+    // 切台窗口内已把未知的官方流 pid 归到目标频道时, _loadedPid 必须保持目标
+    // pid, 否则切台就绪判定(urlOk)永远对不上 → 切换页多转/硬超时。
+    if (!lptv._loadedPidAliased) lptv._loadedPid = pid || lptv._loadedPid;
     dbg("pu:" + url.slice(0, 30));
     // 换流地址已确认变化 → 交给切台状态机按“视频真正可播”收尾。
     // 不能在这里直接 enterPlaying：playurl 到位只代表拿到地址，画面还要等
@@ -1030,7 +1063,10 @@
         var swLogo = document.querySelector('#lptv-view-switching #lv-sw-logo');
         if (swLogo) swLogo.innerHTML = '<img src="' + r.src + '" alt="">';
         var playLogo = document.querySelector('#lptv-view-playing #lv-play-logo');
-        if (playLogo && lptv.currentPid === pid) playLogo.innerHTML = '<img src="' + r.src + '" alt="">';
+        if (playLogo && (lptv.currentPid === pid || lptv._switchChannelPid === pid ||
+            lptv._loadedPid === pid)) {
+          playLogo.innerHTML = '<img src="' + r.src + '" alt="">';
+        }
       } else {
         // 台标请求失败: 退避重试 2 次 (弱网/壳层 IPC 偶发失败), 避免后续页/组一直空白。
         retryLogo();
@@ -1084,8 +1120,35 @@
       .toUpperCase();
   }
 
+  /* 官方侧栏当前选中项 → 本地频道对象。用于官方播放地址回写的 pid 不在频道表
+     (实测 CCTV-6 流回写 600001802) 或整页重载后只拿到 url pid 的场景: 通过官方
+     选中项文字(如 CCTV6)反查频道, 恢复正确的频道身份/台标。 */
+  function channelFromOfficialSelection() {
+    var sel = document.querySelector(".tv-main-con-r-list-left > div.tvSelect");
+    if (!sel) return null;
+    var want = normChName(sel.textContent || "");
+    if (!want) return null;
+    var chans = lptv.channels || [];
+    var i, c, o, n;
+    for (i = 0; i < chans.length; i++) {
+      c = chans[i]; o = normChName(c.official); n = normChName(c.name);
+      if (o === want || n === want) return c;
+    }
+    for (i = 0; i < chans.length; i++) {
+      c = chans[i]; o = normChName(c.official); n = normChName(c.name);
+      if ((o && want.indexOf(o) >= 0) || (n && want.indexOf(n) >= 0)) return c;
+    }
+    return null;
+  }
+
   function switchChannel(pid) {
     if (!pid) return;
+    // 官方流 pid / 上次观看 pid 可能是频道表外的别名(如 600001802): 先按官方
+    // 侧栏选中项反查本地频道, 避免切到"未知频道"导致播放页名称/台标空白。
+    if (!(lptv.channels || []).some(function (c) { return String(c.pid) === String(pid); })) {
+      var normCh = channelFromOfficialSelection();
+      if (normCh) pid = normCh.pid;
+    }
     // 切换进行中重复触发同一目标台（点击/事件冒泡/重复绑定）: 不要重置 _sw.t0、
     // 动画和看门狗。否则慢流时每次重复调用都会把 12s 计时重新开始，切换页
     // 反复重开，用户感知为“切换卡住”。
@@ -1096,6 +1159,7 @@
     // 地址 pid 变化（currentPid 被 playurl 回写）时仍能找到频道对象。
     setChannelDown("");
     lptv._switchChannelPid = pid;
+    lptv._loadedPidAliased = false;
     // 用户主动点频道 → 解除"入口不自动播放"抑制，正常切台/记忆 lastPid。
     lptv._suppressAutoplay = false;
     lptv._homeMuted = false;   // 从首页点频道进入播放: 解除首页静音, 恢复声音
@@ -1273,7 +1337,7 @@
   /* 全局: 页面不出现滚动条。固定 1920x1080 设计画布经 transform 缩放, 布局盒仍 1920 宽,
      会撑出视口滚动条 → html/body 兜底(!important 压过官方页 CSS); 再隐藏根内所有
      webkit 滚动条 (双保险)。 */
-  html, body{overflow:hidden!important}
+  html, body{overflow:hidden!important;background:#05070e!important}
   #lptv-root ::-webkit-scrollbar{width:0;height:0;display:none}
   #lptv-root{--glass:rgba(18,20,28,.80);--glass-2:rgba(24,27,38,.96);
     /* 液态玻璃材质令牌: 1 结构层(频道/节目单/设置) / 2 交互层(卡片/标签/行/按钮) / 3 胶囊层
@@ -1410,18 +1474,24 @@
      用内嵌 PNG 手型 + pointer 兜底, 保证悬停/释放也是手型而不是箭头. */
 
   /* 频道首页 (状态1) — 设计稿 11b: 液态玻璃卡片 + 圆角 */
-  #lptv-view-home{position:absolute;inset:0;flex-direction:column;background:var(--bg)}
-  #lptv-view-home .lv-home-bg{position:absolute;inset:0;
-    /* 统一太空背景: 中国空间站偏左下 + 地球弧线, 首页与 LPTV LOADING 共用 */
+  #lptv-view-home{position:absolute;inset:0;flex-direction:column;background:transparent}
+  /* 首页背景: 由全视口固定层 #lptv-fullbg 提供(见下方), 首页自身不再画背景。
+     这样 UI 等比缩放后两侧留出的区域也有太空背景覆盖, 不会露出黑边/官方页。 */
+  #lptv-view-home .lv-home-bg{display:none}
+  /* 全视口背景层: 盖住官方页/video, 在 root(2147483002) 之下、视频(2147483001)之上
+     (同 z-index 靠 DOM 顺序在后)。只在首页显示, 播放/切台时隐藏让视频露出。 */
+  #lptv-fullbg{position:fixed;inset:0;z-index:2147483001;pointer-events:none;display:none;
     background-color:rgba(6,13,22,1);
     background-image:var(--home-sky);
     background-size:cover;
     background-position:center bottom;
-    background-repeat:no-repeat;
-    filter:none;overflow:hidden}
-  /* 背景渐变遮罩: 压暗太空背景, 让玻璃卡片有可透色底色 */
-  #lptv-view-home .lv-home-bg::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background-repeat:no-repeat}
+  #lptv-fullbg::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:rgba(6,10,18,.28)}
+  #lptv-fullbg[data-theme=light]{background-color:rgb(233,241,250);
+    filter:brightness(1.18) contrast(1.06) saturate(.9)}
+  #lptv-fullbg[data-theme=light]::after{background:rgba(233,241,250,.18)}
+  html{--home-sky:url("${SPACE_BG}")}
   #lptv-view-home .lv-home-content{position:relative;flex:1;display:flex;flex-direction:column;
     padding:0 100px 56px;overflow:hidden}
   /* 标题栏 (顶栏上方空白) = 窗口拖动手柄: 悬停出现小手光标, :active 变握拳。
@@ -3037,6 +3107,9 @@
     if (root && root.classList.contains("lptv-theme-anim")) finishThemeTransition(true);
     uiState = state;
     if (root) root.setAttribute("data-state", state);
+    // 全视口首页背景层只在首页显示: 播放/切台/面板时隐藏, 让官方视频/切台背景露出。
+    var fullbg = document.getElementById("lptv-fullbg");
+    if (fullbg) fullbg.style.display = (state === "home") ? "block" : "none";
     if (prev !== state) viewFade(state, prev);
     if (state !== "playing") showControls(false);
     // 版权提示只在播放视图显示: 首页/切台/频道面板/节目单期间立即收起, 不挡操作。
@@ -3395,6 +3468,9 @@
     // 切台后不自动弹出控制栏: 保持隐藏, 只有鼠标移动(mousemove)才显示, 避免
     // 每次切台都盖住画面。showControls(false) 同时清掉可能残留的自动隐藏计时。
     setView("playing"); showControls(false); updateQualityBadge();
+    // 进入播放后立即刷新控制栏频道信息/台标: renderPlaying 只在启动时跑过一次,
+    // 不刷新会让控制栏沿用启动时的 "--"/空台标, 直到 30s 兜底定时器才更新。
+    try { renderPlaying(); } catch (e) {}
     // 进入播放后检查一次当前频道健康状态（官方侧栏下架/地址变更）。
     // 延迟 800ms 避开切换页刚结束、侧栏/播放地址还在更新的瞬间；只读不切台。
     setTimeout(checkChannelHealth, 800);
@@ -4493,6 +4569,26 @@
     // <body> 还没解析出来时先挂 <html>: 固定定位 + 高 z-index 一样铺满视口,
     // 官方页随后建 body/SPA 重渲染也不会把它清掉。
     (document.body || document.documentElement).appendChild(root);
+    // 全视口首页背景层: 放在 root 之后(DOM 顺序靠后)且 z-index 与视频相同,
+    // 首页时盖住官方页/video; 首页 UI 等比缩放留出的两侧也由它铺满背景。
+    var fullbg = document.getElementById("lptv-fullbg");
+    if (!fullbg) {
+      fullbg = el("div", { id: "lptv-fullbg" });
+      // 必须挂在 body 里官方页(#app/video)之后: 与 video 同 z-index 时靠 DOM
+      // 顺序压住视频(首页背景盖住正在播的画面)。document-start 时 body 可能
+      // 还没解析出来, 先挂 html, body 出现后再搬过去。
+      if (document.body) document.body.appendChild(fullbg);
+      else {
+        (document.documentElement || document.body).appendChild(fullbg);
+        var _fbMove = setInterval(function () {
+          if (document.body) { document.body.appendChild(fullbg); clearInterval(_fbMove); }
+        }, 40);
+      }
+    } else if (document.body && fullbg.parentElement !== document.body) {
+      document.body.appendChild(fullbg);
+    }
+    fullbg.setAttribute("data-theme", cfg.theme === "light" ? "light" : "dark");
+    fullbg.style.display = "block";
 
     lptv.ui = { root: root,
               home: homeView, playing: playView, left: leftView, right: rightView, switching: switchView,
@@ -5550,6 +5646,8 @@
     if (!root) return;
     if (light) root.setAttribute("data-theme", "light");
     else root.removeAttribute("data-theme");
+    var fullbg = document.getElementById("lptv-fullbg");
+    if (fullbg) fullbg.setAttribute("data-theme", light ? "light" : "dark");
     cfg.theme = light ? "light" : "dark";
     saveCfg();
     var btn = document.getElementById("lv-theme-toggle");
@@ -5936,14 +6034,40 @@
   function updatePlayingInfo() {
     var v = lptv.ui && lptv.ui.playing;
     if (!v) return;
-    var ch = lptv.channels.find(function (c) { return c.pid === lptv.currentPid; });
+    // 官方播放地址的 pid 可能是频道表外的别名(实测 CCTV-6 流回写 600001802):
+    // 按 currentPid 找不到频道时, 回退到本次切台目标/已加载目标, 避免控制栏
+    // 名称变 "--"、左侧台标空白。
+    var pid = lptv.currentPid;
+    var ch = lptv.channels.find(function (c) { return c.pid === pid; });
+    if (!ch) {
+      var alt = lptv._switchChannelPid || lptv._loadedPid;
+      if (alt && String(alt) !== String(pid)) {
+        var altCh = lptv.channels.find(function (c) { return c.pid === alt; });
+        if (altCh) { ch = altCh; pid = alt; }
+      }
+    }
+    if (!ch) {
+      // 整页重载后 url pid 可能是频道表外的官方流 pid: 用官方侧栏选中项反查。
+      var selCh = channelFromOfficialSelection();
+      if (selCh) { ch = selCh; pid = selCh.pid; }
+    }
+    // 播放/切台态确认了真实频道后, 把身份 pid 归一, 避免后续换台/EPG 用未知 pid。
+    if (ch && String(lptv.currentPid) !== String(pid) &&
+        (uiState === "playing" || uiState === "switching")) {
+      lptv.currentPid = pid;
+    }
     var nameEl = v.querySelector("#lv-play-name");
     if (nameEl) nameEl.textContent = ch ? ch.name : "--";
     var logoEl = v.querySelector("#lv-play-logo");
-    if (logoEl) logoEl.innerHTML = (lptv.logoCache[lptv.currentPid])
-      ? '<img src="' + lptv.logoCache[lptv.currentPid] + '" alt="">' : '';
+    if (logoEl) {
+      var logoSrc = lptv.logoCache[pid] ||
+        (ch && ch.logoPid ? lptv.logoCache[ch.logoPid] : "") || "";
+      logoEl.innerHTML = logoSrc ? '<img src="' + logoSrc + '" alt="">' : '';
+      // 首次进入播放时台标可能还没懒加载: 触发一次(异步回填会补 #lv-play-logo)。
+      if (!logoSrc && ch) getLogoDataUri(pid);
+    }
     var progEl = v.querySelector("#lv-play-prog");
-    if (progEl) progEl.textContent = nowProgOf(lptv.currentPid) || "";
+    if (progEl) progEl.textContent = nowProgOf(pid) || "";
     // 播放界面右上角时间胶囊已移除，这里不再更新时间/日期（首页时钟保留）。
   }
   function updateProgress(p) {
@@ -6345,6 +6469,7 @@
   }
 
   lptv.switchChannel = function (pid) { switchChannel(pid); };
+  lptv.updatePlayingInfo = updatePlayingInfo;
   lptv.abortSwitching = abortSwitching;
   // 客户端掉线再快速重连时，主进程不整页 reload（避免移动端 WebView 频繁重连
   // 形成 reload 风暴），而是调用本方法：页面若已被 client-gone 暂停，按上次频道
@@ -6540,19 +6665,16 @@
           window.__LPTV_ENV.smart !== true && !IS_MOBILE) desktop = true;
     } catch (e) {}
     // 用 zoom 做等比缩放: 文字按缩放后尺寸重栅格化 → 不发虚。transform:scale 会把
-    // 整个画布当一张图缩放, 文字不重栅格化 → 模糊(软件合成下尤甚, 且非等比还会拉伸)。
-    // zoom 双值(非等比)本 Chromium 不支持, 故:
-    //  - 智慧屏/Android (等比 min 铺满/居中): 直接 zoom=s。
-    //  - Electron 桌面 (用户选的非等比铺满零黑边): zoom=min 做清晰基准, 残余
-    //    (sx/z, sy/z) 用 transform 拉伸铺满 (非 16:9 视口的轻微拉伸变形, 用户已选)。
-    //    transform-origin:top left → 从 (0,0) 铺满视口。
+    // 整个画布当一张图缩放, 文字不重栅格化 → 模糊(软件合成下尤甚)。
+    // Electron 桌面此前按视口两轴非等比拉伸(零黑边), 但客户端画布不是 16:9 时
+    // (实测 1706x890 ≈ 1.92:1) 会被纵向压缩/横向拉伸, 用户反馈"界面被压缩"。
+    // 改为统一等比缩放并居中: 两侧留深色边(应用底色, 不是桌面), 比例不变。
     if (desktop) {
-      var sx = vw / 1920, sy = vh / 1080;
-      var z = Math.min(sx, sy);
-      root.style.zoom = z.toFixed(4);
-      root.style.transform = "scale(" + (sx / z).toFixed(4) + "," + (sy / z).toFixed(4) + ")";
-      root.style.left = "0px";
-      root.style.top = "0px";
+      var s2 = Math.min(vw / 1920, vh / 1080);
+      root.style.zoom = s2.toFixed(4);
+      root.style.transform = "none";
+      root.style.left = Math.round((vw - 1920 * s2) / 2) + "px";
+      root.style.top = Math.round((vh - 1080 * s2) / 2) + "px";
       return;
     }
     var s = Math.min(vw / 1920, vh / 1080);

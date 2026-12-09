@@ -121,7 +121,10 @@
       rootW: rr ? rr.width : 0, rootH: rr ? rr.height : 0,
       videoW: ar ? ar.width : 0, videoH: ar ? ar.height : 0,
       previewW: pr ? pr.width : 0, previewH: pr ? pr.height : 0,
-      rootFill: !!(rr && near(rr.width, window.innerWidth) && near(rr.height, window.innerHeight)),
+      // CDE 桌面改为"统一等比缩放并居中"(非 16:9 视口两侧留应用底色边),
+      // 因此不再要求 root 宽高都等于视口; 改为要求高度铺满 + 16:9 等比(不拉伸变形)。
+      rootFill: !!(rr && near(rr.height, window.innerHeight) &&
+        Math.abs((rr.width / rr.height) - (16 / 9)) < 0.02),
       videoFill: !!(ar && near(ar.width, window.innerWidth) && near(ar.height, window.innerHeight)),
       controlsInside: !!(br && br.left >= -1 && br.top >= -1 &&
         br.right <= window.innerWidth + 1 && br.bottom <= window.innerHeight + 1),

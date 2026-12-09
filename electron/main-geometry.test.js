@@ -204,6 +204,47 @@ test('容器内铺满用 setBounds, 不调用 setFullScreen（避免窗口被撑
   assert.deepEqual(plain(calls[0][1]), { x: 0, y: 0, width: 1280, height: 720 });
 });
 
+test('lightos 远程桌面：全屏铺满 bounds 后周期断言不得反复切全屏（尺寸跳动）', () => {
+  // 真机 fs.log: bounds=1706x890, workArea=1706x840（面板压掉 50px）。旧实现拿
+  // displayBounds()（客户端未注册时=workArea 840）当全屏目标，已全屏窗口实际是
+  // 890 → 每 3s 断言都判"未铺满" → setFullScreen(false/true) 来回切，窗口在
+  // 840↔890 反复跳动。目标必须用整屏 bounds，且已铺满时必须 no-op。
+  const calls = [];
+  let fullscreen = false;
+  const win = {
+    isDestroyed: () => false,
+    isFullScreen: () => fullscreen,
+    setFullScreen: (v) => { calls.push(['setFullScreen', v]); fullscreen = v; },
+    setBounds: (b) => calls.push(['setBounds', b]),
+    getBounds: () => ({ x: 0, y: 0, width: 1706, height: fullscreen ? 890 : 840 }),
+  };
+  const ctx = {
+    IS_CONTAINER: true,
+    win,
+    st: { fs: true },
+    displayBounds: () => ({ x: 0, y: 0, w: 1706, h: 840 }),
+    require: (m) => m === 'electron'
+      ? {
+          screen: {
+            getPrimaryDisplay: () => ({
+              workArea: { x: 0, y: 0, width: 1706, height: 840 },
+              bounds: { x: 0, y: 0, width: 1706, height: 890 },
+            }),
+          },
+        }
+      : {},
+    setTimeout: (fn) => fn(),
+    Math,
+    console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(BLOCK, ctx, { filename: 'main-geometry.js' });
+  ctx.applyFullCover({ x: 0, y: 0, w: 1706, h: 840 });
+  ctx.applyFullCover({ x: 0, y: 0, w: 1706, h: 840 });
+  ctx.applyFullCover({ x: 0, y: 0, w: 1706, h: 840 });
+  assert.deepEqual(calls, [['setFullScreen', true]]);
+});
+
 test('窗口位置钳制：越界右下回到屏内', () => {
   const g = loadGeometry({ bounds: full, client: {}, mode: 'desktop' });
   const r = g.clampRectPos({ x: 1500, y: 1000, w: 1000, h: 600 }, full);
