@@ -91,9 +91,10 @@
     try {
       c = Object.assign({}, DEFAULT_CFG, JSON.parse(localStorage.getItem(LS_KEY) || "{}"));
     } catch (e) { c = Object.assign({}, DEFAULT_CFG); }
-    // 智慧屏默认铺满（无黑边）：旧的 contain 只是历史默认值，非用户显式选择，
-    // 迁移到 cover（尊重 fill/cover 显式选择）。桌面保持用户原设置。
-    if (isTv() && c.fit === "contain") c.fit = "cover";
+    // 旧的 contain(完整画面) 会在非 16:9 视口两侧/上下留黑边(用户反馈"右侧还有
+    // 没覆盖到的")。设置 UI 已不提供 fit 选项, contain 只剩历史持久化值 → 桌面
+    // 也迁移到 cover(铺满裁剪), 与默认/智慧屏一致; fill(拉伸)是显式选择, 保留。
+    if (c.fit === "contain") c.fit = "cover";
     return c;
   }
   function saveCfg() {
@@ -2472,7 +2473,10 @@
   #lptv-root[data-theme=light] #lptv-view-right .lv-right-item:hover{
     background:rgba(15,23,42,.05)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item.cur{
-    background:#fff;border:none;box-shadow:none}
+    background:#fff;border:none;
+    /* 当前播放频道在浅色主题下加与节目单"正在播出"行一致的蓝色线框(内描边),
+       否则白色选中行在浅色面板上缺少可辨识边界。 */
+    box-shadow:inset 0 0 0 2px rgba(77,124,254,.55)}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-num{color:#8a94ab}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-item.cur .lv-left-num{color:#4d7cfe}
   #lptv-root[data-theme=light] #lptv-view-left .lv-left-logo{background:transparent}
@@ -6569,10 +6573,10 @@
             if (st && st.ok) {
               if (typeof st.resumeLast === "boolean") cfg.resumeLast = st.resumeLast;
               if (st.lastPid) cfg.lastPid = st.lastPid;
-              // 画面模式跨启动恢复 (contain/cover/fill)
+              // 画面模式跨启动恢复 (contain/cover/fill)。旧的 contain 在非 16:9
+              // 视口会留黑边, 设置 UI 已无该选项 → 统一迁移到 cover; fill 保留。
               if (typeof st.fit === "string") {
-                // 智慧屏默认铺满：旧的 contain(历史默认) 迁移到 cover
-                cfg.fit = (isTv() && st.fit === "contain") ? "cover" : st.fit;
+                cfg.fit = (st.fit === "contain") ? "cover" : st.fit;
                 styleOfficial();
               }
               // 播放设置跨启动恢复 (localStorage 不持久的环境走壳层状态)
@@ -6637,8 +6641,9 @@
 
   /* 设计稿 1920x1080 基准 → 视口缩放。
      - 智慧屏/Android（isTv）：等比 min() 铺满/居中，行为与改动前一致。
-     - Electron 桌面（CDE/本地桌面）：按视口两轴分别缩放（非等比），画布正好
-       覆盖视口 → 零黑边、零裁切；非 16:9 视口会有轻微拉伸变形（用户已选）。
+     - Electron 桌面（CDE/本地桌面）：等比缩放后把设计画布的另一轴"加宽/加高"到
+       视口尺寸 —— 既不像非等比拉伸那样压缩界面，也不像 min()+居中那样在视口
+       宽/高比非 16:9 时留下未覆盖的应用底色边(用户反馈右侧/底部有黑边)。
      注: 此前曾按 perf + (1-s) 给面板/控制栏加 --lv-panel-dx 平移补偿, 但该补偿
      只对单一环境实测偏移成立, 在容器/CDE 窗口尺寸下过补偿 → 面板/控制栏水平错位,
      故已移除 (见 CSS 对应注释), 面板/控制栏恢复自然定位。 */
@@ -6654,6 +6659,8 @@
       root.style.transform = "none";
       root.style.left = "0px";
       root.style.top = "0px";
+      root.style.width = "";
+      root.style.height = "";
       return;
     }
     var desktop = !!(window.lptv && !isTv());
@@ -6668,13 +6675,20 @@
     // 整个画布当一张图缩放, 文字不重栅格化 → 模糊(软件合成下尤甚)。
     // Electron 桌面此前按视口两轴非等比拉伸(零黑边), 但客户端画布不是 16:9 时
     // (实测 1706x890 ≈ 1.92:1) 会被纵向压缩/横向拉伸, 用户反馈"界面被压缩"。
-    // 改为统一等比缩放并居中: 两侧留深色边(应用底色, 不是桌面), 比例不变。
+    // 之后改为统一等比 min() 并居中, 又会在宽/高比非 16:9 的视口留下未覆盖的
+    // 应用底色边(用户反馈"右侧还有没覆盖到的")。现在: 等比缩放(不变形), 另一轴
+    // 直接把画布尺寸扩到视口(不裁剪、不留边) —— 贴边的面板/控制栏仍在视口内,
+    // 居中的卡片/标签仍居中, 只是多出的宽/高成为布局留白。
     if (desktop) {
-      var s2 = Math.min(vw / 1920, vh / 1080);
-      root.style.zoom = s2.toFixed(4);
+      var z = Math.min(vw / 1920, vh / 1080);
+      if (!(z > 0)) z = 1;
+      root.style.zoom = z.toFixed(4);
       root.style.transform = "none";
-      root.style.left = Math.round((vw - 1920 * s2) / 2) + "px";
-      root.style.top = Math.round((vh - 1080 * s2) / 2) + "px";
+      root.style.left = "0px";
+      root.style.top = "0px";
+      // 用 ceil 保证视觉宽/高至少覆盖视口(缩放取整后不留 1px 缝)。
+      root.style.width = Math.ceil(vw / z) + "px";
+      root.style.height = Math.ceil(vh / z) + "px";
       return;
     }
     var s = Math.min(vw / 1920, vh / 1080);
@@ -6682,6 +6696,8 @@
     root.style.transform = "none";
     root.style.left = Math.round((vw - 1920 * s) / 2) + "px";
     root.style.top = Math.round((vh - 1080 * s) / 2) + "px";
+    root.style.width = "";
+    root.style.height = "";
   }
   window.addEventListener('resize', function () {
     applyDesignScale();

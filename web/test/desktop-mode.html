@@ -933,6 +933,9 @@
     }
     trace.lightLeftTab = _ltStyle('.lv-left-tab:not(.on)');
     trace.lightLeftTabOn = _ltStyle('.lv-left-tab.on');
+    // 浅色主题当前频道行: 与节目单"正在播出"行一致的蓝色内线框 (用户要求),
+    // 白色选中行不能只有底色没有边界。
+    trace.lightLeftCurShadow = q('.lv-left-item.cur') ? getComputedStyle(q('.lv-left-item.cur')).boxShadow : '';
     trace.lightRightTab = _ltStyle('.lv-right-tab:not(.on)');
     trace.lightRightTabOn = _ltStyle('.lv-right-tab.on');
     trace.lightSetTab = _ltStyle('.lv-set-opt:not(.on)');
@@ -960,7 +963,9 @@
       _ltSetOnOk(trace.lightSetTabOn) &&
       trace.lightIndLeft === 'rgb(77, 124, 254)' && trace.lightIndRight === 'rgb(77, 124, 254)' &&
       !!trace.lightNavBtn && trace.lightNavBtn.bg === 'rgb(15, 23, 42)' &&
-      trace.lightNavBtn.color === 'rgb(255, 255, 255)';
+      trace.lightNavBtn.color === 'rgb(255, 255, 255)' &&
+      /inset/.test(trace.lightLeftCurShadow || '') &&
+      (trace.lightLeftCurShadow || '').indexOf('77, 124, 254') >= 0;
     if (!trace.lightTabsOk) return finish(false, 'light-tabs');
 
     // 收藏卡片爱心 + 浅色播放控件/切台页
