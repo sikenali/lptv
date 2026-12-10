@@ -210,10 +210,12 @@ export XPRA_USER_CONF_DIRS=/tmp/catlink/
 export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
 install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 
-# HTML5 客户端(xpra "stream" 模式)：stream 管线在 vah264lpenc 下曾让客户端不 ack
-# damage（冻结）。改用 vaapih264enc 后重新启用 gstreamer stream 模式，以获得连续
-# 视频流的平滑帧节奏；若再冻结，把 auto 改回 none。
-export XPRA_STREAM_MODE=auto
+# HTML5 客户端(xpra "stream" 模式)：gstreamer stream 管线在 vaapih264enc 下报
+# "erroneous pipeline: syntax error"，从未真正建成功。且 2026-12-10 实测：客户端
+# 断开时 xpra 内部线程 100% 忙循环（WS 服务器卡死不响应 → 7890 挂 → ingress 000
+# → 客户端永远"正在重连"）。故禁用 stream，回落为普通 h264 damage 编码（仍走
+# VA-API 硬编 vaapih264enc，12-09 稳定可连路径）。
+export XPRA_STREAM_MODE=none
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
 # 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
