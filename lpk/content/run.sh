@@ -210,14 +210,15 @@ export XPRA_USER_CONF_DIRS=/tmp/catlink/
 export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
 install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 
-# HTML5 客户端(xpra "stream" 模式)：专为视频连续流设计，帧节奏比 damage 编码
-# 平滑。此 xpra 版本有一 bug：get_element_str 把 Gst 枚举对象(如 Gst.Format.TIME)
-# 直接 f-string 成 "<enum GST_FORMAT_TIME of type Gst.Format>"，gst.parse_launch
-# 报 "erroneous pipeline: syntax error"（could not set property "format"）→
-# stream 管线从未真正建成功。下方补丁把枚举转成 value_nick("time") 修复。
-# 修复后启用 stream 模式：get_best_encoding_video 走 gstreamer 连续流，
-# 以获得平滑 ~30fps（damage 模式在 client-latency 高时被节流到 ~13fps）。
-export XPRA_STREAM_MODE=gstreamer
+# HTML5 客户端(xpra "stream" 模式)：曾尝试启用以获得平滑连续视频流，但此
+# xpra 6.5 的 HTML5 客户端(OffscreenDecodeWorker.js)不做关键帧处理——
+# WebCodecs VideoDecoder 在 configure()/flush() 后必须收到 IDR 关键帧，
+# 否则报 "A key frame is required after configure() or flush()" → 客户端
+# 无法解码 → 主界面进不去、一直重连(比 damage 模式严重)。服务端 gstreamer
+# 编码器在客户端 configure 后不会重发 IDR → stream 模式不可用。
+# 回退 damage 模式(逐帧编码,每帧自带关键帧语义)：主界面可进，播放帧率受
+# client-latency 节流(约 13-25fps)。故用 none。
+export XPRA_STREAM_MODE=none
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
 # 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
