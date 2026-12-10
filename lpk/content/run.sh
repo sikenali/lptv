@@ -210,15 +210,13 @@ export XPRA_USER_CONF_DIRS=/tmp/catlink/
 export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
 install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 
-# HTML5 客户端(xpra "stream" 模式)：曾尝试启用以获得平滑连续视频流，但此
-# xpra 6.5 的 HTML5 客户端(OffscreenDecodeWorker.js)不做关键帧处理——
-# WebCodecs VideoDecoder 在 configure()/flush() 后必须收到 IDR 关键帧，
-# 否则报 "A key frame is required after configure() or flush()" → 客户端
-# 无法解码 → 主界面进不去、一直重连(比 damage 模式严重)。服务端 gstreamer
-# 编码器在客户端 configure 后不会重发 IDR → stream 模式不可用。
-# 回退 damage 模式(逐帧编码,每帧自带关键帧语义)：主界面可进，播放帧率受
-# client-latency 节流(约 13-25fps)。故用 none。
-export XPRA_STREAM_MODE=none
+# HTML5 客户端(xpra "stream" 模式)：启用后走 gstreamer 连续视频流，帧节奏比
+# damage 逐帧编码平滑（damage 在 client-latency 高时被 xpra 节流到 ~13-25fps）。
+# 之前 stream 模式报 "A key frame is required after configure() or flush()"，
+# 根因：gstreamer 编码器 on_new_sample 从不设置 type="IDR"，客户端把所有帧
+# 当 delta，configure 后首帧 delta → WebCodecs 原生抛错。下方补丁按
+# Gst.BufferFlags.DELTA_UNIT 标志标注关键帧(type="IDR")修复。
+export XPRA_STREAM_MODE=gstreamer
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
 # 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
@@ -278,6 +276,31 @@ if old in src and "value_nick" not in src:
     print("[run.sh] patched get_element_str: Gst enum -> value_nick")
 else:
     print("[run.sh] get_element_str 已打过补丁或未找到，跳过")
+PYEOF
+fi
+
+# 修复 xpra gstreamer 编码器不标注关键帧：on_new_sample 从不设置 type="IDR"，
+# 客户端把首帧当 delta → WebCodecs 报 "A key frame is required after
+# configure() or flush()"（2026-12-10 实测，stream 模式主界面进不去）。
+# 按 Gst.BufferFlags.DELTA_UNIT 标志标注关键帧。幂等。
+if [ -f "$GST_ENC" ] && ! grep -q 'client_info\["type"\] = "IDR"' "$GST_ENC"; then
+    python3 - "$GST_ENC" <<'PYEOF' || echo "[run.sh] on_new_sample IDR 补丁失败" >&2
+import sys
+p = sys.argv[1]
+src = open(p).read()
+old = '''            client_info["frame"] = self.frames
+            self.frames += 1
+            pts = normv(buf.pts)'''
+new = '''            client_info["frame"] = self.frames
+            self.frames += 1
+            if not (buf.get_flags() & import_gst().BufferFlags.DELTA_UNIT):
+                client_info["type"] = "IDR"
+            pts = normv(buf.pts)'''
+if old in src and 'client_info["type"] = "IDR"' not in src:
+    open(p, "w").write(src.replace(old, new))
+    print("[run.sh] patched on_new_sample: mark keyframes type=IDR")
+else:
+    print("[run.sh] on_new_sample 已打过补丁或未找到，跳过")
 PYEOF
 fi
 
