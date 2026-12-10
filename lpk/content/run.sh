@@ -1,0 +1,325 @@
+#!/bin/bash
+
+set -ex
+
+## uinput is a host-kernel module. Loading it here keeps the container usable
+## on hosts that expose the device node but have not loaded the module yet.
+#if command -v modprobe >/dev/null 2>&1; then
+#    modprobe uinput || echo "warning: unable to load uinput; Xpra may use XTest" >&2
+#else
+#    echo "warning: modprobe is unavailable; Xpra may use XTest" >&2
+#fi
+
+case "${CATLINK_APP_ID:-}" in
+    rwx|rwps|rchrome) ;;
+    *) echo "CATLINK_APP_ID must be rwx, rwps, or rchrome" >&2; exit 1 ;;
+esac
+
+# ---- LPTV（本包 AppImage 是 Electron）任务栏/窗口图标 ----
+# 移植自 lptv 包 run.sh：把 LPTV 猫图标铺到 hicolor 主题，任务栏按
+# <appid>/WM_CLASS 查图标（LPTV 窗口 WM_CLASS 候选：rchrome/chrome/rlptv/lptv/default，
+# 全尺寸覆盖不漏 16/32/64/512），并设 CATLINK_ICON_APP_ID/CATLINK_MAIN_ICON 让
+# catlink 主进程把图标挂到 X11 窗口。
+if [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    LPTV_ICON_NAMES="rchrome chrome rlptv lptv default"
+    for px in 16 24 32 48 64 128 256 512; do
+        [ -f "/lzcapp/pkg/content/icons/lptv-${px}.png" ] || continue
+        mkdir -p "/usr/share/icons/hicolor/${px}x${px}/apps"
+        for n in $LPTV_ICON_NAMES; do
+            cp -f "/lzcapp/pkg/content/icons/lptv-${px}.png" "/usr/share/icons/hicolor/${px}x${px}/apps/$n.png"
+        done
+    done
+    # 清微信残留图标（骨架 CDE 自带 wechat 会盖住 LPTV）
+    for px in 16 24 32 48 64 128 256 512; do
+        rm -f "/usr/share/icons/hicolor/${px}x${px}/apps/wechat.png" \
+              "/usr/share/icons/hicolor/${px}x${px}/apps/WeChat.png" \
+              "/usr/share/icons/hicolor/${px}x${px}/apps/weixin.png" 2>/dev/null || true
+    done
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+
+    # 确保 python3 + libX11 可用：LPTV main.js 用 getNativeWindowHandle()+write_netwm_icon.py
+    # （ctypes+libX11 XChangeProperty）直写 _NET_WM_ICON，与真 Chrome 行为一致。
+    # 缺 python3/libX11 时直写失败 → 退 windowicon 补丁兜底。
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "[run.sh] python3 缺失，尝试安装" >&2
+        (apt-get update -qq 2>/dev/null && apt-get install -y -qq python3 2>/dev/null) || true
+    fi
+    _py_ok=0; _x11_ok=0
+    command -v python3 >/dev/null 2>&1 && _py_ok=1
+    python3 -c 'import ctypes; ctypes.CDLL("libX11.so.6")' >/dev/null 2>&1 && _x11_ok=1
+    echo "[run.sh] _NET_WM_ICON 直写依赖: python3=$_py_ok libX11=$_x11_ok" >&2
+    [ "$_py_ok" = 1 ] && [ "$_x11_ok" = 1 ] \
+        && echo "[run.sh] _NET_WM_ICON 直写就绪（python3+libX11）" >&2 \
+        || echo "[run.sh] 警告：python3/libX11 不完整，_NET_WM_ICON 直写将失败（依赖 windowicon 补丁兜底）" >&2
+
+    # catlink normalizeContext() 标准图标路径；CATLINK_MAIN_ICON 写 PNG 给 macOS Dock
+    # / Linux xpra 兜底（windowicon.py 补丁见下方）。
+    export CATLINK_ICON_APP_ID=rchrome
+    STDCOOL_ICON="/lzcapp/pkg/content/static/icon/apps/rchrome.png"
+    if [ -f "$STDCOOL_ICON" ]; then
+        export CATLINK_MAIN_ICON="$STDCOOL_ICON"
+        echo "[run.sh] 标准静态图标路径：$STDCOOL_ICON → CATLINK_MAIN_ICON" >&2
+    else
+        echo "[run.sh] 警告：未找到 $STDCOOL_ICON" >&2
+    fi
+
+    # 把 LPTV 图标复制到 catlink 客户端 static/icon/apps/（若客户端在容器内），
+    # normalizeContext 先命中 rchrome.png = LPTV logo；找不到则回退窗口图标补丁。
+    LPTV_ICON_SRC="/lzcapp/pkg/content/static/icon/apps/rchrome.png"
+    if [ -f "$LPTV_ICON_SRC" ]; then
+        _catlink_roots="$(command -v catlink 2>/dev/null || true)"
+        _catlink_roots="$_catlink_roots $(find "$HOME/.local/share/catlink" /lzcapp/var/.local/share/catlink -maxdepth 3 -name catlink -type f 2>/dev/null | head -5)"
+        _catlink_roots="$_catlink_roots $(find /opt /usr/local/bin /usr/bin -maxdepth 4 -name catlink -type f 2>/dev/null | head -5)"
+        _installed=0
+        for _cb in $_catlink_roots; do
+            [ -n "$_cb" ] || continue
+            _root="$(dirname "$_cb")"
+            [ -d "$_root" ] || continue
+            _icon_dir="$_root/static/icon/apps"
+            mkdir -p "$_icon_dir" 2>/dev/null || continue
+            cp -f "$LPTV_ICON_SRC" "$_icon_dir/rchrome.png" 2>/dev/null || continue
+            cp -f "$LPTV_ICON_SRC" "$_icon_dir/rlptv.png" 2>/dev/null || continue
+            echo "[run.sh] 已复制 LPTV 图标到 catlink 客户端 static/icon/apps/：$_icon_dir" >&2
+            _installed=1
+        done
+        [ "$_installed" = "1" ] || echo "[run.sh] 提示：容器内未定位 catlink 客户端二进制（可能在设备侧），依赖 content/static + web/static 路径" >&2
+    fi
+fi
+
+WECHAT_OLD_ROOT=/lzcapp/var/wechat
+WECHAT_ROOT=/lzcapp/var/apps/wechat
+
+# 兼容历史路径：/lzcapp/var/wechat -> /lzcapp/var/apps/wechat
+if [ -d "$WECHAT_OLD_ROOT" ] && [ ! -d "$WECHAT_ROOT" ]; then
+    mkdir -p /lzcapp/var/apps
+    mv "$WECHAT_OLD_ROOT" "$WECHAT_ROOT"
+fi
+
+# Make fonts mounted by the LPK immediately visible to GTK/Qt applications.
+fc-cache -f
+
+QT_SHORTCUTS_DIR="$HOME/shortcuts"
+if [ ! -d "$QT_SHORTCUTS_DIR" ]; then
+    mkdir -p "$QT_SHORTCUTS_DIR"
+fi
+if [ ! -e "$QT_SHORTCUTS_DIR/本地保存" ] && [ ! -L "$QT_SHORTCUTS_DIR/本地保存" ]; then
+    ln -s /lzcapp/clientfs "$QT_SHORTCUTS_DIR/本地保存"
+fi
+if [ ! -e "$QT_SHORTCUTS_DIR/懒猫网盘" ] && [ ! -L "$QT_SHORTCUTS_DIR/懒猫网盘" ]; then
+    ln -s /lzcapp/document "$QT_SHORTCUTS_DIR/懒猫网盘"
+fi
+if [ ! -e "$QT_SHORTCUTS_DIR/外接磁盘" ] && [ ! -L "$QT_SHORTCUTS_DIR/外接磁盘" ]; then
+    ln -s /lzcapp/media "$QT_SHORTCUTS_DIR/外接磁盘"
+fi
+
+GTK_BOOKMARK=$HOME/.config/gtk-3.0/bookmarks
+install -D /lzcapp/pkg/content/gtk-bookmark "$GTK_BOOKMARK"
+QT_BOOKMARK=$HOME/.config/QtProject.conf
+install -D /lzcapp/pkg/content/qt-bookmark.ini "$QT_BOOKMARK"
+export QT_QPA_PLATFORMTHEME=gtk3
+
+export XPRA_SCALING=false
+export XPRA_DOWNSCALE=false
+export XPRA_TEXT_USE_VIDEO=true
+export XPRA_MIN_VIDEO_FPS=0
+export XPRA_ENCODING_STRICT_MODE=true
+export XPRA_DEFAULT_CONTENT_TYPE=video
+export XPRA_CLIPBOARD_REMOTE_TIMEOUT=5000
+
+RIM_CONFIG=/lzcapp/var/.config/rim.json
+read_rim_bool() {
+    python3 - "$RIM_CONFIG" "$1" "$2" <<'PY'
+import json
+import sys
+path, key, default = sys.argv[1:]
+try:
+    with open(path, encoding="utf-8") as f:
+        value = json.load(f).get(key, default == "1")
+except Exception:
+    value = default == "1"
+print("1" if bool(value) else "0")
+PY
+}
+
+export CATLINK_IM_ENHANCED_MODE=0
+export CATLINK_IM_CURSOR_ENHANCED_MODE=0
+export CATLINK_VIDEO_ALPHA_FIX=0
+if [ "$CATLINK_APP_ID" = "rwps" ] || [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    export CATLINK_IM_ENHANCED_MODE=1
+    export CATLINK_IM_CURSOR_ENHANCED_MODE="$(read_rim_bool im_cursor_enhanced_mode $([ "$CATLINK_APP_ID" = "rwps" ] && echo 1 || echo 0))"
+fi
+if [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    export CATLINK_VIDEO_ALPHA_FIX="$(read_rim_bool disable_partial_transparency_for_performance 1)"
+    # LPTV（本包 AppImage 是 Electron）默认硬件渲染；launch_chrome.sh 的
+    # build_lptv_args 会先 drmSetMaster 实测，拿不到 DRM master 自动回退软件合成。
+    export CATLINK_CHROME_HARDWARE_ACCELERATION="$(read_rim_bool chrome_hardware_acceleration_opt_in 1)"
+fi
+
+current_user="${USER:-${LOGNAME:-$(id -un 2>/dev/null || true)}}"
+if [ -z "$current_user" ]; then current_user="$(getent passwd "$(id -u)" | cut -d: -f1)"; fi
+export USER="$current_user"
+export LOGNAME="$current_user"
+
+if [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    CHROME_OLD_CACHE_DIR=/lzcapp/var/.cache/google-chrome
+    CHROME_CACHE_HOME=/lzcapp/cache
+    CHROME_CACHE_DIR=$CHROME_CACHE_HOME/google-chrome
+    if mkdir -p "$CHROME_CACHE_HOME" && [ -d "$CHROME_CACHE_HOME" ] && [ -x "$CHROME_CACHE_HOME" ] && [ -w "$CHROME_CACHE_HOME" ]; then
+        if [ -d "$CHROME_OLD_CACHE_DIR" ]; then
+            if [ ! -e "$CHROME_CACHE_DIR" ]; then
+                if ! mv "$CHROME_OLD_CACHE_DIR" "$CHROME_CACHE_DIR"; then
+                    echo "warning: failed to migrate Chrome cache to $CHROME_CACHE_DIR" >&2
+                fi
+            elif ! rm -rf -- "$CHROME_OLD_CACHE_DIR"; then
+                echo "warning: failed to remove stale Chrome cache at $CHROME_OLD_CACHE_DIR" >&2
+            fi
+        fi
+        export XDG_CACHE_HOME="$CHROME_CACHE_HOME"
+    else
+        echo "warning: $CHROME_CACHE_HOME is unavailable; using the default Chrome cache" >&2
+        unset XDG_CACHE_HOME
+    fi
+
+    CHROME_FALLBACK_DOWNLOAD_DIR=/lzcapp/var/Downloads
+    CHROME_CLOUD_DOWNLOAD_DIR=/lzcapp/document/Downloads
+    export CATLINK_CHROME_DEFAULT_DOWNLOAD_DIR="$CHROME_FALLBACK_DOWNLOAD_DIR"
+
+    if [ ! -d "$CHROME_FALLBACK_DOWNLOAD_DIR" ] && ! mkdir -p "$CHROME_FALLBACK_DOWNLOAD_DIR" 2>/dev/null; then
+        echo "warning: failed to prepare Chrome fallback download directory at $CHROME_FALLBACK_DOWNLOAD_DIR" >&2
+    fi
+
+    if [ -d /lzcapp/document ] && [ -x /lzcapp/document ]; then
+        if [ ! -e "$CHROME_CLOUD_DOWNLOAD_DIR" ]; then
+            mkdir "$CHROME_CLOUD_DOWNLOAD_DIR" 2>/dev/null || true
+        fi
+        if [ -d "$CHROME_CLOUD_DOWNLOAD_DIR" ] && [ -x "$CHROME_CLOUD_DOWNLOAD_DIR" ] && [ -w "$CHROME_CLOUD_DOWNLOAD_DIR" ]; then
+            export CATLINK_CHROME_DEFAULT_DOWNLOAD_DIR="$CHROME_CLOUD_DOWNLOAD_DIR"
+        else
+            echo "warning: Chrome cloud download directory is unavailable; using $CHROME_FALLBACK_DOWNLOAD_DIR" >&2
+        fi
+    else
+        echo "warning: /lzcapp/document is unavailable; using $CHROME_FALLBACK_DOWNLOAD_DIR" >&2
+    fi
+fi
+
+# avoid chromium detect as "browser"
+rm -rf /etc/xpra/content-*/
+
+#export XPRA_ALPHA=false
+export XPRA_USER_CONF_DIRS=/tmp/catlink/
+export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
+install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
+
+# HTML5 客户端(xpra "stream" 模式)：stream 管线在 vah264lpenc 下曾让客户端不 ack
+# damage（冻结）。改用 vaapih264enc 后重新启用 gstreamer stream 模式，以获得连续
+# 视频流的平滑帧节奏；若再冻结，把 auto 改回 none。
+export XPRA_STREAM_MODE=auto
+
+# VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
+# 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
+# 选软编。反过来，硬编不可用（无 /dev/dri、驱动缺失、vainfo 不可用）时也必须
+# 把 x264 加回来：否则 gstreamer 硬编 spec 起不来会退到 PNG/RGB 整窗编码，
+# 比 x264 软编更卡。探测 H.264 编码入口点（High/Main + EncSlice）。
+if [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    if command -v vainfo >/dev/null 2>&1 && \
+       vainfo 2>/dev/null | grep -qE 'VAProfileH264(High|Main).*VAEntrypointEncSlice'; then
+        echo "[run.sh] VA-API H.264 硬编可用 → xpra gstreamer(硬编),vpx" >&2
+    else
+        sed -i 's/^video-encoders.*/video-encoders = x264,vpx/' /tmp/catlink/xpra.conf 2>/dev/null || true
+        echo "[run.sh] VA-API H.264 硬编不可用 → xpra 回退 x264,vpx" >&2
+    fi
+fi
+
+# 强制标准 VA-API H.264 编码器 vaapih264enc：vah264lpenc(低功耗) 在远程客户端上
+# 帧节奏/质量差；vah264enc(新 va 插件) 在 xpra 6.5 的管线里会 "erroneous pipeline:
+# syntax error" → 回退 vpx 软编。故注释掉这两个，让 xpra 选老的 vaapih264enc
+# （gstreamer-vaapi，xpra 原生支持，属性配置完整）。
+GST_ENC=/usr/lib/python3/dist-packages/xpra/codecs/gstreamer/encoder.py
+if [ -f "$GST_ENC" ]; then
+    sed -i -e 's/^        add("vah264lpenc"/        # add("vah264lpenc"/' \
+           -e 's/^        add("vah264enc"/        # add("vah264enc"/' "$GST_ENC" 2>/dev/null || true
+    echo "[run.sh] 已禁用 vah264lpenc/vah264enc，优先 vaapih264enc" >&2
+fi
+
+# 真实 GPU 渲染：xvfb=Xorg 时把 /etc/xpra/xorg.conf 从 Xdummy 的 dummy 驱动
+# 换成 modesetting，Chromium 才能拿到真实 GL → VA-API 硬解。Xdummy（软件 X）
+# 下 GPU feature 恒为 video_decode=disabled_software，720p 软解掉帧。
+if grep -q '^xvfb=Xorg' /tmp/catlink/xpra.conf 2>/dev/null; then
+    cat > /etc/xpra/xorg.conf <<'XORGEOF'
+Section "ServerFlags"
+  Option "DontVTSwitch" "on"
+  Option "AllowMouseOpenFail" "on"
+  Option "AutoEnableDevices" "off"
+  Option "AutoAddDevices" "off"
+EndSection
+Section "Device"
+  Identifier "modesetting"
+  Driver "modesetting"
+EndSection
+Section "Screen"
+  Identifier "screen"
+  Device "modesetting"
+EndSection
+XORGEOF
+    echo "[run.sh] xvfb=Xorg → /etc/xpra/xorg.conf 使用 modesetting 驱动" >&2
+fi
+
+install -D /lzcapp/pkg/content/dummyscreen.sh /usr/bin/spectacle
+
+# LPTV 任务栏/窗口图标兜底：覆盖 xpra 的 windowicon.py，无条件强制 LPTV 图标，
+# 不依赖 CATLINK_FORCE_WINDOW_ICON 环境变量（run.sh 的 export 传不进
+# cde-supervisor 启动的 xpra）。多策略动态定位 xpra 模块路径。
+if [ "$CATLINK_APP_ID" = "rchrome" ]; then
+    mkdir -p /tmp/catlink 2>/dev/null
+    _icon_log=/tmp/catlink/windowicon.log
+    : > "$_icon_log" 2>/dev/null
+    { echo "[$(date '+%F %T')] run.sh windowicon patch: begin"; } >> "$_icon_log" 2>/dev/null
+    XPRA_WINDOWICON_MOD=""
+    _cand="$(python3 -c 'import xpra.server.window.windowicon as m; print(m.__file__)' 2>/dev/null | head -1)"
+    [ -n "$_cand" ] && [ -f "$_cand" ] && XPRA_WINDOWICON_MOD="$_cand"
+    if [ -z "$XPRA_WINDOWICON_MOD" ]; then
+        _cand="$(find /usr/lib /usr/local/lib /opt /home -name 'windowicon.py' -path '*xpra/server/window*' 2>/dev/null | head -1)"
+        [ -n "$_cand" ] && [ -f "$_cand" ] && XPRA_WINDOWICON_MOD="$_cand"
+    fi
+    if [ -z "$XPRA_WINDOWICON_MOD" ]; then
+        for _c in \
+            /usr/lib/python3/dist-packages/xpra/server/window/windowicon.py \
+            /usr/lib/python3.13/dist-packages/xpra/server/window/windowicon.py \
+            /usr/lib/python3.12/dist-packages/xpra/server/window/windowicon.py \
+            /usr/lib/python3.11/dist-packages/xpra/server/window/windowicon.py \
+            /usr/local/lib/python3.13/dist-packages/xpra/server/window/windowicon.py \
+            /usr/local/lib/python3.12/dist-packages/xpra/server/window/windowicon.py; do
+            [ -f "$_c" ] && XPRA_WINDOWICON_MOD="$_c" && break
+        done
+    fi
+    if [ -f /lzcapp/pkg/content/xpra_patch/windowicon.py ] && [ -n "$XPRA_WINDOWICON_MOD" ]; then
+        if install -m 0644 /lzcapp/pkg/content/xpra_patch/windowicon.py "$XPRA_WINDOWICON_MOD" 2>/dev/null; then
+            export CATLINK_FORCE_WINDOW_ICON=/lzcapp/pkg/content/icons/rlptv-64.png
+            echo "[$(date '+%F %T')] run.sh windowicon patch: OK installed→$XPRA_WINDOWICON_MOD" >> "$_icon_log" 2>/dev/null
+            echo "[run.sh] LPTV 任务栏图标兜底：windowicon.py 已补丁→$XPRA_WINDOWICON_MOD" >&2
+        else
+            echo "[$(date '+%F %T')] run.sh windowicon patch: FAIL install(perm) $XPRA_WINDOWICON_MOD" >> "$_icon_log" 2>/dev/null
+        fi
+    else
+        echo "[$(date '+%F %T')] run.sh windowicon patch: FAIL no-module (patch not installed)" >> "$_icon_log" 2>/dev/null
+        echo "[run.sh] LPTV 任务栏图标兜底跳过：找不到 xpra windowicon.py" >&2
+    fi
+fi
+
+# 预热解包 LPTV AppImage（后台）：客户端连接后启动零等待，首帧画面更快。
+# 不阻塞主流程，失败也不影响正常启动。launch_chrome.sh 已支持 LPTV_PREWARM=1
+# （只解包、不启动 Electron）。
+if [ "$CATLINK_APP_ID" = "rchrome" ] && [ -x /lzcapp/pkg/content/launch_chrome.sh ] \
+   && compgen -G "/lzcapp/pkg/content/appimage/*.AppImage" >/dev/null; then
+    LPTV_PREWARM=1 nohup /lzcapp/pkg/content/launch_chrome.sh >/dev/null 2>&1 &
+fi
+
+# 卡顿诊断：容器启动 60s 后后台采集 GPU/VA-API/GL/Vulkan/xpra编码 信息，
+# 写到 /tmp/catlink/diag.txt，经 /d/diag.txt 在浏览器直接读取（无需进容器）。
+# 只对 LPTV 生效，失败不影响正常启动。
+if [ "$CATLINK_APP_ID" = "rchrome" ] && [ -x /lzcapp/pkg/content/diag_lptv.sh ]; then
+    ( sleep 60; /lzcapp/pkg/content/diag_lptv.sh > /tmp/catlink/diag.txt 2>&1 || true ) &
+fi
+
+exec /lzcapp/pkg/content/cde-supervisor \
+    xpra seamless --backend=gtk --bind-ws 0.0.0.0:7890 --daemon=no
