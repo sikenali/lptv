@@ -6860,6 +6860,11 @@
         lptv.currentPid = "";
         lptv.playUrl = "";
         lptv._loadedPid = "";
+        // 切台目标也清掉: updatePlayingInfo 会用 _switchChannelPid 兜底频道身份,
+        // 若残留会让 client-gone 刚清空的 currentPid 又被"复活"(移动端掉线后
+        // 仍显示原频道, resumeLastChannel 走"已在当前频道"快速路径)。
+        lptv._switchChannelPid = "";
+        lptv._loadedPidAliased = false;
         var sw = lptv.ui && lptv.ui.switching;
         if (sw) { sw.style.opacity = ""; sw.style.transition = ""; }
         goHome();
