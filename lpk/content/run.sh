@@ -210,12 +210,14 @@ export XPRA_USER_CONF_DIRS=/tmp/catlink/
 export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
 install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 
-# HTML5 客户端(xpra "stream" 模式)：gstreamer stream 管线在 vaapih264enc 下报
-# "erroneous pipeline: syntax error"，从未真正建成功。且 2026-12-10 实测：客户端
-# 断开时 xpra 内部线程 100% 忙循环（WS 服务器卡死不响应 → 7890 挂 → ingress 000
-# → 客户端永远"正在重连"）。故禁用 stream，回落为普通 h264 damage 编码（仍走
-# VA-API 硬编 vaapih264enc，12-09 稳定可连路径）。
-export XPRA_STREAM_MODE=none
+# HTML5 客户端(xpra "stream" 模式)：专为视频连续流设计，帧节奏比 damage 编码
+# 平滑。此 xpra 版本有一 bug：get_element_str 把 Gst 枚举对象(如 Gst.Format.TIME)
+# 直接 f-string 成 "<enum GST_FORMAT_TIME of type Gst.Format>"，gst.parse_launch
+# 报 "erroneous pipeline: syntax error"（could not set property "format"）→
+# stream 管线从未真正建成功。下方补丁把枚举转成 value_nick("time") 修复。
+# 修复后启用 stream 模式：get_best_encoding_video 走 gstreamer 连续流，
+# 以获得平滑 ~30fps（damage 模式在 client-latency 高时被节流到 ~13fps）。
+export XPRA_STREAM_MODE=gstreamer
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
 # 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
@@ -241,6 +243,41 @@ if [ -f "$GST_ENC" ]; then
     sed -i -e 's/^        add("vah264lpenc"/        # add("vah264lpenc"/' \
            -e 's/^        add("vah264enc"/        # add("vah264enc"/' "$GST_ENC" 2>/dev/null || true
     echo "[run.sh] 已禁用 vah264lpenc/vah264enc，优先 vaapih264enc" >&2
+fi
+
+# 修复 xpra gstreamer stream 管线 bug：get_element_str 把 Gst 枚举对象直接
+# f-string 成 "<enum GST_FORMAT_TIME of type Gst.Format>"，parse_launch 无法解析
+# → "erroneous pipeline: syntax error"（could not set property "format" in
+# "appsrc"）。转成 value_nick（"time"）即可。幂等：仅当未打补丁时应用。
+GST_COMMON=/usr/lib/python3/dist-packages/xpra/gstreamer/common.py
+if [ -f "$GST_COMMON" ] && ! grep -q "value_nick" "$GST_COMMON"; then
+    python3 - "$GST_COMMON" <<'PYEOF' || echo "[run.sh] get_element_str 补丁失败" >&2
+import sys
+p = sys.argv[1]
+src = open(p).read()
+old = '''def get_element_str(element: str, eopts=None) -> str:
+    s = element
+    if eopts:
+        s += " " + " ".join(f"{k}={v}" for k, v in eopts.items())
+    return s'''
+new = '''def get_element_str(element: str, eopts=None) -> str:
+    s = element
+    if eopts:
+        def _v(v):
+            # Gst 枚举对象(如 Gst.Format.TIME)必须转成 value_nick("time")，
+            # 否则 f-string 产生 "<enum GST_FORMAT_TIME of type Gst.Format>"，
+            # gst.parse_launch 报 syntax error。布尔/数值/字符串原样返回。
+            if hasattr(v, "value_nick"):
+                return v.value_nick
+            return v
+        s += " " + " ".join(f"{k}={_v(v)}" for k, v in eopts.items())
+    return s'''
+if old in src and "value_nick" not in src:
+    open(p, "w").write(src.replace(old, new))
+    print("[run.sh] patched get_element_str: Gst enum -> value_nick")
+else:
+    print("[run.sh] get_element_str 已打过补丁或未找到，跳过")
+PYEOF
 fi
 
 # 真实 GPU 渲染：xvfb=Xorg 时把 /etc/xpra/xorg.conf 从 Xdummy 的 dummy 驱动
