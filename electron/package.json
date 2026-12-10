@@ -12,7 +12,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron . --no-sandbox",
-    "dist": "electron-builder --linux AppImage --publish never"
+    "dist": "electron-builder --linux AppImage deb --publish never"
   },
   "devDependencies": {
     "electron": "^31.0.0",
@@ -55,11 +55,13 @@
     ],
     "linux": {
       "target": [
-        "AppImage"
+        "AppImage",
+        "deb"
       ],
       "category": "AudioVideo",
       "icon": "assets/icon.png",
       "executableName": "lptv",
+      "maintainer": "LPTV <mrchiang1015@aliyun.com>",
       "artifactName": "LPTV-${os}-${arch}-${version}.${ext}",
       "desktop": {
         "Name": "LPTV",
@@ -68,13 +70,26 @@
     },
     "win": {
       "target": [
-        "portable"
+        "portable",
+        "nsis"
       ],
-      "icon": "assets/icon.png",
-      "artifactName": "LPTV-${version}-portable.${ext}"
+      "icon": "assets/icon.png"
     },
     "portable": {
       "artifactName": "LPTV-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "artifactName": "LPTV-${version}-setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LPTV"
+    },
+    "deb": {
+      "artifactName": "LPTV-${os}-${arch}-${version}.${ext}",
+      "packageCategory": "video"
     },
     "mac": {
       "target": [

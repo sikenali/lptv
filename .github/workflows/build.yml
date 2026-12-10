@@ -2,17 +2,17 @@
 # GitHub Actions 流水线
 #
 # 产物（混合方案：CI 构建非 LPK 产物，LPK 本地构建后经 gh release 推送）：
-#   Linux  → LPTV-linux-x64-*.AppImage
+#   Linux  → LPTV-linux-*.AppImage + LPTV-linux-*.deb
 #   Android→ lptv-*.apk (Capacitor WebView + 官方YSP iframe)
-#   Windows→ LPTV-*-portable.exe
+#   Windows→ LPTV-*-portable.exe + LPTV-*-setup.exe（安装版）
 #   macOS  → LPTV-mac-{arm64,x64}-*.dmg
 #   LPK    → 本地构建（lpk/rchrome + lzc-cli，绕开 lzc-cde 私有仓库依赖），
 #            不产出于 CI，随本地 gh release 推送（见仓库根 release.sh）
 #
 # 流程：
-#   linux-build   : AppImage（LPK 本地构建，CI 跳过）
+#   linux-build   : AppImage + deb（LPK 本地构建，CI 跳过）
 #   android-build : 构建 APK（无需骨架）
-#   windows-build : 构建 portable exe（原生 Windows）
+#   windows-build : 构建 portable exe + 安装版 exe（原生 Windows）
 #   macos-build   : 构建 arm64 + x64 dmg
 #   （无 CI release job：GitHub Release 由本地 gh release 创建合并）
 #
@@ -47,13 +47,14 @@ permissions:
 
 jobs:
   # ==================================================================
-  # Linux：AppImage + LPK
+  # Linux：AppImage + deb（LPK 本地构建）
   # ==================================================================
   linux-build:
-    name: Linux (AppImage + LPK)
+    name: Linux (AppImage + deb)
     runs-on: ubuntu-22.04
     outputs:
       appimage_path: ${{ steps.verify-appimage.outputs.path }}
+      deb_path:      ${{ steps.verify-deb.outputs.path }}
       lpk_path:      ${{ steps.assemble-lpk.outputs.path }}
       version:       ${{ steps.version.outputs.v }}
 
@@ -104,6 +105,14 @@ jobs:
           echo "path=$(pwd)/$FILE" >> $GITHUB_OUTPUT
           echo "AppImage: $(basename "$FILE") ($(du -h "$FILE" | cut -f1))"
 
+      - name: Verify deb
+        id: verify-deb
+        run: |
+          FILE=$(ls electron/dist/LPTV-linux-*.deb 2>/dev/null | head -1)
+          [ -n "$FILE" ] || { echo "错误：未找到 deb" >&2; exit 1; }
+          echo "path=$(pwd)/$FILE" >> $GITHUB_OUTPUT
+          echo "deb: $(basename "$FILE") ($(du -h "$FILE" | cut -f1))"
+
       # ---- LPK（本地构建：lpk/rchrome + lzc-cli project build，CHROME_APPIMAGE=本地
       #      LPTV.AppImage。CI 不构建 LPK——绕开 lzc-cde 私有仓库依赖；LPK 本地构建后
       #      经本地 gh release 推送（见 release.sh））----
@@ -122,13 +131,14 @@ jobs:
           name: lptv-linux
           path: |
             ${{ steps.verify-appimage.outputs.path }}
+            ${{ steps.verify-deb.outputs.path }}
           retention-days: 7
 
   # ==================================================================
-  # Windows：单文件 portable exe（双击即用、免安装）
+  # Windows：portable 单文件（双击即用）+ NSIS 安装版（安装后启动快）
   # ==================================================================
   windows-build:
-    name: Windows (portable exe)
+    name: Windows (portable + setup exe)
     runs-on: windows-latest
     defaults:
       run:
@@ -158,25 +168,31 @@ jobs:
           node scripts/set_version.js "$VERSION"
           echo "Version: $VERSION (default=$DEFAULT_VERSION)"
 
-      # ---- 构建 portable exe（原生 Windows，无需 wine）----
-      - name: Build portable exe
+      # ---- 构建 portable exe + NSIS 安装版（原生 Windows，无需 wine）----
+      - name: Build Windows exes
         run: |
           cd electron
           npm ci --ignore-scripts || npm install --ignore-scripts
-          npx electron-builder --win portable --publish never
-      - name: Verify exe
+          npx electron-builder --win portable nsis --publish never
+      - name: Verify exes
         id: verify-exe
         run: |
-          FILE=$(ls electron/dist/LPTV-*-portable.exe 2>/dev/null | head -1)
-          [ -n "$FILE" ] || { echo "错误：未找到 portable exe" >&2; exit 1; }
-          echo "path=$(cygpath -w "$(pwd)/$FILE")" >> $GITHUB_OUTPUT
-          echo "exe: $(basename "$FILE") ($(du -h "$FILE" | cut -f1))"
+          PORTABLE=$(ls electron/dist/LPTV-*-portable.exe 2>/dev/null | head -1)
+          SETUP=$(ls electron/dist/LPTV-*-setup.exe 2>/dev/null | head -1)
+          [ -n "$PORTABLE" ] || { echo "错误：未找到 portable exe" >&2; exit 1; }
+          [ -n "$SETUP" ] || { echo "错误：未找到 setup exe" >&2; exit 1; }
+          echo "portable=$(cygpath -w "$(pwd)/$PORTABLE")" >> $GITHUB_OUTPUT
+          echo "setup=$(cygpath -w "$(pwd)/$SETUP")" >> $GITHUB_OUTPUT
+          echo "portable: $(basename "$PORTABLE") ($(du -h "$PORTABLE" | cut -f1))"
+          echo "setup: $(basename "$SETUP") ($(du -h "$SETUP" | cut -f1))"
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: lptv-windows
-          path: ${{ steps.verify-exe.outputs.path }}
+          path: |
+            ${{ steps.verify-exe.outputs.portable }}
+            ${{ steps.verify-exe.outputs.setup }}
           retention-days: 7
 
   # ==================================================================

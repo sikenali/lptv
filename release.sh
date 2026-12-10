@@ -5,9 +5,9 @@
 #
 # 背景：lzc-cde（LPK 打包骨架源头）是 Gitee 私有仓库，GitHub CI 拉不到；
 #       本地无 wine / 非 macOS，无法构建 exe/dmg。故：
-#         - 本地：构建 AppImage + LPK（lpk/rchrome + lzc-cli，CHROME_APPIMAGE=本地 AppImage）
-#         - CI  ：构建 windows exe / macos dmg / android apk（不依赖 lzc-cde）
-#         - 本地：gh release create（AppImage+LPK）+ gh run download 拉 CI 产物
+#         - 本地：构建 AppImage + deb + LPK（lpk/rchrome + lzc-cli，CHROME_APPIMAGE=本地 AppImage）
+#         - CI  ：构建 linux deb / windows exe / macos dmg / android apk（不依赖 lzc-cde）
+#         - 本地：gh release create（AppImage+deb+LPK）+ gh run download 拉 CI 产物
 #                + gh release upload（exe/dmg/apk）合并推送
 #
 # 用法：
@@ -52,7 +52,7 @@ node scripts/set_version.js "$VERSION"
 # =============================================================================
 echo ""
 echo "=============================================================="
-echo "==> [1/5] 构建 AppImage（electron-builder --linux AppImage）"
+echo "==> [1/5] 构建 AppImage + deb（electron-builder --linux AppImage deb）"
 echo "=============================================================="
 cd electron
 if [ "${SKIP_INSTALL:-0}" != "1" ]; then
@@ -63,6 +63,9 @@ cd ..
 APPIMAGE="$(ls -t electron/dist/LPTV-linux-*.AppImage 2>/dev/null | head -1)"
 [ -n "$APPIMAGE" ] || { echo "错误：AppImage 未生成（electron/dist/LPTV-linux-*.AppImage）" >&2; exit 1; }
 echo "AppImage: $APPIMAGE ($(du -h "$APPIMAGE" | cut -f1))"
+DEB="$(ls -t electron/dist/LPTV-linux-*.deb 2>/dev/null | head -1)"
+[ -n "$DEB" ] || { echo "错误：deb 未生成（electron/dist/LPTV-linux-*.deb）" >&2; exit 1; }
+echo "deb: $DEB ($(du -h "$DEB" | cut -f1))"
 
 # =============================================================================
 # 2) 本地构建 LPK（rchrome 脚本，CHROME_APPIMAGE=本地 AppImage）
@@ -134,11 +137,11 @@ fi
 # =============================================================================
 echo ""
 echo "=============================================================="
-echo "==> [5/5] gh release create + upload（合并本地 LPK/AppImage + CI exe/dmg/apk）"
+echo "==> [5/5] gh release create + upload（合并本地 LPK/AppImage/deb + CI exe(portable+setup)/dmg/apk）"
 echo "=============================================================="
 TAG="v$VERSION"
 # 本地产物
-LOCAL_FILES=("$APPIMAGE" "lpk/rchrome/$LPK")
+LOCAL_FILES=("$APPIMAGE" "$DEB" "lpk/rchrome/$LPK")
 # CI 产物（若已下载/存在）
 CI_FILES=()
 for name in lptv-android lptv-windows lptv-macos; do
@@ -167,6 +170,6 @@ fi
 echo ""
 echo "=============================================================="
 echo "完成！Release：$REPO/releases/tag/$TAG"
-echo "  本地：AppImage=$APPIMAGE, LPK=$LPK"
-echo "  CI  ：exe/dmg/apk 已合并上传"
+echo "  本地：AppImage=$APPIMAGE, deb=$DEB, LPK=$LPK"
+echo "  CI  ：exe(portable+setup)/dmg/apk 已合并上传"
 echo "=============================================================="

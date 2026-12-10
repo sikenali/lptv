@@ -34,9 +34,9 @@ LPTV（懒猫微视）是一款远程电视直播客户端。壳只做一件事�
 
 ### 交付路径
 
-1. **Linux 本地 AppImage**：`LPTV.AppImage`（Electron 单包，约 120MB），在任意 x86_64 Linux 桌面直接运行。
+1. **Linux 本地 AppImage / deb**：`LPTV-linux-x86_64-*.AppImage`（Electron 单包，约 120MB）在任意 x86_64 Linux 桌面直接运行；同时提供 `LPTV-linux-amd64-*.deb` 安装包。
 2. **懒猫远程应用（catlink / LPK）**：把 AppImage 装入 LPK（`cloud.lazycat.catlink.lptv-*.lpk`），以独立 app id `rlptv` 运行，用户在浏览器里看 / 控。
-3. **Windows 便携 exe**：`LPTV-*-portable.exe`（Electron portable 单文件，双击即用、免安装）。
+3. **Windows exe**：`LPTV-*-portable.exe`（Electron portable 单文件，双击即用、免安装；每次启动会自解压到临时目录）与 `LPTV-*-setup.exe`（NSIS 安装版，安装后从本地目录启动，启动更快）。
 4. **macOS dmg**：`LPTV-mac-{arm64,x64}-*.dmg`（Electron 单包），Apple Silicon 与 Intel 双架构各一份，拖入 Applications 即可。
 5. **Android APK**：`LPTV-all-*-release.apk`（Capacitor WebView，约 5MB），安装在安卓设备 / 电视上观看。
 
@@ -58,7 +58,7 @@ YSP 是纯 H.264-over-MSE 直播流（无 EME/DRM）。Electron 官方构建带 
 | `web/bridge.js` | Android 桥接层：读取 bundles/channels.json + logos/，注入 window.lptv API |
 | `web/index.html` | Android 桥接页：iframe 加载 YSP + #lptv-root 覆盖层 |
 | `lpk/`（本地，不入 git） | 懒猫 LPK 打包工具（拷贝自 lzc-cde/lpk：rim go 源码 / drop.c / ui / rchrome 配置），本地构建 `cloud.lazycat.catlink.lptv-*.lpk` |
-| `release.sh` | 混合发布：本地构建 AppImage+LPK，CI 构建 exe/dmg/apk，`gh release` 合并推送 |
+| `release.sh` | 混合发布：本地构建 AppImage+deb+LPK，CI 构建 exe(portable+setup)/dmg/apk，`gh release` 合并推送 |
 | `scripts/set_version.js` | 跨平台同步版本号到 `electron/package.json` / `android/android/app/build.gradle` / `lpk/rchrome/package.yml` |
 
 ### 构建
@@ -67,13 +67,13 @@ YSP 是纯 H.264-over-MSE 直播流（无 EME/DRM）。Electron 官方构建带 
 # 安装依赖
 npm install
 
-# 构建 Linux AppImage
+# 构建 Linux AppImage + deb
 cd electron && npm run dist
-# 产物: electron/dist/LPTV-linux-x86_64-<version>.AppImage
+# 产物: electron/dist/LPTV-linux-x86_64-<version>.AppImage + .deb
 
-# 构建 Windows portable exe（原生 Windows）
-cd electron && npx electron-builder --win portable
-# 产物: electron/dist/LPTV-<version>-portable.exe
+# 构建 Windows portable + 安装版 exe（原生 Windows）
+cd electron && npx electron-builder --win portable nsis
+# 产物: electron/dist/LPTV-<version>-portable.exe + LPTV-<version>-setup.exe
 
 # 构建 macOS dmg（arm64 + x64，原生 macOS）
 cd electron && npx electron-builder --mac --x64 --arm64
@@ -83,9 +83,9 @@ cd electron && npx electron-builder --mac --x64 --arm64
 bash lpk/rchrome/build.sh
 # 产物: lpk/rchrome/cloud.lazycat.catlink.lptv-<version>.lpk
 
-# 一键发布（AppImage+LPK 本地构建 + CI exe/dmg/apk + gh release 合并推送）
+# 一键发布（AppImage+deb+LPK 本地构建 + CI exe/dmg/apk + gh release 合并推送）
 bash release.sh
-# 产物: electron/dist/LPTV-linux-x86_64-<version>.AppImage + lpk/rchrome/cloud.lazycat.catlink.lptv-<version>.lpk
+# 产物: electron/dist/LPTV-linux-x86_64-<version>.AppImage + .deb + lpk/rchrome/cloud.lazycat.catlink.lptv-<version>.lpk
 
 # Android APK（Capacitor + gradle）
 cd android && bash build.sh
