@@ -401,33 +401,50 @@ import os
 import sys
 
 jsdir = sys.argv[1]
+www = os.path.dirname(jsdir)
 changed = []
 
 
-def patch(name, old, new):
-    p = os.path.join(jsdir, name)
+def patch_path(p, old, new):
+    rel = os.path.relpath(p, www)
     if not os.path.isfile(p):
-        changed.append(name + ":missing")
+        changed.append(rel + ":missing")
         return
     src = open(p, encoding="utf-8").read()
     if new in src:
-        changed.append(name + ":already")
+        changed.append(rel + ":already")
         return
     if old not in src:
-        changed.append(name + ":notfound")
+        changed.append(rel + ":notfound")
         return
     open(p, "w", encoding="utf-8").write(src.replace(old, new, 1))
-    changed.append(name + ":patched")
+    changed.append(rel + ":patched")
 
 
-patch("VideoDecoder.js", "avc1.42C01E", "avc1.640028")
-patch("Client.js", 'profile:"baseline",level:"2.1"', 'profile:"high",level:"4.0"')
-for name in ("VideoDecoder.js", "Client.js"):
+# 1) 解码器与客户端 caps 统一到 vah264lpenc 实际输出的 High profile 4.0。
+patch_path(os.path.join(jsdir, "VideoDecoder.js"), "avc1.42C01E", "avc1.640028")
+patch_path(os.path.join(jsdir, "Client.js"),
+           'profile:"baseline",level:"2.1"', 'profile:"high",level:"4.0"')
+# 2) 版本化关键脚本 URL，强制浏览器绕过可能残留的旧缓存（worker 的
+#    importScripts 与主页面 script src 都要带同一个版本号）。
+patch_path(os.path.join(jsdir, "Client.js"),
+           'new Worker("js/OffscreenDecodeWorker.js")',
+           'new Worker("js/OffscreenDecodeWorker.js?v=lptv2")')
+patch_path(os.path.join(jsdir, "OffscreenDecodeWorker.js"),
+           'importScripts("./VideoDecoder.js")',
+           'importScripts("./VideoDecoder.js?v=lptv2")')
+patch_path(os.path.join(www, "index.html"),
+           'src="js/VideoDecoder.js"', 'src="js/VideoDecoder.js?v=lptv2"')
+patch_path(os.path.join(www, "index.html"),
+           'src="js/Client.js"', 'src="js/Client.js?v=lptv2"')
+# 3) 删除压缩副本；xpra 静态服务会回落到明文新文件。
+for rel in ("js/VideoDecoder.js", "js/Client.js",
+            "js/OffscreenDecodeWorker.js", "index.html"):
     for ext in (".gz", ".br"):
-        p = os.path.join(jsdir, name + ext)
+        p = os.path.join(www, rel + ext)
         if os.path.isfile(p):
             os.unlink(p)
-            changed.append(name + ext + ":removed")
+            changed.append(rel + ext + ":removed")
 print("[run.sh] HTML5 client profile patch: " + ", ".join(changed))
 PYEOF
 fi
