@@ -213,14 +213,13 @@ export XPRA_USER_CONF_DIRS=/tmp/catlink/
 export CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP="${CATLINK_RESTORE_ACTIVE_TRANSIENT_ON_UNMAP:-1}"
 install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 
-# HTML5 客户端(xpra "stream" 模式)：启用后走 gstreamer 连续视频流，帧节奏比
-# damage 逐帧编码平滑（damage 在 client-latency 高时被 xpra 节流到 ~13-25fps）。
-# 之前 stream 模式报 "A key frame is required after configure() or flush()"，
-# 根因：gstreamer 编码器 on_new_sample 从不设置 type="IDR"，客户端把所有帧
-# 当 delta，configure 后首帧 delta → WebCodecs 原生抛错。下方补丁按
-# H.264 码流里的 IDR/SPS/PPS NAL 标注关键帧(type="IDR")修复。
-# 只有 VA-API 硬编可用时才启用 gstreamer stream：没有硬编时 xpra 会回退
-# x264(intra-refresh，不产生 IDR)，此时保持 damage 逐帧编码更稳。
+# HTML5 客户端播放稳定性：不再使用 xpra "stream" 连续流模式。
+# 实测 stream + vah264lpenc 在客户端画布/窗口尺寸变化时会被
+# update_window_dimensions 反复 stop/start 管线，每次重启都要重新协商
+# profile/keyframe；客户端一旦解码失败就停止 ack，server 端 client-latency
+# 从 100ms 涨到 10s+、damage.fps 掉到 0，包装页永远“正在重连”。
+# damage 逐帧编码每帧自带完整解码语义，不依赖长管线生命周期；硬编
+# vah264lpenc 在 damage 下仍能到 ~25fps，稳定性优先。
 export XPRA_STREAM_MODE=none
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
@@ -231,8 +230,7 @@ export XPRA_STREAM_MODE=none
 if [ "$CATLINK_APP_ID" = "rchrome" ]; then
     if command -v vainfo >/dev/null 2>&1 && \
        vainfo 2>/dev/null | grep -qE 'VAProfileH264(High|Main).*VAEntrypointEncSlice'; then
-        export XPRA_STREAM_MODE=gstreamer
-        echo "[run.sh] VA-API H.264 硬编可用 → xpra gstreamer(硬编),vpx + stream" >&2
+        echo "[run.sh] VA-API H.264 硬编可用 → xpra gstreamer(硬编),vpx（damage 模式）" >&2
     else
         sed -i 's/^video-encoders.*/video-encoders = x264,vpx/' /tmp/catlink/xpra.conf 2>/dev/null || true
         echo "[run.sh] VA-API H.264 硬编不可用 → xpra 回退 x264,vpx" >&2

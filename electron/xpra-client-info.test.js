@@ -212,3 +212,29 @@ test('multi-client platform key with client index is parsed', () => {
   assert.equal(c.platform, 'Android');
   assert.deepEqual(classifyClient(c), { mobile: true, smart: false });
 });
+
+test('screen size wins over desktop_size (CDE canvas vs X virtual screen)', () => {
+  // 实测 CDE：client.screen.0.size=(1265, 825) 是客户端可见画布，
+  // client.desktop_size=(1707, 825) 是 X 虚拟屏/桌面尺寸。窗口几何必须用
+  // screen size，否则会按 1707x825 建窗、客户端钳回 1265x825 → 振荡。
+  const c = info([
+    'client.desktop_size=(1707, 825)',
+    'client.screen.0.display=Google Chrome 158',
+    'client.screen.0.size=(1265, 825)',
+    'client.session-type-full=Mozilla/5.0 (X11; Linux) Chrome/158',
+    'client.platform=Linux',
+  ].join('\n'));
+  assert.equal(c.w, 1265);
+  assert.equal(c.h, 825);
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: false });
+});
+
+test('desktop_size is still used when screen size is absent', () => {
+  const c = info([
+    'client.desktop_size=(1707, 825)',
+    'client.session-type-full=Mozilla/5.0 (X11; Linux) Chrome/158',
+    'client.platform=Linux',
+  ].join('\n'));
+  assert.equal(c.w, 1707);
+  assert.equal(c.h, 825);
+});

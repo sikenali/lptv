@@ -35,7 +35,8 @@ function clientSlot(map, n) {
   let c = map.get(key);
   if (!c) {
     c = { slot: key, display: '', w: 0, h: 0, ua: '', platform: '',
-          uiDriver: false, hasScreen: false, hasDesktopSize: false };
+          uiDriver: false, hasScreen: false, hasScreenSize: false,
+          hasDesktopSize: false };
     map.set(key, c);
   }
   return c;
@@ -70,16 +71,21 @@ function parseXpraClientInfo(stdout) {
         c.w = s.w;
         c.h = s.h;
         c.hasScreen = true;
+        c.hasScreenSize = true;
       }
       continue;
     }
     // display 模块也会上报 desktop_size（客户端画布尺寸）。screen 信息缺失
     // （部分 xpra 版本/客户端 caps 只带 desktop_size）时用它兜底。
+    // 注意：desktop_size 可能和 screen size 不同（实测 CDE 客户端 screen
+    // 1265x825、desktop_size 1707x825）。screen size 才是用户实际可见画布，
+    // 已有 screen size 时绝不能被 desktop_size 覆盖，否则窗口按 1707x825
+    // 建出、客户端钳回 1265x825 → 尺寸振荡 → stream 管线反复重建。
     m = key.match(/^client(?:\.(\d+))?\.desktop_size$/i);
     if (m) {
       const c = clientSlot(clients, m[1]);
       const s = sizeFromValue(value);
-      if (s.w > 0 && s.h > 0) {
+      if (s.w > 0 && s.h > 0 && !c.hasScreenSize) {
         c.w = s.w;
         c.h = s.h;
         c.hasDesktopSize = true;
