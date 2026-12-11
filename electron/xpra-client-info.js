@@ -3,34 +3,136 @@
 // xpra info 客户端信息解析与模式分类。
 // 懒猫移动客户端在服务端看来是 xpra HTML5 客户端；必须靠客户端 UA/platform
 // 区分移动端与智慧屏/CDE，不能靠渲染层媒体查询（服务端看到的是虚拟鼠标）。
+//
+// xpra info 的输出是“扁平化的字典路径”。单客户端时键是 client.*：
+//   client.screen.0.size=(1280, 720)
+//   client.session-type-full=...
+//   client.platform=...
+// 多客户端（同一 xpra 会话共享给多个客户端，例如 CDE 桌面 + 手机/智慧屏同时连）
+// 时键会变成 client.<n>.*，并带 client.<n>.ui-driver=True 标记当前 UI 驱动：
+//   client.0.screen.0.size=(1920, 1080)
+//   client.1.screen.0.size=(1280, 720)
+//   client.1.ui-driver=True
+// 旧解析只匹配 client.screen.0.size / client.platform，多客户端时全部落空 →
+// getXpraClient() 返回 null → 模式判定成 ''，智慧屏/CDE 都会按“未连接兜底几何”
+// 走，启动窗口尺寸/模式会错。这里统一按“可选客户端编号 + 可选屏幕编号”解析，
+// 并优先选 ui-driver（当前真正在操作的客户端），避免多端共享时判错模式。
 
 const SMART_MARKERS = /LazyCatTvOsClient|Lazycat_ContentView/i;
 const DESKTOP_MARKERS = /LazyCatClientDesktop|lzc-client-desktop/i;
 const MOBILE_MARKERS = /Android|iOS|iPhone|iPad|iPod|Mobile/i;
+const BROWSER_UA_MARKERS = /Mozilla|AppleWebKit|Chrome|Safari|Gecko/i;
+
+function sizeFromValue(value) {
+  // xpra 打印 tuple 的形式是 "(1280, 720)"，允许任意空白和尾随空白。
+  const m = String(value || '').match(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/);
+  if (!m) return { w: 0, h: 0 };
+  return { w: parseInt(m[1], 10) || 0, h: parseInt(m[2], 10) || 0 };
+}
+
+function clientSlot(map, n) {
+  const key = n === undefined || n === null || n === '' ? '0' : String(n);
+  let c = map.get(key);
+  if (!c) {
+    c = { slot: key, display: '', w: 0, h: 0, ua: '', platform: '',
+          uiDriver: false, hasScreen: false, hasDesktopSize: false };
+    map.set(key, c);
+  }
+  return c;
+}
 
 function parseXpraClientInfo(stdout) {
   const text = String(stdout || '');
   const out = { display: '', w: 0, h: 0, ua: '', platform: '' };
+  const clients = new Map();
 
-  const mD = text.match(/^client\.screen\.0\.display=(.+)$/m);
-  if (mD) out.display = mD[1].trim();
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line[0] === '#') continue;
+    const eq = line.indexOf('=');
+    if (eq < 0) continue;
+    const key = line.slice(0, eq).trim();
+    const value = line.slice(eq + 1).trim();
+    if (!key.startsWith('client.')) continue;
 
-  const mS = text.match(/^client\.screen\.0\.size=\(\s*(\d+)\s*,\s*(\d+)\s*\)\s*$/m);
-  if (mS) {
-    out.w = parseInt(mS[1], 10) || 0;
-    out.h = parseInt(mS[2], 10) || 0;
+    let m = key.match(/^client(?:\.(\d+))?\.screen(?:\.(\d+))?\.display$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      c.display = value;
+      c.hasScreen = true;
+      continue;
+    }
+    m = key.match(/^client(?:\.(\d+))?\.screen(?:\.(\d+))?\.size$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      const s = sizeFromValue(value);
+      if (s.w > 0 && s.h > 0) {
+        c.w = s.w;
+        c.h = s.h;
+        c.hasScreen = true;
+      }
+      continue;
+    }
+    // display 模块也会上报 desktop_size（客户端画布尺寸）。screen 信息缺失
+    // （部分 xpra 版本/客户端 caps 只带 desktop_size）时用它兜底。
+    m = key.match(/^client(?:\.(\d+))?\.desktop_size$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      const s = sizeFromValue(value);
+      if (s.w > 0 && s.h > 0) {
+        c.w = s.w;
+        c.h = s.h;
+        c.hasDesktopSize = true;
+      }
+      continue;
+    }
+    m = key.match(/^client(?:\.(\d+))?\.session[-_.]?type[-_.]?full$/i);
+    if (m) {
+      clientSlot(clients, m[1]).ua = value;
+      continue;
+    }
+    m = key.match(/^client(?:\.(\d+))?\.session[-_.]?type$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      // 简版 session-type 只是 "html5"/"python"，没有 full 版本时才用它。
+      if (!c.ua) c.ua = value;
+      continue;
+    }
+    m = key.match(/^client(?:\.(\d+))?\.platform(?:[-_]?name)?$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      if (!c.platform) c.platform = value;
+      continue;
+    }
+    m = key.match(/^client(?:\.(\d+))?\.ui[-_]?driver$/i);
+    if (m) {
+      const c = clientSlot(clients, m[1]);
+      c.uiDriver = /^(true|1|yes)$/i.test(value);
+      continue;
+    }
   }
 
-  // xpra info 可能输出 client.session-type-full / client.session-type.full /
-  // client.session_type_full，也可能只有简版 client.session-type。
-  const mU = text.match(/^client\..*session.*type.*full=(.+)$/im)
-    || text.match(/^client\..*session.*type=(.+)$/im);
-  if (mU) out.ua = mU[1].trim();
+  const list = Array.from(clients.values());
+  const hasSize = (c) => c.w > 0 && c.h > 0;
+  const browser = (c) => BROWSER_UA_MARKERS.test(String(c.ua || ''));
+  // 选择顺序：当前 UI 驱动 → 有浏览器 UA 且带尺寸的客户端 → 带尺寸的客户端 →
+  // 只有 UA/platform 的客户端。多客户端时 ui-driver 是最可靠的“当前用户”。
+  const best = list.find((c) => c.uiDriver && hasSize(c))
+    || list.find((c) => c.uiDriver)
+    || list.find((c) => browser(c) && hasSize(c))
+    || list.find((c) => hasSize(c))
+    || list.find((c) => browser(c))
+    || list[0];
 
-  const mP = text.match(/^client\.platform(?:\.system)?=(.+)$/m)
-    || text.match(/^client\.platform-name=(.+)$/m);
-  if (mP) out.platform = mP[1].trim();
-
+  if (best) {
+    out.display = String(best.display || '').trim();
+    out.w = best.w || 0;
+    out.h = best.h || 0;
+    out.ua = String(best.ua || '').trim();
+    out.platform = String(best.platform || '').trim();
+    out.uiDriver = !!best.uiDriver;
+    out.slot = best.slot;
+  }
   return out;
 }
 
@@ -49,10 +151,10 @@ function classifyClient(info) {
     return { mobile: false, smart: false };
   }
 
-  // 只把"看起来像浏览器 UA"的值当作身份。xpra info 的简版
+  // 只把“看起来像浏览器 UA”的值当作身份。xpra info 的简版
   // client.session-type 可能只是 "html5"/"python"，不能当成 UA 用来判桌面，
   // 否则会把 UA 键缺失的智慧屏误判成 CDE。
-  const uaIsUA = /Mozilla|AppleWebKit|Chrome|Safari|Gecko/i.test(ua);
+  const uaIsUA = BROWSER_UA_MARKERS.test(ua);
   const hasPlatform = !!platform;
 
   let mobile = false;

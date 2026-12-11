@@ -790,6 +790,47 @@
       if(e.preventDefault) e.preventDefault();
     }catch(err){}
   }
+  /* ---- 指针/鼠标投递: 智慧屏遥控指针 ----
+     xpra 客户端只监听"它自己文档 #screen"的 mousemove/mousedown/mouseup。
+     智慧屏遥控的指针事件(pointermove/pointerdown/pointerup)落在**包装页**文档上
+     (包装页用 installWrapRing 在自身文档画圆环, 证明事件确实落在父文档; 若落在
+     iframe 则客户端早该收到, 但 input.count.button-action/pointer-position 恒为 1)
+     —— iframe 里的 xpra 客户端收不到, 表现为"点卡片没反应/遥控指针不动"。
+     这里把父文档的指针事件转换成鼠标事件, 派发到 iframe 的 #screen, 让点击/移动
+     到达远端。与 forwardKey 互补: 键盘走 forwardKey, 指针走 forwardPointer。
+     只处理 pointer* 事件并转成 mouse*: 现代浏览器 pointer* 与 mouse* 会同时派发,
+     若两者都转发会成倍/双击; pointer* 已覆盖鼠标语义, 只转 pointer* 即无重复。 */
+  function forwardPointer(e){
+    try{
+      var d=f.contentDocument;
+      if(!d) return;
+      var scr=d.getElementById('screen');
+      if(!scr) return;
+      var x=e.clientX, y=e.clientY;
+      if(typeof x!=='number'||typeof y!=='number') return;
+      var t = e.type==='pointermove' ? 'mousemove'
+              : e.type==='pointerdown' ? 'mousedown'
+              : e.type==='pointerup'||e.type==='pointercancel' ? 'mouseup'
+              : null;
+      if(!t) return;
+      var ev;
+      try{
+        ev=new MouseEvent(t,{clientX:x,clientY:y,button:typeof e.button==='number'?e.button:0,
+          buttons:typeof e.buttons==='number'?e.buttons:0,
+          ctrlKey:e.ctrlKey,altKey:e.altKey,shiftKey:e.shiftKey,metaKey:e.metaKey,
+          bubbles:true,cancelable:true,view:d.defaultView});
+      }catch(err){
+        ev=d.createEvent('MouseEvent');
+        ev.initMouseEvent(t,true,true,d.defaultView,x,y,x,y,
+          !!e.ctrlKey,!!e.altKey,!!e.shiftKey,!!e.metaKey,
+          typeof e.button==='number'?e.button:0,null);
+      }
+      scr.dispatchEvent(ev);
+    }catch(e){}
+  }
+  document.addEventListener('pointermove', forwardPointer, true);
+  document.addEventListener('pointerdown', forwardPointer, true);
+  document.addEventListener('pointerup', forwardPointer, true);
   document.addEventListener('keydown', forwardKey, true);
   document.addEventListener('keyup', forwardKey, true);
   document.addEventListener('pointerdown', function(){ setTimeout(focusXpra, 0); unlockAudio(); }, true);

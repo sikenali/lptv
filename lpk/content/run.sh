@@ -215,8 +215,10 @@ install -D /lzcapp/pkg/content/90_lzc.conf /tmp/catlink/xpra.conf
 # 之前 stream 模式报 "A key frame is required after configure() or flush()"，
 # 根因：gstreamer 编码器 on_new_sample 从不设置 type="IDR"，客户端把所有帧
 # 当 delta，configure 后首帧 delta → WebCodecs 原生抛错。下方补丁按
-# Gst.BufferFlags.DELTA_UNIT 标志标注关键帧(type="IDR")修复。
-export XPRA_STREAM_MODE=gstreamer
+# H.264 码流里的 IDR/SPS/PPS NAL 标注关键帧(type="IDR")修复。
+# 只有 VA-API 硬编可用时才启用 gstreamer stream：没有硬编时 xpra 会回退
+# x264(intra-refresh，不产生 IDR)，此时保持 damage 逐帧编码更稳。
+export XPRA_STREAM_MODE=none
 
 # VA-API 硬编可用性探测：90_lzc.conf 只留 gstreamer(硬编)+vpx，因为 xpra 6.5
 # 的打分里 gstreamer spec(speed=20)永远输给 x264——只要列表里有 x264 就永远
@@ -226,7 +228,8 @@ export XPRA_STREAM_MODE=gstreamer
 if [ "$CATLINK_APP_ID" = "rchrome" ]; then
     if command -v vainfo >/dev/null 2>&1 && \
        vainfo 2>/dev/null | grep -qE 'VAProfileH264(High|Main).*VAEntrypointEncSlice'; then
-        echo "[run.sh] VA-API H.264 硬编可用 → xpra gstreamer(硬编),vpx" >&2
+        export XPRA_STREAM_MODE=gstreamer
+        echo "[run.sh] VA-API H.264 硬编可用 → xpra gstreamer(硬编),vpx + stream" >&2
     else
         sed -i 's/^video-encoders.*/video-encoders = x264,vpx/' /tmp/catlink/xpra.conf 2>/dev/null || true
         echo "[run.sh] VA-API H.264 硬编不可用 → xpra 回退 x264,vpx" >&2
@@ -285,25 +288,98 @@ fi
 # 修复 xpra gstreamer 编码器不标注关键帧：on_new_sample 从不设置 type="IDR"，
 # 客户端把首帧当 delta → WebCodecs 报 "A key frame is required after
 # configure() or flush()"（2026-12-10 实测，stream 模式主界面进不去）。
-# 按 Gst.BufferFlags.DELTA_UNIT 标志标注关键帧。幂等。
-if [ -f "$GST_ENC" ] && ! grep -q 'client_info\["type"\] = "IDR"' "$GST_ENC"; then
-    python3 - "$GST_ENC" <<'PYEOF' || echo "[run.sh] on_new_sample IDR 补丁失败" >&2
+# 必须同时补两条编码路径：
+#   encoder.py   —— damage 模式的视频编码（xpra/codecs/gstreamer/encoder.py）
+#   capture.py   —— stream 模式连续视频流（xpra/codecs/gstreamer/capture.py）
+# 旧补丁只改了 encoder.py，stream 模式走的 CaptureAndEncode 完全没被标注。
+# 关键帧判定不依赖 Gst.BufferFlags.DELTA_UNIT（VA-API 低功耗编码器该标志
+# 不可靠），而是直接扫描 H.264 Annex B 码流里的 IDR slice NAL(type 5)；
+# 标志只作为快速路径。幂等：检测到 _lptv_has_idr 即跳过。
+GST_CAP=/usr/lib/python3/dist-packages/xpra/codecs/gstreamer/capture.py
+if [ -f "$GST_ENC" ] || [ -f "$GST_CAP" ]; then
+    python3 - "$GST_ENC" "$GST_CAP" <<'PYEOF' || echo "[run.sh] on_new_sample IDR 补丁失败" >&2
+import os
 import sys
-p = sys.argv[1]
-src = open(p).read()
-old = '''            client_info["frame"] = self.frames
+
+helper = '''def _lptv_has_idr(data) -> bool:
+    """Return True if H.264 Annex B data contains an IDR slice NAL unit."""
+    if not data:
+        return False
+    n = len(data)
+    i = 0
+    while i + 3 < n:
+        if data[i] == 0 and data[i + 1] == 0:
+            if data[i + 2] == 1:
+                sc = i + 3
+            elif data[i + 3] == 1:
+                sc = i + 4
+            else:
+                i += 1
+                continue
+            if sc < n and (data[sc] & 0x1F) == 5:
+                return True
+            i = sc + 1
+            continue
+        i += 1
+    return False'''
+
+enc_orig = '''            client_info["frame"] = self.frames
             self.frames += 1
             pts = normv(buf.pts)'''
-new = '''            client_info["frame"] = self.frames
+enc_old = '''            client_info["frame"] = self.frames
             self.frames += 1
             if not (buf.get_flags() & import_gst().BufferFlags.DELTA_UNIT):
                 client_info["type"] = "IDR"
             pts = normv(buf.pts)'''
-if old in src and 'client_info["type"] = "IDR"' not in src:
-    open(p, "w").write(src.replace(old, new))
-    print("[run.sh] patched on_new_sample: mark keyframes type=IDR")
-else:
-    print("[run.sh] on_new_sample 已打过补丁或未找到，跳过")
+enc_new = '''            client_info["frame"] = self.frames
+            self.frames += 1
+            _lptv_key = not (buf.get_flags() & import_gst().BufferFlags.DELTA_UNIT)
+            if not _lptv_key and self.encoding == "h264":
+                _lptv_key = _lptv_has_idr(data)
+            if _lptv_key:
+                client_info["type"] = "IDR"
+            pts = normv(buf.pts)'''
+
+cap_orig = '''            self.frames += 1
+            client_info = self.extra_client_info
+            client_info["frame"] = self.frames
+            client_info["csc"] = CSC_ALIAS.get(self.pixel_format, self.pixel_format)'''
+cap_new = '''            self.frames += 1
+            client_info = self.extra_client_info
+            client_info["frame"] = self.frames
+            _lptv_key = not (buf.get_flags() & import_gst().BufferFlags.DELTA_UNIT)
+            if not _lptv_key and self.encoding == "h264":
+                _lptv_key = _lptv_has_idr(data)
+            if _lptv_key:
+                client_info["type"] = "IDR"
+            client_info["csc"] = CSC_ALIAS.get(self.pixel_format, self.pixel_format)'''
+
+
+def patch(path, anchor, orig, old, new):
+    if not os.path.isfile(path):
+        print(f"[run.sh] {path} 不存在，跳过")
+        return
+    src = open(path).read()
+    if "_lptv_has_idr" in src:
+        print(f"[run.sh] {path} 已打过关键帧补丁，跳过")
+        return
+    if anchor not in src:
+        print(f"[run.sh] {path} 未找到锚点 {anchor!r}，跳过")
+        return
+    src = src.replace(anchor, helper.strip() + "\n\n\n" + anchor, 1)
+    if orig and orig in src:
+        src = src.replace(orig, new, 1)
+    elif old and old in src:
+        src = src.replace(old, new, 1)
+    else:
+        print(f"[run.sh] {path} 未找到 on_new_sample 片段，跳过")
+        return
+    open(path, "w").write(src)
+    print(f"[run.sh] patched {path}: mark H.264 keyframes type=IDR")
+
+
+patch(sys.argv[1], "class Encoder(VideoPipeline):", enc_orig, enc_old, enc_new)
+patch(sys.argv[2], "class Capture(Pipeline):", cap_orig, "", cap_new)
 PYEOF
 fi
 

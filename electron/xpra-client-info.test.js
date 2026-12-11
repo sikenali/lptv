@@ -158,3 +158,57 @@ test('session_type_full underscore key is parsed too', () => {
   assert.match(c.ua, /iPhone/);
   assert.equal(classifyClient(c).mobile, true);
 });
+
+test('multi-client info selects the ui-driver client, not the first one', () => {
+  // 同一 xpra 会话被 CDE 桌面 + 智慧屏共享时，xpra 输出 client.<n>.*；
+  // 旧解析只认 client.screen.0.size → 全部落空。必须按 ui-driver 选当前客户端。
+  const c = info([
+    'client.0.screen.0.display=Chromium',
+    'client.0.screen.0.size=(1920, 1080)',
+    'client.0.session-type-full=Mozilla/5.0 LazyCatClientDesktop/1.0',
+    'client.0.platform=Linux',
+    'client.1.screen.0.display=Chromium',
+    'client.1.screen.0.size=(1280, 720)',
+    'client.1.session-type-full=Mozilla/5.0 LazyCatTvOsClient/1.0',
+    'client.1.platform=Linux',
+    'client.1.ui-driver=True',
+  ].join('\n'));
+  assert.equal(c.w, 1280);
+  assert.equal(c.h, 720);
+  assert.equal(c.uiDriver, true);
+  assert.match(c.ua, /LazyCatTvOsClient/);
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: true });
+});
+
+test('multi-client info without ui-driver still parses client.0 screen', () => {
+  const c = info([
+    'client.0.screen.0.display=Chromium',
+    'client.0.screen.0.size=(1706, 890)',
+    'client.0.session-type-full=Mozilla/5.0 (X11; Linux) Chrome/140',
+    'client.0.platform=Linux',
+  ].join('\n'));
+  assert.equal(c.w, 1706);
+  assert.equal(c.h, 890);
+  assert.match(c.platform, /Linux/);
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: false });
+});
+
+test('desktop_size is used when screen size is missing', () => {
+  const c = info([
+    'client.desktop_size=(1280, 720)',
+    'client.session-type-full=Mozilla/5.0 LazyCatTvOsClient/1.0',
+  ].join('\n'));
+  assert.equal(c.w, 1280);
+  assert.equal(c.h, 720);
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: true });
+});
+
+test('multi-client platform key with client index is parsed', () => {
+  const c = info([
+    'client.1.platform=Android',
+    'client.1.screen.0.size=(800, 360)',
+    'client.1.ui-driver=1',
+  ].join('\n'));
+  assert.equal(c.platform, 'Android');
+  assert.deepEqual(classifyClient(c), { mobile: true, smart: false });
+});

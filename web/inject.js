@@ -1088,6 +1088,22 @@
     if (!names.length) return [];
     var items = document.querySelectorAll(".tv-main-con-r-list-left > div");
     var out = [];
+    // 官方侧栏若带 data-pid/pid 属性，直接按 pid 精确匹配，避免同名频道
+    // (CGTN 系) 靠文本匹配点错；没有该属性时再回退到名称匹配。
+    var pidOut = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var dp = it.getAttribute("data-pid") || it.getAttribute("pid");
+      if (dp && String(dp) === String(pid)) {
+        var sel0 = false;
+        try { sel0 = it.classList.contains("tvSelect"); } catch (e) {}
+        pidOut.push({ el: it, sel: sel0 });
+      }
+    }
+    if (pidOut.length) {
+      pidOut.sort(function (a, b) { return (a.sel ? 1 : 0) - (b.sel ? 1 : 0); });
+      return pidOut.map(function (x) { return x.el; });
+    }
     for (var n = 0; n < names.length; n++) {
       var want = names[n], exact = [], sub = [];
       for (var i = 0; i < items.length; i++) {
@@ -1239,6 +1255,21 @@
         });
       } catch (e) {}
       setTimeout(doOfficialClick, 120);
+      // 冷启动/官方 SPA 尚未绑定 click 时, 第一次点击可能落空: DOM 已渲染但
+      // handler 还没挂上, 表现为切换页一直等到 12s 看门狗。2.2s 内没有任何
+      // 换流证据(playUrl 未变、无 loading/stream 事件、旧流仍暂停)才补点一次,
+      // 只补一次; 点击已生效时 playUrl/事件/画面任一出现就不会重复点。
+      if (_sw && String(_sw.pid) === String(pid)) {
+        _sw.clickRetryT = setTimeout(function () {
+          if (!_sw || _sw.done || String(_sw.pid) !== String(pid)) return;
+          if (_sw.sawStreamEvent || _sw.sawLoading || _sw.urlOkAt || _sw.forceReady) return;
+          if (String(lptv.playUrl || "") !== String(_sw.playUrlAtStart || "")) return;
+          var v = lptv.video;
+          if (v && !v.paused) return;
+          console.log("[LPTV-switch] click retry pid=" + pid);
+          try { pick.click(); } catch (e) {}
+        }, 2200);
+      }
     } else if (officialNameOf(pid) !== "") {
       // 官方侧栏可能尚未渲染 (冷启动/移动端立即切台): 先等侧栏出现再点, 而不是
       // 立刻 pushState 空路由 (官方 SPA 不响应 → 流不启动 → 8s 整页重载循环)。
@@ -3870,6 +3901,7 @@
     if (_sw && _sw.fadeT) clearTimeout(_sw.fadeT);
     if (_sw && _sw.attemptT) clearTimeout(_sw.attemptT);
     if (_sw && _sw.hardT) clearTimeout(_sw.hardT);
+    if (_sw && _sw.clickRetryT) clearTimeout(_sw.clickRetryT);
     hideStreamLoading();
     // 切台一开始就降到 lite: 官方换台 handler 会在点击后同步占满主线程 ~1-2s
     // (auth/换流), 卡顿发生后再降级已经晚了。远程/软合成环境启动时通常已是 lite,
@@ -3902,9 +3934,15 @@
     }
     _sw = { pid: pid, t0: Date.now(), startedAt: Date.now(), oldVideo: oldV, done: false,
             oldSrc: oldV ? String(oldV.currentSrc || oldV.src || "") : "",
+            // 切台前已确认的流身份: 用于区分“目标台的旧 playurl/_loadedPid”与
+            // “本次切台真正拿到的新流”。快速 A→B→C→B 时 _loadedPid 可能早就是 B，
+            // 只看它会把仍在播的 C 当成 B 提前收尾。
+            playUrlAtStart: String(lptv.playUrl || ""),
+            loadedPidAtStart: String(lptv._loadedPid || ""),
             sawLoading: false, sawStreamEvent: false, sameStream: sameTarget,
             forceReady: false, retries: 0, urlOkAt: 0,
-            timer: null, finishT: null, fadeT: null, attemptT: null, hardT: null };
+            timer: null, finishT: null, fadeT: null, attemptT: null, hardT: null,
+            clickRetryT: null };
     // 硬超时兜底: 不依赖 renderSwitching 的 240ms 轮询。若轮询回调因异常/主线程
     // 被官方换台占满而停止推进 (智慧屏软解换台峰值常见), 这里独立的定时器仍会
     // 在硬上限后强制收尾 —— 否则切换页会无限停在"频道切换中…"(用户反馈的卡死)。
@@ -3963,7 +4001,14 @@
     var v = lptv.video;
     if (!v || !_sw || !pid) return false;
     var want = String(pid);
-    if (String(lptv._loadedPid) === want) return true;
+    // _loadedPid 可能是切台前就已经是这个目标台（快速切回/官方别名回写）。
+    // 只有本次切台拿到新 playurl、或官方本来就在播目标台(sameStream)时，
+    // 才把 _loadedPid 当成“新流已就绪”的证据，避免旧画面的 loadeddata 提前收尾。
+    var startLoaded = String(_sw.loadedPidAtStart || "");
+    var playUrlNow = String(lptv.playUrl || "");
+    var playUrlFresh = !!playUrlNow && playUrlNow !== String(_sw.playUrlAtStart || "");
+    if (String(lptv._loadedPid) === want &&
+        (startLoaded !== want || !!_sw.sameStream || playUrlFresh)) return true;
     var srcPid = pidFromUrl(String(v.currentSrc || v.src || ""));
     if (srcPid && srcPid === want) return true;
     if (_sw.oldVideo && v !== _sw.oldVideo) return true;
@@ -3986,13 +4031,20 @@
     if (!v) return { score: 8, ready: false };
     var rs = v.readyState || 0;
     var want = String(pid);
-    var urlOk = String(lptv._loadedPid) === want;
     var srcNow = String(v.currentSrc || v.src || "");
     var srcPid = pidFromUrl(srcNow);
     var srcOk = !!srcPid && srcPid === want;
     var elChanged = !!(_sw && _sw.oldVideo && v !== _sw.oldVideo);
     var srcChanged = !!(_sw && _sw.oldSrc && srcNow && srcNow !== _sw.oldSrc);
     var sameStream = !!(_sw && _sw.sameStream);
+    // 与 swStreamIsNew 同一套“新流证据”判定：切台前 _loadedPid 已是目标台时，
+    // 不能仅凭它判 urlOk（否则快速切回会拿旧画面提前收尾）。
+    var startLoaded = String(_sw && _sw.loadedPidAtStart || "");
+    var playUrlNow = String(lptv.playUrl || "");
+    var playUrlFresh = !!playUrlNow &&
+      playUrlNow !== String(_sw && _sw.playUrlAtStart || "");
+    var urlOk = String(lptv._loadedPid) === want &&
+      (startLoaded !== want || sameStream || playUrlFresh || srcOk || elChanged || srcChanged);
     // 新流开始加载时 readyState 会掉到 0/1 (或 MSE 重置); 记下来作为“确实在换流”的证据
     if (rs < 2 && _sw) _sw.sawLoading = true;
     var score = [10, 30, 62, 78, 90][Math.min(4, rs)];
@@ -4059,6 +4111,7 @@
     if (_sw.timer) { clearInterval(_sw.timer); _sw.timer = null; }
     if (_sw.attemptT) { clearTimeout(_sw.attemptT); _sw.attemptT = null; }
     if (_sw.hardT) { clearTimeout(_sw.hardT); _sw.hardT = null; }
+    if (_sw.clickRetryT) { clearTimeout(_sw.clickRetryT); _sw.clickRetryT = null; }
     var swRef = _sw;
     console.log("[LPTV-switchdone] pid=" + _sw.pid + " el=" + (Date.now() - _sw.t0)
       + " rs=" + (lptv.video ? lptv.video.readyState : -1)
@@ -4273,6 +4326,7 @@
     if (sw.fadeT) clearTimeout(sw.fadeT);
     if (sw.attemptT) clearTimeout(sw.attemptT);
     if (sw.hardT) clearTimeout(sw.hardT);
+    if (sw.clickRetryT) clearTimeout(sw.clickRetryT);
     _sw = null;
     var sv = lptv.ui && lptv.ui.switching;
     if (sv) { sv.style.opacity = ""; sv.style.transition = ""; }
@@ -6849,6 +6903,7 @@
           if (_sw.finishT) clearTimeout(_sw.finishT);
           if (_sw.fadeT) clearTimeout(_sw.fadeT);
           if (_sw.attemptT) clearTimeout(_sw.attemptT);
+          if (_sw.clickRetryT) clearTimeout(_sw.clickRetryT);
           _sw.done = true;
           _sw = null;
         }
