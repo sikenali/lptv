@@ -386,6 +386,52 @@ patch(sys.argv[2], "class Capture(Pipeline):", cap_orig, "", cap_new)
 PYEOF
 fi
 
+# 修复 xpra HTML5 客户端 H.264 解码 profile 不匹配：
+# stream 模式用 vah264lpenc 只能输出 High profile（SPS profile_idc=0x64），
+# 而 xpra-html5 18.1 的 VideoDecoder.js 把 h264 解码器配置成 Baseline
+# （avc1.42C01E），Client.js 也只上报 profile=baseline/level=2.1。
+# Chrome 158 因此解码失败 → 客户端不 ack damage → damage.fps 掉到 2、
+# client-latency 1s+ → 包装页一直“正在重连”。
+# 把客户端解码器与 caps 都改成 High profile 4.0，与 vah264lpenc 输出一致；
+# 同时删除 .gz/.br 压缩副本，避免浏览器继续拿到旧文件。幂等。
+XPRA_WWW_JS=/usr/share/xpra/www/js
+if [ -d "$XPRA_WWW_JS" ]; then
+    python3 - "$XPRA_WWW_JS" <<'PYEOF' || echo "[run.sh] HTML5 client profile 补丁失败" >&2
+import os
+import sys
+
+jsdir = sys.argv[1]
+changed = []
+
+
+def patch(name, old, new):
+    p = os.path.join(jsdir, name)
+    if not os.path.isfile(p):
+        changed.append(name + ":missing")
+        return
+    src = open(p, encoding="utf-8").read()
+    if new in src:
+        changed.append(name + ":already")
+        return
+    if old not in src:
+        changed.append(name + ":notfound")
+        return
+    open(p, "w", encoding="utf-8").write(src.replace(old, new, 1))
+    changed.append(name + ":patched")
+
+
+patch("VideoDecoder.js", "avc1.42C01E", "avc1.640028")
+patch("Client.js", 'profile:"baseline",level:"2.1"', 'profile:"high",level:"4.0"')
+for name in ("VideoDecoder.js", "Client.js"):
+    for ext in (".gz", ".br"):
+        p = os.path.join(jsdir, name + ext)
+        if os.path.isfile(p):
+            os.unlink(p)
+            changed.append(name + ext + ":removed")
+print("[run.sh] HTML5 client profile patch: " + ", ".join(changed))
+PYEOF
+fi
+
 # 诊断(临时): pipeline.py 失败时打印失败管线字符串到 stderr(docker logs 捕获)。
 # 定位 HTML5 客户端 stream 管线的 "erroneous pipeline: syntax error"。幂等。
 GST_PIPE=/usr/lib/python3/dist-packages/xpra/gstreamer/pipeline.py
