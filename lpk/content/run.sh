@@ -233,15 +233,18 @@ if [ "$CATLINK_APP_ID" = "rchrome" ]; then
     fi
 fi
 
-# 强制标准 VA-API H.264 编码器 vaapih264enc：vah264lpenc(低功耗) 在远程客户端上
-# 帧节奏/质量差；vah264enc(新 va 插件) 在 xpra 6.5 的管线里会 "erroneous pipeline:
-# syntax error" → 回退 vpx 软编。故注释掉这两个，让 xpra 选老的 vaapih264enc
-# （gstreamer-vaapi，xpra 原生支持，属性配置完整）。
+# VA-API H.264 硬编选择。实测(2026-12-09) vah264lpenc(低功耗) 吞吐 83.6M px/s、
+# batch.delay 18ms、无 pipeline 错误/撕裂 → 平滑。而 2026-12-11 实测 vaapih264enc
+# (标准主档) 在 libgstvaapi.so 里 SEGFAULT(encoder:src 线程，dmesg 可见
+# "encoder:src segfault in libgstvaapi.so")，直接把整个 xpra 带崩 → 7890 关闭 → 502。
+# vah264enc(新 va 插件) 在 xpra 6.5 管线里报 "erroneous pipeline: syntax error"。
+# 故：保留 vah264lpenc(稳定+平滑)，注释 vah264enc(syntax error) 与 vaapih264enc(segfault)。
 GST_ENC=/usr/lib/python3/dist-packages/xpra/codecs/gstreamer/encoder.py
 if [ -f "$GST_ENC" ]; then
-    sed -i -e 's/^        add("vah264lpenc"/        # add("vah264lpenc"/' \
-           -e 's/^        add("vah264enc"/        # add("vah264enc"/' "$GST_ENC" 2>/dev/null || true
-    echo "[run.sh] 已禁用 vah264lpenc/vah264enc，优先 vaapih264enc" >&2
+    sed -i -e 's/^        # *add("vah264lpenc"/        add("vah264lpenc"/' \
+           -e 's/^        add("vah264enc"/        # add("vah264enc"/' \
+           -e 's/^        add("vaapih264enc"/        # add("vaapih264enc"/' "$GST_ENC" 2>/dev/null || true
+    echo "[run.sh] VA-API 硬编: 启用 vah264lpenc, 禁用 vah264enc/vaapih264enc" >&2
 fi
 
 # 修复 xpra gstreamer stream 管线 bug：get_element_str 把 Gst 枚举对象直接
@@ -301,6 +304,30 @@ if old in src and 'client_info["type"] = "IDR"' not in src:
     print("[run.sh] patched on_new_sample: mark keyframes type=IDR")
 else:
     print("[run.sh] on_new_sample 已打过补丁或未找到，跳过")
+PYEOF
+fi
+
+# 诊断(临时): pipeline.py 失败时打印失败管线字符串到 stderr(docker logs 捕获)。
+# 定位 HTML5 客户端 stream 管线的 "erroneous pipeline: syntax error"。幂等。
+GST_PIPE=/usr/lib/python3/dist-packages/xpra/gstreamer/pipeline.py
+if [ -f "$GST_PIPE" ] && ! grep -q "PIPE-FAIL" "$GST_PIPE"; then
+    python3 - "$GST_PIPE" <<'PYEOF' || echo "[run.sh] PIPE-FAIL 插桩失败" >&2
+import sys
+p = sys.argv[1]
+src = open(p).read()
+old = '''        except Exception as e:
+            self.pipeline = None
+            log.error("Error setting up the pipeline:")'''
+new = '''        except Exception as e:
+            self.pipeline = None
+            import sys as _sys
+            print(f"[PIPE-FAIL] str={self.pipeline_str!r} err={e!r}", file=_sys.stderr, flush=True)
+            log.error("Error setting up the pipeline:")'''
+if old in src and "PIPE-FAIL" not in src:
+    open(p, "w").write(src.replace(old, new))
+    print("[run.sh] patched PIPE-FAIL instrumentation")
+else:
+    print("[run.sh] PIPE-FAIL 已打过补丁或未找到，跳过")
 PYEOF
 fi
 
