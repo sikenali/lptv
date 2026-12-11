@@ -538,8 +538,13 @@
         // 窗口存在不等于画布已出帧: 等待层已显示时, 等内容真的绘出再撤,
         // 避免露出空白画布(黑屏)或 xpra 连接界面。已露出时保持露出, 不再闪。
         if(waitHidden || hasPaintedContent(d)){ hideWait(); hideReconnect(); }
+      } else {
+        // 客户端已连接但窗口 DOM 检测不到(OffscreenCanvas/窗口替换瞬间):
+        // 不要盖回等待层 —— 否则客户端其实在出画面, 外层却反复显示"正在重连"。
+        var c=getXpraClient(d);
+        if(c && c.connected){ noWindowSince=0; return; }
+        coverWaitDebounced();
       }
-      else coverWaitDebounced();
     }catch(e){ coverWaitDebounced(); }
   }
   function watchXpraDoc(){
@@ -932,16 +937,26 @@
       patchCursor();
       bindIframeGesture();
       watchXpraDoc();
+      var c=getXpraClient(d);
       var wins=screenWindows(d);
       if(!wins.length) wins=anyWindows(d);
-      if(!wins.length) return false;
+      if(!wins.length){
+        // 客户端已连接或 xpra 客户端文档(#screen)已存在: 3s 后直接露出。
+        // 窗口 DOM 检测在 OffscreenCanvas/窗口替换瞬间可能短暂失败, 不能因此
+        // 把已经连上并在出画面的客户端永久挡在"正在重连"后面。
+        if((c && c.connected) || d.getElementById('screen')){
+          if(Date.now()-t0>=3000){ everHadWindow=true; lastWindowAt=Date.now(); return true; }
+        }
+        return false;
+      }
       everHadWindow=true;
       lastWindowAt=Date.now();
       // 握手路径: 客户端已连接 + 收到第一帧 draw → 再等 120ms 让绘制落屏后露出。
-      var c=getXpraClient(d);
       if(c && c.connected && _firstDrawAt){
         return Date.now()-_firstDrawAt>=120;
       }
+      // 客户端已连接 3s: 即使像素采样读不到/尚未命中, 也露出, 避免永久等待。
+      if(c && c.connected && Date.now()-t0>=3000) return true;
       // 回落路径: 读不到客户端实例 / 挂接晚了没收到 draw，沿用像素采样。
       var el=largestWindow(wins);
       var s=el?samplePainted(el):null;
@@ -984,6 +999,13 @@
       if(Date.now()-t0>=18000){
         try{
           var d0=f.contentDocument;
+          var c0=d0?getXpraClient(d0):null;
+          if(c0 && c0.connected){
+            // 客户端已连接: 18s 仍未露出说明窗口 DOM 检测失败, 直接露出,
+            // 不再显示"正在重连"。
+            reveal();
+            return;
+          }
           var wins0=d0?screenWindows(d0):[];
           var loose0=d0?anyWindows(d0):[];
           if(wins0.length){ lastWindowAt=Date.now(); setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候'); }
@@ -1026,11 +1048,18 @@
       // 15s 仍不回来就转明确的"正在重连", 不再让等待动画无限转。
       // 已连上后窗口消失: 先盖等待动画; 25s 仍不回来才硬重载（给 xpra 自动重连
       // 留时间，避免重载打断正在恢复的会话）。
-      else if(everHadWindow && Date.now()-lastWindowAt<25000){ coverWaitDebounced(); hideReconnect(); }
       else {
-        setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
-        hideWait(); showReconnect();
-        hardReload('window lost 25s');
+        var c=getXpraClient(d);
+        // 客户端连接仍在: 窗口 DOM 只是暂时检测不到(OffscreenCanvas/替换瞬间),
+        // 绝不盖回等待层、绝不硬重载 —— 这是"画面已出但外层反复显示正在重连"
+        // 的直接根因。
+        if(c && c.connected){ noWindowSince=0; hideReconnect(); }
+        else if(everHadWindow && Date.now()-lastWindowAt<25000){ coverWaitDebounced(); hideReconnect(); }
+        else {
+          setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
+          hideWait(); showReconnect();
+          hardReload('window lost 25s');
+        }
       }
     }catch(e){}
   }, 800);
