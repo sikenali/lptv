@@ -672,19 +672,35 @@
     };
   }
 
+  // 软解/软合成环境（容器、智慧屏、软件 GPU）不锁最高档: 官方 1080p 软解
+  // + xpra 再编码会让播放卡顿。改为选择 <=720p 的最高档（没有则选最低档），
+  // 画面上屏仍是 1280x720，清晰度足够，解码/编码负载显著下降。
+  function softVideoDecode() {
+    return (window.__LPTV_SOFTWARE_GPU === true) ||
+      (window.__LPTV_ENV && window.__LPTV_ENV.softwareGpu === true) ||
+      IS_CONTAINER_ENV === true || isTv();
+  }
   function applyMaxQuality(inst) {
     if (!inst || !cfg.maxQuality) return;
     var tries = 0;
+    var soft = softVideoDecode();
     var timer = setInterval(function () {
       tries++;
       var done = false;
       try {
         var lv = inst.levels;
         if (lv && lv.length) {
-          var mx = 0;
-          for (var i = 1; i < lv.length; i++) {
-            if (lv[i].bitrate > lv[mx].bitrate) mx = i;
+          var mx = -1, fallback = -1;
+          for (var i = 0; i < lv.length; i++) {
+            var h = Number(lv[i].height) || 0;
+            if (soft && h > 720) {
+              // 记录最接近 720p 的高档位作为兜底（源只有 1080p 时）
+              if (fallback < 0 || h < (Number(lv[fallback].height) || 99999)) fallback = i;
+              continue;
+            }
+            if (mx < 0 || lv[i].bitrate > lv[mx].bitrate) mx = i;
           }
+          if (mx < 0) mx = fallback >= 0 ? fallback : 0;
           try { if (inst.currentLevel !== mx) inst.currentLevel = mx; } catch (e) {}
           done = tries >= 4;  // 多敲几次, 防页面 ABR/选择后回落
         } else if (tries >= 15) {

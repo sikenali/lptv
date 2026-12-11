@@ -607,6 +607,10 @@
   // 等待动画不销毁: 掉线/升级重启后 xpra 会跳回 connect.html, 远端窗口消失
   // 时重新盖上动画, 窗口回来再淡出 —— 任何时候都不露出 xpra 自身界面。
   var waitHidden=false;
+  // 露出后的稳定期: 启动/客户端建窗/窗口尺寸校正期间 DOM 会短暂替换,
+  // 这段时间内即使暂时检测不到窗口也不要盖回等待层, 避免"露出→盖回→露出"
+  // 的多次跳变。稳定期过后才允许按 2.5s 去抖盖回。
+  var revealGraceUntil=0;
   // 播放中 xpra 客户端会频繁增删/替换窗口 DOM(改尺寸/换帧), 单次 MutationObserver
   // 回调可能正好落在窗口元素被替换的瞬间 → 严格判定为空 → 立刻盖回启动动画,
   // 随后又撤掉, 表现"播放画面反复闪加载"。这里要求"连续 ~2500ms 都看不到窗口"
@@ -615,6 +619,7 @@
   // 几何校正造成的窗口替换抖动。
   var noWindowSince=0;
   function coverWaitDebounced(){
+    if(Date.now() < revealGraceUntil){ noWindowSince=0; return; }
     if(!noWindowSince) noWindowSince=Date.now();
     if(Date.now()-noWindowSince>=2500 && waitHidden) {
       try{ console.log('[LPTV-wrap] cover wait t='+(Date.now()-t0)+'ms noWindow='+(Date.now()-noWindowSince)+'ms'); }catch(e){}
@@ -665,6 +670,7 @@
   }catch(e){}
   function reveal(){
     if(revealed)return; revealed=true;
+    revealGraceUntil=Date.now()+8000;
     if(t){clearInterval(t);t=null;}
     diag('reveal');
     try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms'); }catch(e){}
