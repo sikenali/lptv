@@ -150,9 +150,12 @@ if [ "$CATLINK_APP_ID" = "rwps" ] || [ "$CATLINK_APP_ID" = "rchrome" ]; then
 fi
 if [ "$CATLINK_APP_ID" = "rchrome" ]; then
     export CATLINK_VIDEO_ALPHA_FIX="$(read_rim_bool disable_partial_transparency_for_performance 1)"
-    # LPTV（本包 AppImage 是 Electron）默认硬件渲染；launch_chrome.sh 的
-    # build_lptv_args 会先 drmSetMaster 实测，拿不到 DRM master 自动回退软件合成。
-    export CATLINK_CHROME_HARDWARE_ACCELERATION="$(read_rim_bool chrome_hardware_acceleration_opt_in 1)"
+    # LPTV（本包 AppImage 是 Electron）默认软件合成：Xdummy 无 EGL，Chromium
+    # 自动探测 GPU 时常见 "Exiting GPU process due to errors during initialization"，
+    # 极端情况下主进程在首连阶段直接退出 → xpra 不再重启子进程 → 客户端永远
+    # "正在重连"。软件合成已验证稳定；VA-API 视频硬解走独立路径不受影响。
+    # 需要实验硬件合成时在 rim.json 里显式设 chrome_hardware_acceleration_opt_in=1。
+    export CATLINK_CHROME_HARDWARE_ACCELERATION="$(read_rim_bool chrome_hardware_acceleration_opt_in 0)"
 fi
 
 current_user="${USER:-${LOGNAME:-$(id -un 2>/dev/null || true)}}"
