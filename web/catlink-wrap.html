@@ -984,9 +984,10 @@
       return s.painted && Date.now()-t0>=8000;
     }catch(e){ return true; } // 跨域读不到: 直接露出, 交给 xpra 自身 UI
   }
-  // 最短展示 600ms: 即使远端很快出首页, 也不让等待动画一闪而过。启动动画与远端
-  // splash 同一视觉, 交接无跳变; 配合 draw 握手比原 900ms + 2 次像素命中更快。
-  var MIN_WAIT_MS=600;
+  // 最短展示 2500ms: 用户明确要求"一直加载后再显示主界面", 不要让远端 splash
+  // 先露出来再淡成首页。等远端 splash(约 1.6s 淡出)完成、首页真正就绪后再
+  // reveal, 启动过程只看到一次加载页 → 首页, 没有多次跳变。
+  var MIN_WAIT_MS=2500;
   t=setInterval(function(){
     if(ready() && Date.now()-t0>=MIN_WAIT_MS) reveal();
   }, 200);
