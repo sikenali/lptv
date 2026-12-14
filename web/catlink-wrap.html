@@ -1,1125 +1,128 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>LPTV</title>
 <style>
-  html,body{margin:0;height:100%;background:#060d16;overflow:hidden}
-  #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#060d16}
-  /* 等待动画: 与远端启动 splash / 切台页完全一致(中国空间站背景 + 三色旋转加载环/中心
-     图标 + LPTV LOADING)。盖在 xpra 客户端之上, 等远端 LPTV 窗口真正绘出内容(不是
-     "窗口刚映射、画布还空白")后淡出, 直接交给远端 splash/主界面 —— 动画 → 主界面无缝,
-     中间不留白屏。
-     —— 目的: 打开 CDE/智慧屏时不显示 xpra 客户端自身的连接/工具 UI, 也不显示远端
-     窗口首帧前的空白画布; 等待页与远端 splash 同一视觉, 不再出现"天际线 → 空间站"
-     两套加载页反复跳变。 */
-  #lptv-wait{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:18px;
-    background:#081426;transition:opacity .45s ease}
-  #lptv-wait.out{opacity:0;pointer-events:none}
-  /* 统一太空背景: 与 splash.js / inject.js 的 LPTV LOADING 同一张中国空间站图
-     (home-sky.webp 与 catlink-wrap.html 同目录, 经 /web/ 同源提供)。
-     深蓝渐变兜底: webp 解码完成前不出现"纯黑一瞬间", 解码后图片覆盖渐变。 */
-  #lptv-wait-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;
-    background-color:#081426;
-    background-image:url("home-sky.webp"),linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);
-    background-position:center bottom,center;
-    background-size:cover,cover;
-    background-repeat:no-repeat,no-repeat}
-  #lptv-wait-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.28)}
-  #lptv-wait::before{content:"";position:absolute;inset:-24%;pointer-events:none;
-    background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}
-  /* 尺寸与 splash.js 一致(180/64, 小屏 90/44): 等待页交接给远端 splash 时无尺寸跳变。 */
-  #lptv-wait .ring{width:180px;height:180px;position:relative;z-index:1}
-  #lptv-wait .halo{position:absolute;left:50%;top:50%;width:180px;height:180px;
-    transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);
-    border:1px solid rgba(255,255,255,.06);animation:lptvBreath 3.2s ease-in-out infinite}
-  #lptv-wait .spin{position:absolute;inset:0;width:180px;height:180px;
-    transform-origin:center;will-change:transform;animation:lptvRing 1.6s linear infinite}
-  #lptv-wait .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
-  #lptv-wait .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-  #lptv-wait .num img{width:64px;height:64px;object-fit:contain;border-radius:16px;
-    filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
-  #lptv-wait .tip{position:relative;z-index:1;margin-top:4px;font-size:15px;font-family:sans-serif;
-    letter-spacing:.5px;color:#38bdf8;animation:lptvTipHue 3.6s linear infinite}
-  /* 小屏/移动端: 与 splash.js mobile 尺寸一致 */
-  @media (max-width:900px){
-    #lptv-wait .ring{width:90px;height:90px}
-    #lptv-wait .halo{width:78px;height:78px}
-    #lptv-wait .spin{width:90px;height:90px}
-    #lptv-wait .num img{width:44px;height:44px}}
-  @keyframes lptvRing{to{transform:rotate(360deg)}}
-  @keyframes lptvBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
-    50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
-  @keyframes lptvTipHue{0%{color:#38bdf8}33%{color:#a78bfa}66%{color:#22d3ee}
-    100%{color:#38bdf8}}
-  /* 减少动态效果: 只停呼吸光晕, 三色加载环继续转 —— 否则等待页看起来像卡死。 */
-  @media (prefers-reduced-motion:reduce){
-    #lptv-wait .halo{animation:none}}
-  /* 连接失败/超时后显示"正在重连"而不是永远转 splash: 首载若一直等不到远端窗口
-     (客户端 JS 失败 / WS 不通 / 容器还在启动), 动画会误导用户"永远在路上"。超时后
-     换成一目了然的"正在重连"状态, 让用户知道系统仍在尝试; 窗口一回来立刻切回主界面。 */
-  #lptv-reconnect{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;
-    align-items:center;justify-content:center;gap:14px;background:#04070d;
-    transition:opacity .45s ease}
-  #lptv-reconnect.show{display:flex}
-  #lptv-reconnect .rtext{font-size:17px;font-family:sans-serif;color:rgba(255,255,255,.72);
-    letter-spacing:.5px}
-  #lptv-reconnect .rsub{margin-top:2px;font-size:13px;font-family:sans-serif;
-    color:rgba(255,255,255,.4);letter-spacing:.3px}
-  #lptv-reconnect .rdot{width:10px;height:10px;border-radius:50%;background:#4FA8FF;
-    box-shadow:0 0 12px rgba(120,160,255,.7);animation:lptvPulse 1.1s ease-in-out infinite}
-  @keyframes lptvPulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+  html,body{margin:0;height:100%;background:#04070d;overflow:hidden}
+  #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#04070d}
 </style>
 </head>
 <body>
-<!-- keyboard=false: 移动端 WebView 的 UA 会让 xpra HTML5 客户端默认弹出屏幕键盘，
-     横屏手机画布只有 800x320，键盘占掉底部 ~210px → 视频只剩顶部一条（用户看到
-     "没有画面"）。LPTV 没有文本输入需求，关闭屏幕键盘。 -->
-<!-- src 不写死在 HTML: 先请求全屏, 让 xpra 客户端从连接开始就按最终视口协商
-     desktop-size, 避免 reveal 后再改视口把刚建立的会话重置。见脚本 bootXpra()。 -->
+<!--
+  LPTV 远程播放器包装页（极简重写）
+
+  设计原则：不再做任何"等待层/重连层/露出判定"。
+  - 直接把 xpra HTML5 客户端放进全屏 iframe；客户端自身的连接进度页就是
+    加载页，连上并出远端窗口后自然显示 LPTV 主界面。
+  - 不在父页做 window 检测、像素采样、showWait/showReconnect、硬重载。
+    之前"进不去主界面/反复正在重连"正是父页这些判定与重载导致的。
+  - 只做三件事：自动点 Connect、隐藏 xpra 自带 chrome、智慧屏尝试全屏。
+-->
 <iframe id="lptv-xpra" allow="autoplay; fullscreen"></iframe>
-<div id="lptv-wait">
-  <div id="lptv-wait-bg"></div>
-  <div class="ring">
-    <div class="halo"></div>
-    <div class="spin"><svg viewBox="0 0 560 560" fill="none">
-      <circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>
-      <circle cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>
-      <circle cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>
-      <circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>
-    </svg></div>
-    <div class="num"><img src="icon.png" alt="LPTV" draggable="false"></div>
-  </div>
-  <div class="tip">LPTV LOADING ...</div>
-</div>
-<div id="lptv-reconnect">
-  <div class="rdot"></div>
-  <div class="rtext">正在重连 LPTV...</div>
-  <div class="rsub">连接已中断，系统正在自动重试，请稍候</div>
-</div>
 <script>
-(function(){
-  // 背景由 CSS 直接使用 home-sky.webp (与远端 splash/inject 同一张中国空间站图),
-  // 不再画天际线 SVG —— 启动等待页与远端 splash 同一视觉, 避免两套加载页跳变。
-  // 中心图标加载失败时回退 LPTV 字标, 避免中心空白 (被当成"logo 不可见")。
-  try{
-    var limg=document.querySelector('#lptv-wait .num img');
-    if(limg)limg.addEventListener('error',function(){
-      var lab=document.createElement('div');
-      lab.textContent='LPTV';
-      lab.style.cssText='font-family:sans-serif;font-weight:700;font-size:26px;'+
-        'line-height:1;letter-spacing:-0.04em;color:#eaf2ff';
-      if(limg.parentNode)limg.parentNode.replaceChild(lab,limg);
-    });
-  }catch(e){}
-  var f=document.getElementById('lptv-xpra'), w=document.getElementById('lptv-wait');
-  var revealed=false, t=null, uiHidden=false;
-  // 全屏状态/计时器提前声明: 启动时序代码要在后面的函数声明执行前就调用
-  // tryFullscreen(), 且后面的 `var fsDone=false` 不能把已成功的状态重置。
-  var fsDone=false;
-  var fsPending=false;
-  var t0=Date.now();
-  // xpra 客户端参数: 关掉本应用用不到的子系统, 减少客户端轮询/日志/网络开销;
-  // vrefresh=30 与视频源帧率对齐; offscreen=true 在支持的浏览器上把解码移出主线程
-  // (HTTP 下会自动回落到 DecodeWorker, 无副作用)。
-  var XPRA_URL='/catlink/?floating_menu=false&keyboard=false&clipboard=false'+
-    '&printing=false&file_transfer=false&remote_logging=false&vrefresh=30&offscreen=true';
-  var DIAG=false;
-  try{ DIAG=/[?&]diag=1\b/.test(location.search); }catch(e){}
-  var phases={};
-  function diag(k, extra){
-    try{
-      if(phases[k]!==undefined) return;
-      phases[k]=Date.now()-t0;
-      if(DIAG) console.log('[LPTV-wrap-diag] '+k+'='+phases[k]+'ms'+(extra?' '+extra:''));
-      try{ document.documentElement.setAttribute('data-lptv-phases', JSON.stringify(phases)); }catch(e){}
-    }catch(e){}
-  }
-  // 全屏时序前置: 先请求全屏, 再让 iframe 连接。这样 xpra 客户端从握手开始就拿
-  // 到最终视口尺寸, 不会在 reveal 后再改视口 → 避免 desktop-size 重协商把刚建立
-  // 的会话重置(表现为露出后又回到等待)。全屏失败/超时仍按原视口启动, reveal 后
-  // 的 900ms 重试保留作手势兜底。
-  var _xpraSrcSet=false;
-  function startXpra(){
-    if(_xpraSrcSet) return;
-    _xpraSrcSet=true;
-    diag('xpra-src');
-    try{ f.src=XPRA_URL; }catch(e){}
-  }
-  (function bootXpra(){
-    diag('start');
-    var p=null;
-    try{ p=tryFullscreen(); }catch(e){}
-    if(p && p.then){
-      p.then(startXpra, startXpra);
-      setTimeout(startXpra, 700);   // 全屏 promise 不落地时也保证连接不被卡住
-    } else {
-      // 异步启动: 保证脚本末尾的 load 监听/握手代码先注册, 再设 iframe src。
-      setTimeout(startXpra, 0);
-    }
-  })();
-  // 502/错误页重试计数。此前只写 `retryN++` 而没有声明: `++` 先读值, 未声明变量
-  // 读取抛 ReferenceError → 被外层 try 吞掉 → 502 时一次都没重载, 首载永远等不到
-  // xpra 就绪 (智慧屏/CDE 首次打开卡 splash 的另一条根因)。
-  var retryN=0;
-  // 是否曾见过远端窗口(哪怕一帧): 区分"首载还没等到窗口"(转正在重连)与
-  // "已连上后又掉线"(重新盖上等待动画, 窗口回来再淡出)。
-  var everHadWindow=false;
+(function () {
+  'use strict';
+  var f = document.getElementById('lptv-xpra');
+  // 与之前一致的 xpra 客户端参数；vrefresh=25 与直播源帧率对齐。
+  var URL = '/catlink/?floating_menu=false&keyboard=false&clipboard=false' +
+    '&printing=false&file_transfer=false&remote_logging=false' +
+    '&vrefresh=25&offscreen=true';
 
-  // 光标修复(1): xpra 网页客户端在 detectZoom.zoom() != 1 时会把远端光标按
-  // devicePixelRatio 放大 (HiDPI/Retina 客户端上光标变成数倍大, 视觉落点也偏)。
-  // 被嵌入 iframe 后 outerWidth 取的是外层浏览器窗口、innerWidth 是 iframe,
-  // 两者必然不相等 → 判定 zoom != 1, 于是每次换光标都乘 dpr 放大。
-  // detectZoom 只被光标缩放使用 (Window.js set_cursor), 覆写成 1 不影响画面渲染。
-  //
-  // 光标修复(2) —— 智慧屏白色圆圈真正的根因与权威修复:
-  // 远端桌面在 xpra HTML5 客户端里以"窗口"绘制, xpra 只对每个窗口 div 设 CSS
-  // 光标 (Window.js set_cursor 的 inline cursor, 无 !important), 窗口外的根区域
-  // (#screen) 没有任何 cursor 规则 → 始终走浏览器默认光标。智慧屏浏览器的默认
-  // 光标就是白色圆圈(遥控指针): 所以"窗口外显示圆圈, 窗口内被 xpra 同步来的
-  // DOM 光标(箭头/手型)覆盖成鼠标指针"。
-  // 旧修复试图让远端 Chrome DOM 显示白色圆圈 PNG 再经 Chrome→X11→xpra→客户端
-  // 转发, 链路脆(远端 DOM/Chrome X11 光标/xpra 的 skip_default/客户端 set_cursor
-  // 任一环都可能失效)且只覆盖窗口区, 永远碰不到窗口外的圆圈 → 治标不治本。
-  // 权威修复: 在 xpra 客户端文档内把窗口内外统一成"浏览器默认光标"。窗口外的
-  // 根区域(#screen)没有任何 cursor 规则, 走的就是浏览器默认光标 —— 智慧屏浏览器
-  // 的默认光标就是白色圆圈, 所以窗口外显示圆圈。这里对整页显式 cursor:default,
-  // 让窗口内也用同一颗默认光标 → 与窗口外大小/样式完全一致(同一系统光标, 不是
-  // 自绘 PNG, 不依赖 data-URI 光标支持, 也覆盖 xpra 的 inline cursor)。
-  // default 而非 auto: auto 会在文本输入等上下文变成 I 字/手型, 破坏"处处圆圈";
-  // default 恒定用默认光标。空闲 1.5s 由本页 cursor:none 隐藏, 移动/按下恢复。
-  // 仅智慧屏 UA 生效; CDE 桌面不加, 保持系统鼠标指针。
-  // 隐藏浏览器原生光标：`cursor:none` 在部分电视浏览器/WebView 上不被识别（回落成
-  // 默认白圈），导致原生白圈 + 自绘圆环两颗指针叠加；白圈热点在圆圈顶部，用户对着
-  // 白圈中心点会"点不中"。改用 1x1 透明 PNG 光标（电视浏览器支持光标图，xpra 本身
-  // 就靠它显示远端光标），图片不生效时再回落 none —— 双保险，确保只剩自绘圆环。
-  var HIDE_CURSOR='url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=") 0 0, none';
-  function installTvCursor(d){
-    try{
-      if(d.__lptvTvCursor) return;
-      // 只对智慧屏浏览器生效 (xpra 客户端向服务端上报的 UA 即智慧屏浏览器 UA)。
-      if(!/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) return;
-      try{ console.log('[LPTV-wrap] installTvCursor: 智慧屏 UA 命中, 注入圆环发光指针'); }catch(e){}
-      var de=d.documentElement;
-      if(!d.getElementById('lptv-tv-ring-style')){
-        var s=d.createElement('style');
-        s.id='lptv-tv-ring-style';
-        // 权威方案：客户端文档内隐藏所有原生光标（含 xpra 的 #shadow_pointer），
-        // 由覆盖层圆环作为唯一指针。圆环中心=指针位置，点击落点=圆心，不存在
-        // 浏览器默认白圈"热点在顶部"的偏移；尺寸固定，不受 DPR/远端光标同步影响。
-        // 中心点标出精确点击位置，避免用户对着圆环边缘点导致"点不中"。
-        s.textContent='html,html *{cursor:'+HIDE_CURSOR+'!important}'+
-          '#shadow_pointer{display:none!important}'+
-          '#lptv-tv-ring{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;'+
-          'pointer-events:none;z-index:2147483647;box-sizing:border-box;'+
-          'border:1.5px solid rgba(200,228,255,.82);'+
-          'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),inset 0 0 10px rgba(79,168,255,.55);'+
-          'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);'+
-          'transform:translate3d(-100px,-100px,0);opacity:0;transition:opacity .18s ease;will-change:transform}'+
-          '#lptv-tv-ring::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;'+
-          'margin:-2.5px 0 0 -2.5px;border-radius:50%;background:rgba(255,255,255,.95);'+
-          'box-shadow:0 0 6px rgba(79,168,255,.9)}';
-        (d.head||de).appendChild(s);
+  // 自动连接：xpra 客户端连接页有 Connect 按钮时点一次；幂等。
+  function autoConnect() {
+    try {
+      var d = f.contentDocument;
+      if (!d) return;
+      var b = d.getElementById('main_action_button');
+      if (b && b.offsetParent !== null) b.click();
+    } catch (e) {}
+  }
+
+  // 只隐藏 xpra 自带 chrome；连接进度页(#connect/#progress)保留可见，
+  // 它就是加载页，连上后 xpra 自己会切到远端窗口。
+  function hideChrome() {
+    try {
+      var d = f.contentDocument;
+      if (!d || !d.head) return;
+      if (!d.getElementById('lptv-hide-xpra-ui')) {
+        var s = d.createElement('style');
+        s.id = 'lptv-hide-xpra-ui';
+        s.textContent =
+          '#float_menu,#float_menu_button,#float_tray,' +
+          '.notifications,.notification,#window_preview,#about,#upload_form,' +
+          '.windowhead,.window-title,.window-border,.window-border-wrap,' +
+          '#session_connected,#clipboard,#notification,#menu,.menu' +
+          '{display:none!important}' +
+          // pasteboard 不能 display:none：xpra 靠它承接键盘焦点。
+          '#pasteboard{position:fixed!important;left:-10px!important;top:-10px!important;' +
+          'width:1px!important;height:1px!important;opacity:0!important;' +
+          'pointer-events:none!important;border:none!important}' +
+          '.simple-keyboard,#keyboard_button{display:none!important}' +
+          'div.window{border:none!important;border-radius:0!important;box-shadow:none!important}' +
+          'html,body,#screen{background:#04070d!important}';
+        d.head.appendChild(s);
       }
-      var ring=d.getElementById('lptv-tv-ring');
-      if(!ring){
-        ring=d.createElement('div');
-        ring.id='lptv-tv-ring';
-        (d.body||de).appendChild(ring);
-      }
-      if(d.__lptvTvRingBound) return;
-      d.__lptvTvRingBound=true;
-      var t=null;
-      function place(x,y){
-        try{
-          ring.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
-          ring.style.opacity='1';
-        }catch(e){}
-        clearTimeout(t);
-        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
-      }
-      function onMove(e){
-        var x,y;
-        if(e.touches&&e.touches.length){ x=e.touches[0].clientX; y=e.touches[0].clientY; }
-        else { x=e.clientX; y=e.clientY; }
-        if(typeof x==='number'&&typeof y==='number'){
-          // 指针事件风暴: pointermove/mousemove/touchmove 会重复触发, 用 rAF 合并
-          // 成每帧最多一次 transform 写入, 避免高频事件反复触发布局/合成。
-          _pend=[x,y];
-          if(!_raf){
-            var ww=d.defaultView||window;
-            if(ww.requestAnimationFrame){
-              _raf=ww.requestAnimationFrame(function(){
-                _raf=0; var p=_pend; if(p) place(p[0],p[1]);
-              });
-            } else { place(x,y); }
+      // 标题栏隐藏后，若 xpra 仍按 decorations=1 计算 topoffset，点击会偏 30px；
+      // 直接把窗口对象的 decorations/offset 归零。
+      try {
+        var c = d.defaultView.eval('typeof client!=="undefined"?client:null');
+        if (c && c.id_to_window) {
+          for (var wid in c.id_to_window) {
+            var w = c.id_to_window[wid];
+            if (!w) continue;
+            w.decorations = false;
+            w.topoffset = 0;
+            w.leftoffset = 0;
           }
         }
-      }
-      var _pend=null,_raf=0;
-      // 键盘/遥控数字键：不知道指针坐标时只把圆环恢复可见并续期空闲计时，
-      // 不移动位置（远端 inject.js 也唤醒其光标，但客户端这层是独立文档）。
-      function wakeKey(){
-        try{ ring.style.opacity='1'; }catch(e){}
-        clearTimeout(t);
-        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
-      }
-      d.addEventListener('pointermove',onMove,true);
-      d.addEventListener('mousemove',onMove,true);
-      d.addEventListener('touchmove',onMove,true);
-      d.addEventListener('pointerdown',onMove,true);
-      d.addEventListener('mousedown',onMove,true);
-      d.addEventListener('keydown',wakeKey,true);
-      d.__lptvTvCursor=true;
-    }catch(e){}
-  }
-  function installWrapRing(){
-    try{
-      if(!/LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent)) return;
-      if(document.getElementById('lptv-wrap-ring-style')) return;
-      var s=document.createElement('style');
-      s.id='lptv-wrap-ring-style';
-      // 外层启动页也用与远端一致的圆环指针: 之前外层走浏览器默认白圈(热点在顶部、
-      // 颜色/大小与远端自绘圆环不同), 露出后远端换成蓝环 → 用户看到两套光标。
-      s.textContent='html,html *{cursor:'+HIDE_CURSOR+'!important}'+
-        '#lptv-wrap-ring{position:fixed;left:0;top:0;width:44px;height:44px;border-radius:50%;'+
-        'pointer-events:none;z-index:2147483647;box-sizing:border-box;'+
-        'border:1.5px solid rgba(200,228,255,.82);'+
-        'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),inset 0 0 10px rgba(79,168,255,.55);'+
-        'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);'+
-        'transform:translate3d(-100px,-100px,0);opacity:0;transition:opacity .18s ease;will-change:transform}'+
-        '#lptv-wrap-ring::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;'+
-        'margin:-2.5px 0 0 -2.5px;border-radius:50%;background:rgba(255,255,255,.95);'+
-        'box-shadow:0 0 6px rgba(79,168,255,.9)}';
-      (document.head||document.documentElement).appendChild(s);
-      var ring=document.createElement('div');
-      ring.id='lptv-wrap-ring';
-      (document.body||document.documentElement).appendChild(ring);
-      var t=null;
-      function place(x,y){
-        try{
-          ring.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)';
-          ring.style.opacity='1';
-        }catch(e){}
-        clearTimeout(t);
-        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
-      }
-      function wake(){
-        try{ ring.style.opacity='1'; }catch(e){}
-        clearTimeout(t);
-        t=setTimeout(function(){ try{ ring.style.opacity='0'; }catch(e){} },1500);
-      }
-      function onMove(e){
-        var x,y;
-        if(e.touches&&e.touches.length){ x=e.touches[0].clientX; y=e.touches[0].clientY; }
-        else { x=e.clientX; y=e.clientY; }
-        if(typeof x==='number'&&typeof y==='number') place(x,y);
-      }
-      document.addEventListener('pointermove',onMove,true);
-      document.addEventListener('mousemove',onMove,true);
-      document.addEventListener('touchmove',onMove,true);
-      document.addEventListener('pointerdown',onMove,true);
-      document.addEventListener('mousedown',onMove,true);
-      document.addEventListener('keydown',wake,true);
-    }catch(e){}
-  }
-  function hideWrapRing(){
-    try{ var r=document.getElementById('lptv-wrap-ring'); if(r) r.style.opacity='0'; }catch(e){}
-  }
-  installWrapRing();
-
-  // ---- 手机侧横屏锁 ---------------------------------------------------------
-  // 关键：inject.js 里的 screen.orientation.lock 跑在远端 Electron（虚拟屏），
-  // 对手机方向无效。真正能锁手机方向的是本页（运行在手机 WebView）。
-  // Android WebView/Chrome 多数要求文档先进入全屏才允许 lock；启动时没有用户
-  // 手势，先直接试一次（部分 WebView 允许），首次触摸（可能在远端 iframe 内）
-  // 再 requestFullscreen + lock。失败不报错，远端竖屏提示继续兜底。
-  function isMobileWrapUA(){
-    var ua = String(navigator.userAgent || '');
-    return /Android|iOS|iPhone|iPad|iPod|Mobile/i.test(ua) &&
-      !/LazyCatTvOsClient|Lazycat_ContentView/i.test(ua);
-  }
-  function lockLandscape(){
-    if(!isMobileWrapUA()) return;
-    try{
-      if(typeof screen === 'undefined' || !screen.orientation ||
-         typeof screen.orientation.lock !== 'function') return;
-      var p = screen.orientation.lock('landscape');
-      if(p && p.catch) p.catch(function(){});
-    }catch(e){}
-  }
-  function mobileLandscapeGesture(){
-    if(!isMobileWrapUA() || !revealed) return;
-    // 每次手势都补一次锁：全屏失败/锁被拒后，下次触摸还能重试（不永久放弃）。
-    try{
-      if(document.fullscreenElement){ lockLandscape(); return; }
-      var de = document.documentElement, p = null;
-      if(de.requestFullscreen) p = de.requestFullscreen({navigationUI:'hide'});
-      else if(de.webkitRequestFullscreen) p = de.webkitRequestFullscreen();
-      if(p && p.then) p.then(lockLandscape, lockLandscape);
-      else lockLandscape();
-    }catch(e){ lockLandscape(); }
-  }
-  function initMobileLandscape(){
-    if(!isMobileWrapUA()) return;
-    lockLandscape();   // 无手势也先试一次
-    document.addEventListener('pointerdown', mobileLandscapeGesture, true);
-    document.addEventListener('keydown', mobileLandscapeGesture, true);
-    document.addEventListener('touchstart', mobileLandscapeGesture, true);
-    document.addEventListener('orientationchange', lockLandscape);
-    try{ window.addEventListener('resize', lockLandscape); }catch(e){}
-  }
-  initMobileLandscape();
-
-  function patchCursor(){
-    try{
-      var cw=f.contentWindow;
-      if(cw && cw.detectZoom && !cw.detectZoom.__lptvFixed){
-        cw.detectZoom.zoom=function(){ return 1; };
-        cw.detectZoom.__lptvFixed=true;
-        try{ console.log('[LPTV-wrap] detectZoom.zoom 已覆写为 1 (防远端光标被 devicePixelRatio 放大)'); }catch(e){}
-      }
-    }catch(e){}
-    try{
-      var d=f.contentDocument;
-      if(d && d.documentElement) installTvCursor(d);
-    }catch(e){}
-  }
-  f.addEventListener('load', function(){
-    diag('iframe-load');
-    patchCursor(); hideXpraUI(); autoConnect(); watchXpraDoc();
-    // 客户端实例创建后尽早挂接 draw 握手 + 把焦点/音频准备好。
-    try{ getXpraClient(f.contentDocument); }catch(e){}
-    setTimeout(function(){ focusXpra(); unlockAudio(); }, 0);
-    if(revealed) showWait();
-    syncShieldSoon();
-  });
-
-  // 永久隐藏 xpra 客户端自身的界面元素: 连接进度/悬浮菜单/登录遮罩/通知/窗口预览,
-  // 以及远端窗口的标题栏(.windowhead)与窗口边框/阴影(.window.border) —— 目标是只留
-  // 全屏远端画面, 不留任何 xpra chrome。每次 ready() 都按 id 检测, 若被客户端重渲染
-  // 移除则重新注入(幂等)。登录遮罩也隐藏: 本地 xpra 无需密码。
-  function hideXpraUI(){
-    var d=f.contentDocument;
-    if(!d || !d.head) return;
-    if(!d.getElementById('lptv-hide-xpra-ui')){
-      var s=d.createElement('style');
-      s.id='lptv-hide-xpra-ui';
-    // 连接失败时 xpra 会露出自己的连接表单/错误条: 一并隐藏, 只保留远端画面。
-    // (首次打开时 CDE/xpra 可能还没起, 连接表单会在 15s 兜底露出时闪现 —— 见下方重试逻辑)
-    // connect.html 自身的连接表单/白底/断开原因也一并隐藏: 会话被冲掉或 lpk 升级后
-    // xpra 会跳到该页, 自动点击 Connect 期间不能让用户看到 xpra 的连接界面。
-    s.textContent='#connect,#connect_form,#connection,#connection_error,#progress,'+
-      '#float_menu,#float_menu_button,#float_tray,#login-overlay,'+
-      '.notifications,.notification,#window_preview,#about,#upload_form,'+
-      '.windowhead,.window-title,.window-border,.window-border-wrap,'+
-      '#session_connected,#clipboard,#notification,'+
-      '.form-signin,.bg-image,#alert-disconnect,#alert_disconnect,#menu,.menu'+
-      '{display:none!important}'+
-      // #pasteboard 单独一条规则: 不能 display:none, xpra HTML5 客户端靠它承接
-      // 键盘焦点(clipboard autofocus → pasteboard.focus())。display:none 的元素
-      // 无法获得焦点 → 整个客户端文档收不到按键 → 智慧屏遥控数字/上下键全部丢失
-      // (表现为"按数字/上下键不能换台")。改为移出屏幕的 1px 透明层, 保持可聚焦。
-      '#pasteboard{position:fixed!important;left:-10px!important;top:-10px!important;'+
-      'width:1px!important;height:1px!important;opacity:0!important;'+
-      'pointer-events:none!important;border:none!important}'+
-      // 移动端 WebView：xpra 默认弹屏幕键盘，横屏 800x320 画布下键盘占掉
-      // 底部大半屏 → 视频只剩顶部一条（"没有画面"）。LPTV 无文本输入，隐藏。
-      '.simple-keyboard,#keyboard_button{display:none!important}'+
-      'div.window{border:none!important;border-radius:0!important;box-shadow:none!important}'+
-      'html,body,#screen{background:#04070d!important}';
-      d.head.appendChild(s);
-    }
-    // 标题栏 CSS display:none 后, 如果 strip_decorations 没生效(decorations=1),
-    // xpra 的 topoffset 仍按 30px 计算 → 画布/点击坐标偏 30px。显式让窗口对象进入
-    // undecorated 状态并重置 offsets; strip 成功时本来就是 false, 这里是兜底。
-    try{
-      var c=getXpraClient(d);
-      if(c && c.id_to_window){
-        for(var wid in c.id_to_window){
-          var win=c.id_to_window[wid];
-          if(win && win.decorated && win._set_decorated){
-            try{ win._set_decorated(false); }catch(e){}
-          }
-        }
-      }
-    }catch(e){}
+      } catch (e) {}
+    } catch (e) {}
   }
 
-  // 自动点击 xpra 的 Connect: lpk 升级/重装同版本会让容器内 xpra 服务端重启,
-  // 已连接的网页客户端掉线后会跳到 xpra 自带的 connect.html; 两个客户端(CDE/智慧屏)
-  // 互相 steal 会话时, 被冲掉的一方也会停在该页。用户不应该看到 xpra 的连接界面,
-  // 也不应该手动去点 —— 发现按钮就自动点击, 让客户端自己重连回远端主界面。
-  // connect.html 的主按钮是 #main_action_button(onclick=doConnect());
-  // 密码登录遮罩的按钮是 #login_connect(onclick=login_connect())。后者只在遮罩
-  // 真正 fadeIn(inline display=block)时点, 避免初始隐藏状态下 login_callback 为空
-  // 导致 TypeError。记录同一按钮元素避免导航前的重复点击。
-  var _acAt = 0;
-  function autoConnect(){
-    try{
-      var d=f.contentDocument; if(!d) return;
-      hideXpraUI();   // 轮询兜底: 漏掉 load 事件时也把 xpra 连接界面藏住
-      // 全局节流: 服务端未就绪时 connect.html 可能反复重定向, 不必每次导航都点,
-      // 3s 内最多点一次, 避免连接请求/页面导航风暴。
-      var now=Date.now();
-      if(now-_acAt<3000) return;
-      var btn=d.getElementById('main_action_button');
-      if(btn){
-        _acAt=now;
-        try{ btn.click(); }catch(e){}
-        return;
-      }
-      var lo=d.getElementById('login-overlay');
-      var lc=d.getElementById('login_connect');
-      if(lo && lc && lo.style && lo.style.display && lo.style.display!=='none'){
-        _acAt=now;
-        try{ lc.click(); }catch(e){}
-      }
-    }catch(e){}
-  }
-
-  // 远端窗口候选: xpra 为每个远端窗口在 #screen 里建一个带 canvas 的 div。
-  // 注意不能用 children.length —— #screen 自带静态的 #shadow_pointer, 从第一帧
-  // 就 >0, 会把动画立刻撤掉, 露出 xpra 的连接界面。只认带 canvas、可见、
-  // 有实际尺寸且至少占画布一半的窗口(排除 xpra 自己的小窗/会话提示)。
-  function screenWindows(d){
-    var scr=d.getElementById('screen'); if(!scr) return [];
-    var ww=d.documentElement.clientWidth||0, hh=d.documentElement.clientHeight||0;
-    var out=[];
-    for(var i=0;i<scr.children.length;i++){
-      var el=scr.children[i];
-      if(el.tagName!=='DIV') continue;
-      if(el.style.display==='none') continue;
-      if(!el.querySelector('canvas')) continue;
-      if(el.offsetWidth<80 || el.offsetHeight<80) continue;
-      if(!(ww>0 && hh>0 && el.offsetWidth>=ww*0.5 && el.offsetHeight>=hh*0.5)) continue;
-      out.push(el);
-    }
-    return out;
-  }
-  // 宽松版: 只要 #screen 里存在带画布、可见、有尺寸的远端窗口就算有窗口。
-  // 用于"窗口确实存在但小于画布一半"(智慧屏高分辨率/窗口被误判成小窗)时兜底
-  // 露出 —— 否则严格阈值会让包装页永远停在启动进度, 而远端其实已经出画面。
-  function anyWindows(d){
-    var scr=d.getElementById('screen'); if(!scr) return [];
-    var out=[];
-    for(var i=0;i<scr.children.length;i++){
-      var el=scr.children[i];
-      if(el.tagName!=='DIV') continue;
-      if(el.style.display==='none') continue;
-      if(!el.querySelector('canvas')) continue;
-      if(el.offsetWidth<40 || el.offsetHeight<40) continue;
-      out.push(el);
-    }
-    return out;
-  }
-
-  // 即时遮蔽：xpra 文档任何导航/窗口增删都立刻切回等待遮罩，不等 800ms 轮询。
-  // 这是"任何动作都不露出 xpra 画面"的关键：reload/升级/会话被冲掉时，先盖住
-  // 再等内容回来，而不是先露空白/连接页。观察的是 iframe 的 contentDocument
-  // （同源可读）；跨域读不到时退化为 load 事件 + 轮询兜底。
-  var _shieldT=null;
-  function syncShieldSoon(){
-    if(_shieldT) return;
-    _shieldT=setTimeout(function(){ _shieldT=null; syncShieldNow(); },80);
-  }
-  function syncShieldNow(){
-    if(!revealed) return;
-    try{
-      var d=f.contentDocument;
-      if(!d){ coverWaitDebounced(); return; }
-      hideXpraUI();
-      var wins=screenWindows(d);
-      if(!wins.length) wins=anyWindows(d);   // 宽松兜底: 小窗/高分辨率下也算有画面
-      if(wins.length){
-        noWindowSince=0;
-        // 窗口存在不等于画布已出帧: 等待层已显示时, 等内容真的绘出再撤,
-        // 避免露出空白画布(黑屏)或 xpra 连接界面。已露出时保持露出, 不再闪。
-        if(waitHidden || hasPaintedContent(d)){ hideWait(); hideReconnect(); }
-      } else {
-        // 客户端已连接但窗口 DOM 检测不到(OffscreenCanvas/窗口替换瞬间):
-        // 不要盖回等待层 —— 否则客户端其实在出画面, 外层却反复显示"正在重连"。
-        var c=getXpraClient(d);
-        if(c && c.connected){ noWindowSince=0; return; }
-        coverWaitDebounced();
-      }
-    }catch(e){ coverWaitDebounced(); }
-  }
-  function watchXpraDoc(){
-    try{
-      var d=f.contentDocument;
-      if(!d || !d.documentElement || d.__lptvShieldObs) return;
-      d.__lptvShieldObs=true;
-      var mo=new MutationObserver(function(){ syncShieldSoon(); });
-      mo.observe(d.documentElement,{childList:true,subtree:true});
-    }catch(e){}
-  }
-
-  // 采样窗口画布, 判断远端是否已真正绘出画面。只读 24x24 缩略图(几 KB),
-  // 启动期每 200ms 一次, 开销可忽略。返回值:
-  //   null                     读不到(跨域/画布已转 OffscreenCanvas 等)
-  //   {painted:false}          画布尚未出帧(全透明)
-  //   {painted:true, mean, spread, bright}
-  // 关键点: 远端窗口在首次绘制前就已映射(xpra 必须看到窗口才投射), 此时画布
-  // 是空白(白底/透明)。只看"窗口存在"就撤动画 → 会露出这段空白(用户看到的
-  // 白屏)。必须等画布真的出现内容。
-  var _scv=null, _sctx=null;
-  function samplePainted(el){
-    var cv=null, best=0;
-    var cs=el.querySelectorAll('canvas');
-    for(var i=0;i<cs.length;i++){
-      var a=(cs[i].width||0)*(cs[i].height||0);
-      if(a>best){best=a;cv=cs[i];}
-    }
-    if(!cv || !cv.width || !cv.height) return null;
-    if(!_scv){
-      _scv=document.createElement('canvas');
-      _scv.width=24; _scv.height=24;
-      try{ _sctx=_scv.getContext('2d',{willReadFrequently:true}); }catch(e){ _sctx=null; }
-    }
-    if(!_sctx) return null;
-    var d;
-    try{
-      _sctx.clearRect(0,0,24,24);
-      _sctx.drawImage(cv,0,0,cv.width,cv.height,0,0,24,24);
-      d=_sctx.getImageData(0,0,24,24).data;
-    }catch(e){ return null; }
-    var alpha=0,n=0,sum=0,mn=255,mx=0,bright=0;
-    for(var i=0;i<d.length;i+=4){
-      var a=d[i+3]; alpha+=a;
-      if(a<24) continue;
-      var l=d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;
-      sum+=l; n++;
-      if(l<mn)mn=l; if(l>mx)mx=l;
-      if(l>60)bright++;
-    }
-    if(!alpha) return {painted:false};
-    return {
-      painted:true,
-      mean:n?sum/n:0,
-      spread:mx-mn,
-      bright:n?bright/n:0
-    };
-  }
-
-  // 等待动画不销毁: 掉线/升级重启后 xpra 会跳回 connect.html, 远端窗口消失
-  // 时重新盖上动画, 窗口回来再淡出 —— 任何时候都不露出 xpra 自身界面。
-  var waitHidden=false;
-  // 露出后的稳定期: 启动/客户端建窗/窗口尺寸校正期间 DOM 会短暂替换,
-  // 这段时间内即使暂时检测不到窗口也不要盖回等待层, 避免"露出→盖回→露出"
-  // 的多次跳变。稳定期过后才允许按 2.5s 去抖盖回。
-  var revealGraceUntil=0;
-  // 播放中 xpra 客户端会频繁增删/替换窗口 DOM(改尺寸/换帧), 单次 MutationObserver
-  // 回调可能正好落在窗口元素被替换的瞬间 → 严格判定为空 → 立刻盖回启动动画,
-  // 随后又撤掉, 表现"播放画面反复闪加载"。这里要求"连续 ~2500ms 都看不到窗口"
-  // 才真正盖回: 窗口尺寸/位置校正、换帧重建窗口 DOM 的间隙可能超过 1.2s,
-  // 1.2s 去抖仍会周期性闪 loading。2.5s 对真实掉线只晚一拍, 但能彻底吸收
-  // 几何校正造成的窗口替换抖动。
-  var noWindowSince=0;
-  function coverWaitDebounced(){
-    if(Date.now() < revealGraceUntil){ noWindowSince=0; return; }
-    if(!noWindowSince) noWindowSince=Date.now();
-    if(Date.now()-noWindowSince>=2500 && waitHidden) {
-      try{ console.log('[LPTV-wrap] cover wait t='+(Date.now()-t0)+'ms noWindow='+(Date.now()-noWindowSince)+'ms'); }catch(e){}
-      showWait();
-    }
-  }
-  function hideWait(){
-    if(waitHidden) return;
-    waitHidden=true;
-    try{ console.log('[LPTV-wrap] hide wait t='+(Date.now()-t0)+'ms'); }catch(e){}
-    w.classList.add('out');
-    setTimeout(function(){ if(waitHidden) w.style.display='none'; }, 520);
-  }
-  function showWait(){
-    if(!waitHidden) return;
-    waitHidden=false;
-    w.style.display='';
-    void w.offsetWidth;          // 强制回流, 让淡入过渡从当前状态开始
-    w.classList.remove('out');
-  }
-  // 连接失败/首载超时: 显示"正在重连"状态(替代永远转 splash)。不销毁动画元素,
-  // 窗口回来时 hideReconnect() 切回主界面。
-  var rn=document.getElementById('lptv-reconnect'), reconnectShown=false;
-  function setReconnectText(title,sub){
-    try{
-      var t1=rn&&rn.querySelector('.rtext'), t2=rn&&rn.querySelector('.rsub');
-      if(t1) t1.textContent=title;
-      if(t2) t2.textContent=sub;
-    }catch(e){}
-  }
-  function showReconnect(){
-    if(reconnectShown || !rn) return;
-    reconnectShown=true;
-    try{ rn.classList.add('show'); }catch(e){}
-  }
-  function hideReconnect(){
-    if(!reconnectShown || !rn) return;
-    reconnectShown=false;
-    try{ rn.classList.remove('show'); }catch(e){}
-  }
-  // 重连层可点击: 用户/遥控点一下立即强制重载客户端(不等 20s 节流), 给卡住的
-  // 客户端一次主动恢复机会。仅智慧屏/CDE 的顶层页面, 不影响远端画面。
-  try{
-    if(rn) rn.addEventListener('click', function(){
-      lastHardReload=0;
-      hardReload('user click');
-    });
-  }catch(e){}
-  function reveal(){
-    if(revealed)return; revealed=true;
-    revealGraceUntil=Date.now()+8000;
-    if(t){clearInterval(t);t=null;}
-    diag('reveal');
-    try{ console.log('[LPTV-wrap] reveal t='+(Date.now()-t0)+'ms'); }catch(e){}
-    try{ hideXpraUI(); }catch(e){}   // 露出前再压一次 xpra 自带 UI, 防连接/进度界面闪出
-    hideWrapRing();   // 露出后由远端圆环接管, 避免外层旧圆环残留
-    noWindowSince=0;
-    hideWait();
-    hideReconnect();
-    // 焦点/音频前置: 露出后直接把焦点交给 xpra 的 pasteboard, 遥控按键第一次就走
-    // 原生投递; 同时尝试 resume 客户端 AudioContext, 避免电视浏览器手势限制导致
-    // 有画面没声音。失败不影响画面。
-    setTimeout(function(){ focusXpra(); unlockAudio(); }, 0);
-    // 智慧屏: 全屏请求会改浏览器视口 → xpra 虚拟屏/远端窗口尺寸跟着变。刚露出
-    // 远端首帧时立刻改尺寸容易把刚建立的会话重置(表现为又回到等待)。启动时已
-    // 尝试过全屏(bootXpra), 这里只作为手势失败后的兜底重试。
-    setTimeout(tryFullscreen, 900);
-  }
-  // 只有智慧屏（TV）才自动进入浏览器全屏：智慧屏本身就是整屏电视，标题栏没有意义。
-  // CDE 桌面客户端保持普通窗口（用户要求：只显示 LPTV 窗口内容，不铺满整块屏幕，
-  // 也不需要按 Esc 才能缩回窗口）。全屏后 iframe 画布变大 → xpra 虚拟屏跟随客户端
-  // desktop-size → 远端 LPTV 窗口重新铺满整屏；但 CDE 下这会把整块远程桌面（含窗口
-  // 外的黑色背景）铺满屏幕，反而看不到"只有 LPTV 窗口"的效果。
-  // 浏览器/webview 通常要求用户手势: 加载时先尝试一次, 失败则在首次点击/按键
-  // 重试; 成功后不再打扰(用户按 Esc 退出全屏后不会又被强制拉回去)。
-  function isSmartScreen(){
+  // 智慧屏/移动端自动全屏；CDE/桌面保持普通客户端窗口。
+  function isSmartScreen() {
     return /LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent);
   }
-  function tryFullscreen(){
-    if(!isSmartScreen()) return null;   // CDE/桌面：保持窗口模式
-    if(fsDone || fsPending || document.fullscreenElement) return null;
-    var de=document.documentElement;
-    var p=null;
-    try{
-      if(de.requestFullscreen) p=de.requestFullscreen({navigationUI:'hide'});
-      else if(de.webkitRequestFullscreen) p=de.webkitRequestFullscreen();
-    }catch(e){ return null; }
-    if(p && p.then){
-      fsPending=true;
-      p.then(function(){ fsDone=true; fsPending=false; }, function(){ fsPending=false; });
-      return p;
-    }else if(document.fullscreenElement || de.webkitFullscreenElement){
-      fsDone=true;
-    }
-    return null;
+  function isMobileWrapUA() {
+    var ua = String(navigator.userAgent || '');
+    return /Android|iOS|iPhone|iPad|iPod|Mobile/i.test(ua) && !isSmartScreen();
   }
-  document.addEventListener('fullscreenchange', function(){
-    if(document.fullscreenElement) fsDone=true;
+  function lockLandscape() {
+    try {
+      if (typeof screen === 'undefined' || !screen.orientation ||
+          typeof screen.orientation.lock !== 'function') return;
+      var p = screen.orientation.lock('landscape');
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function tryFullscreen() {
+    if (!(isSmartScreen() || isMobileWrapUA()) || document.fullscreenElement) return;
+    try {
+      var de = document.documentElement;
+      var p = de.requestFullscreen ? de.requestFullscreen({ navigationUI: 'hide' })
+        : (de.webkitRequestFullscreen ? de.webkitRequestFullscreen() : null);
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
+  f.addEventListener('load', function () {
+    autoConnect();
+    hideChrome();
+    try { if (isSmartScreen()) setTimeout(tryFullscreen, 0); } catch (e) {}
   });
-  function fsGesture(){
-    if(fsDone) return;
-    // 启动等待期间不要抢全屏: 智慧屏上按键/触摸可能在远端首帧还没稳定时触发,
-    // 视口一改尺寸会重置刚建立的 xpra 会话 → 回到启动进度。露出后再允许。
-    if(!revealed) return;
-    document.removeEventListener('pointerdown', fsGesture, true);
-    document.removeEventListener('keydown', fsGesture, true);
+  // 低频幂等：连接按钮/客户端 chrome 可能在客户端重渲染后重新出现。
+  setInterval(autoConnect, 700);
+  setInterval(hideChrome, 1000);
+  // 首次触摸/点击作为智慧屏全屏手势兜底。
+  document.addEventListener('pointerdown', function () {
     tryFullscreen();
-  }
-  document.addEventListener('pointerdown', fsGesture, true);
-  document.addEventListener('keydown', fsGesture, true);
-  // iframe 是独立文档: 点/按在 xpra 画面里的事件不会冒泡到外层 document,
-  // 因此手势重试也要绑到 iframe 文档(同源可访问; 每次 load 重绑)。
-  function bindIframeGesture(){
-    try{
-      var d=f.contentDocument;
-      if(!d || d.__lptvFsBound) return;
-      d.__lptvFsBound=true;
-      d.addEventListener('pointerdown', fsGesture, true);
-      d.addEventListener('keydown', fsGesture, true);
-      // 用户触摸通常发生在远端 iframe 内（不冒泡到外层 document）：移动端横屏
-      // 手势也必须绑到 iframe 文档，否则首次点击永远收不到。
-      d.addEventListener('pointerdown', mobileLandscapeGesture, true);
-      d.addEventListener('keydown', mobileLandscapeGesture, true);
-      d.addEventListener('touchstart', mobileLandscapeGesture, true);
-    }catch(e){}
-  }
-  f.addEventListener('load', bindIframeGesture);
+  }, true);
 
-  /* ---- 键盘投递: 智慧屏遥控/键盘 ---- 
-     xpra HTML5 客户端只监听"它自己文档"的 keydown/keyup。包装页把 xpra 放在
-     iframe 里, 按键只会送到当前有焦点的文档: 焦点在外层包装页时 (等待层/掉线重连
-     层/刚加载时), 按键全落在外层, iframe 里的客户端收不到 → 远端 LPTV 的数字键/
-     上下键换台、OK/返回全部失效 (用户反馈"输入数字以及上下键不能换台")。
-     这里做两件事, 保证按键最终到达 xpra:
-       1) 点击/触摸画面时主动把焦点交给 iframe 文档 (pasteboard 已改为可聚焦);
-       2) 外层文档收到按键时, 把同一个按键转发进 iframe 文档, 并把焦点移过去;
-          下一次按键就走浏览器原生投递, 不再需要转发。 */
-  function focusXpra(){
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      try{ f.focus(); }catch(e){}
-      var pb=d.getElementById('pasteboard');
-      if(pb && pb.focus){ try{ pb.focus(); }catch(e){} }
-      else if(d.body && d.body.focus){ try{ d.body.focus(); }catch(e){} }
-    }catch(e){}
-  }
-  // 电视浏览器/WebView 对 WebAudio 有手势限制: xpra 客户端创建的 AudioContext 可能
-  // 一直 suspended。用户第一次点击/按键时在父文档 resume 它, 避免"有画面没声音"。
-  function unlockAudio(){
-    try{
-      var d=f.contentDocument;
-      var c=getXpraClient(d);
-      var ac=c && c.audio_context;
-      if(ac && ac.state==='suspended' && ac.resume){ ac.resume(); }
-    }catch(e){}
-  }
-  function forwardKey(e){
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      if(document.activeElement===f) return;   // iframe 已有焦点: 原生事件直达客户端
-      var ev;
-      try{
-        ev=new KeyboardEvent(e.type,{key:e.key,code:e.code,keyCode:e.keyCode,which:e.which,
-          ctrlKey:e.ctrlKey,altKey:e.altKey,shiftKey:e.shiftKey,metaKey:e.metaKey,
-          repeat:e.repeat,location:e.location,bubbles:true,cancelable:true});
-      }catch(err){
-        ev=d.createEvent('KeyboardEvent');
-        ev.initKeyboardEvent(e.type,true,true,null,e.key||'');
-      }
-      // KeyboardEvent 构造器不接收 keyCode/which (历史字段), xpra 却用它们算
-      // 键码; 显式补上, 否则转发出来的按键会被当成 keycode 0 丢弃。
-      try{ Object.defineProperty(ev,'keyCode',{get:function(){return e.keyCode;}}); }catch(err){}
-      try{ Object.defineProperty(ev,'which',{get:function(){return e.which;}}); }catch(err){}
-      try{ Object.defineProperty(ev,'charCode',{get:function(){return e.charCode;}}); }catch(err){}
-      d.dispatchEvent(ev);
-      focusXpra();
-      if(e.preventDefault) e.preventDefault();
-    }catch(err){}
-  }
-  /* ---- 指针/鼠标投递: 智慧屏遥控指针 ----
-     xpra 客户端只监听"它自己文档 #screen"的 mousemove/mousedown/mouseup。
-     智慧屏遥控的指针事件(pointermove/pointerdown/pointerup)落在**包装页**文档上
-     (包装页用 installWrapRing 在自身文档画圆环, 证明事件确实落在父文档; 若落在
-     iframe 则客户端早该收到, 但 input.count.button-action/pointer-position 恒为 1)
-     —— iframe 里的 xpra 客户端收不到, 表现为"点卡片没反应/遥控指针不动"。
-     这里把父文档的指针事件转换成鼠标事件, 派发到 iframe 的 #screen, 让点击/移动
-     到达远端。与 forwardKey 互补: 键盘走 forwardKey, 指针走 forwardPointer。
-     只处理 pointer* 事件并转成 mouse*: 现代浏览器 pointer* 与 mouse* 会同时派发,
-     若两者都转发会成倍/双击; pointer* 已覆盖鼠标语义, 只转 pointer* 即无重复。 */
-  function forwardPointer(e){
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      var scr=d.getElementById('screen');
-      if(!scr) return;
-      var x=e.clientX, y=e.clientY;
-      if(typeof x!=='number'||typeof y!=='number') return;
-      var t = e.type==='pointermove' ? 'mousemove'
-              : e.type==='pointerdown' ? 'mousedown'
-              : e.type==='pointerup'||e.type==='pointercancel' ? 'mouseup'
-              : null;
-      if(!t) return;
-      var ev;
-      try{
-        ev=new MouseEvent(t,{clientX:x,clientY:y,button:typeof e.button==='number'?e.button:0,
-          buttons:typeof e.buttons==='number'?e.buttons:0,
-          ctrlKey:e.ctrlKey,altKey:e.altKey,shiftKey:e.shiftKey,metaKey:e.metaKey,
-          bubbles:true,cancelable:true,view:d.defaultView});
-      }catch(err){
-        ev=d.createEvent('MouseEvent');
-        ev.initMouseEvent(t,true,true,d.defaultView,x,y,x,y,
-          !!e.ctrlKey,!!e.altKey,!!e.shiftKey,!!e.metaKey,
-          typeof e.button==='number'?e.button:0,null);
-      }
-      scr.dispatchEvent(ev);
-    }catch(e){}
-  }
-  document.addEventListener('pointermove', forwardPointer, true);
-  document.addEventListener('pointerdown', forwardPointer, true);
-  document.addEventListener('pointerup', forwardPointer, true);
-  document.addEventListener('keydown', forwardKey, true);
-  document.addEventListener('keyup', forwardKey, true);
-  document.addEventListener('pointerdown', function(){ setTimeout(focusXpra, 0); unlockAudio(); }, true);
-  document.addEventListener('keydown', function(){ unlockAudio(); }, true);
-
-  /* ---- 客户端握手（替代画布像素采样）----
-     xpra HTML5 客户端实例是顶层 `let client`，父文档可通过 eval 读到。挂接
-     client.do_process_draw：收到第一帧有效 draw 就记录时间，作为"远端已出帧"的
-     权威信号。比每 200ms drawImage + getImageData 缩略图采样更快、更稳，也没有
-     getImageData 的读回开销。读不到实例（跨域/旧客户端）时 ready() 自动回落到
-     原来的像素采样。 */
-  var _xpraClient=null, _clientDoc=null, _firstDrawAt=0, _connectedSeen=false;
-  function hookClient(c){
-    if(!c || c.__lptvDrawHooked) return c;
-    try{
-      var orig=c.do_process_draw;
-      if(typeof orig!=='function') return c;
-      c.__lptvDrawHooked=true;
-      c.do_process_draw=function(packet,start){
-        var r=orig.apply(this,arguments);
-        try{
-          if(packet && packet[0]!=='eos'){
-            var wid=packet[1];
-            var area=(packet[4]||0)*(packet[5]||0);
-            if(wid && area>=4096 && this.id_to_window && this.id_to_window[wid] && !_firstDrawAt){
-              _firstDrawAt=Date.now();
-              diag('first-draw','wid='+wid+' area='+area);
-            }
-          }
-        }catch(e){}
-        return r;
-      };
-    }catch(e){}
-    return c;
-  }
-  function getXpraClient(d){
-    if(!d) return null;
-    if(_xpraClient && _clientDoc===d) return _xpraClient;
-    try{
-      var cw=d.defaultView||f.contentWindow;
-      var c=cw?cw.eval('typeof client!=="undefined"?client:null'):null;
-      if(c && typeof c==='object'){
-        _xpraClient=c; _clientDoc=d; _firstDrawAt=0; _connectedSeen=false;
-        hookClient(c);
-        diag('client');
-        return c;
-      }
-    }catch(e){}
-    return null;
-  }
-  // 低频握手轮询: 客户端实例创建后尽早挂接 draw，避免第一帧落在采样间隔里漏掉。
-  setInterval(function(){
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      var c=getXpraClient(d);
-      if(c && c.connected && !_connectedSeen){ _connectedSeen=true; diag('connected'); }
-    }catch(e){}
-  }, 100);
-
-  // 就绪判定: 等远端画布真正绘出内容才撤动画 —— 目标"等待动画 → 主界面"无缝,
-  // 中间不留白屏/空窗。
-  // 只认"画布真的绘出了内容"(明暗跨度 + 内容亮像素):
-  //  - 远端 splash(中国空间站背景 + 加载环) 和首页(卡片/文字) 都有内容, 一旦出现
-  //    就露出 —— 等待页与 splash 同一视觉, 交接无跳变, 也让启动更快(不必等首页)。
-  //  - 窗口刚映射、画布还空白(均匀透明/深底/白底)时没有跨度 → 不撤动画, 避免露出
-  //    xpra 自身连接界面或黑屏。此前把"均匀深色"当成 splash, 会在画布空白时误露出;
-  //    空间站 splash 也不再是均匀深色, 故统一改成"有内容才露出"。
-  //  - 画布读不到(跨域/WebGL/OffscreenCanvas) 或内容极暗时按时间兜底, 绝不卡死。
-  var lastWindowAt=0;
-  var readFails=0;
-  // 连续采样命中计数: 单帧"有内容"可能是半绘制/几何校正瞬间，连续 2 次才认定
-  // 已稳定出帧，避免早露一帧空白/半张画面（启动黑屏/花屏根因之一）。
-  var contentHits=0;
-  function largestWindow(wins){
-    var el=null, bestArea=0;
-    for(var i=0;i<wins.length;i++){
-      var a=(wins[i].offsetWidth||0)*(wins[i].offsetHeight||0);
-      if(a>=bestArea){bestArea=a;el=wins[i];}
-    }
-    return el;
-  }
-  function hasPaintedContent(d){
-    try{
-      var wins=screenWindows(d);
-      if(!wins.length) wins=anyWindows(d);
-      if(!wins.length) return false;
-      var el=largestWindow(wins);
-      var s=el?samplePainted(el):null;
-      if(s===null) return true;   // 读不到就不阻塞露出
-      return !!(s.painted && s.spread>=22 && s.bright>=0.05);
-    }catch(e){ return true; }
-  }
-  function ready(){
-    try{
-      var d=f.contentDocument;
-      if(!d) return false;
-      hideXpraUI();
-      patchCursor();
-      bindIframeGesture();
-      watchXpraDoc();
-      var c=getXpraClient(d);
-      var wins=screenWindows(d);
-      if(!wins.length) wins=anyWindows(d);
-      if(!wins.length){
-        // 客户端已连接或 xpra 客户端文档(#screen)已存在: 25s 后兜底露出。
-        // 不要 3s/8s/15s 就露: 远端 LPTV 还在启动/首帧未画时露出会看到黑屏。
-        // 25s 给远端 splash/首页留足绘制时间; 真正出帧由 _firstDrawAt 更快露出。
-        if((c && c.connected) || d.getElementById('screen')){
-          if(Date.now()-t0>=25000){ everHadWindow=true; lastWindowAt=Date.now(); return true; }
-        }
-        return false;
-      }
-      everHadWindow=true;
-      lastWindowAt=Date.now();
-      // 握手路径: 客户端已连接 + 收到第一帧 draw → 再等 120ms 让绘制落屏后露出。
-      if(c && c.connected && _firstDrawAt){
-        return Date.now()-_firstDrawAt>=120;
-      }
-      // 客户端已连接 25s: 即使像素采样读不到/尚未命中, 也露出, 避免永久等待。
-      // 3s/8s/15s 太早(远端可能还在启动, 露出黑屏); 25s 后首页通常已绘制。
-      if(c && c.connected && Date.now()-t0>=25000) return true;
-      // 回落路径: 读不到客户端实例 / 挂接晚了没收到 draw，沿用像素采样。
-      var el=largestWindow(wins);
-      var s=el?samplePainted(el):null;
-      if(s===null){
-        // 画布读不到(跨域/WebGL/OffscreenCanvas): 无法判断是否出帧, ~8s 兜底露出。
-        readFails++;
-        return readFails>=40;
-      }
-      readFails=0;
-      if(s.painted && s.spread>=22 && s.bright>=0.05){
-        contentHits++;
-        // 连续 2 次采样都有内容才露出（约 400ms 确认窗口）: 单帧可能是半绘制/
-        // 几何校正瞬间，早露会闪空白或半张画面。
-        if(contentHits>=2) return true;
-        return false;
-      }
-      contentHits=0;
-      // 已出帧但内容很暗/低对比(极端主题): 8s 兜底, 避免永远停在等待页。
-      return s.painted && Date.now()-t0>=8000;
-    }catch(e){ return true; } // 跨域读不到: 直接露出, 交给 xpra 自身 UI
-  }
-  // 最短展示 2500ms: 用户明确要求"一直加载后再显示主界面", 不要让远端 splash
-  // 先露出来再淡成首页。等远端 splash(约 1.6s 淡出)完成、首页真正就绪后再
-  // reveal, 启动过程只看到一次加载页 → 首页, 没有多次跳变。
-  var MIN_WAIT_MS=2500;
-  t=setInterval(function(){
-    if(ready() && Date.now()-t0>=MIN_WAIT_MS) reveal();
-  }, 200);
-  // 连接界面自动点击兜底: 掉线跳转到 connect.html 后, load 事件可能因文档内
-  // 重定向/缓存而漏触发; 低频轮询再兜一层, 只在连接按钮存在时动作(幂等)。
-  setInterval(autoConnect, 1200);
-
-  // 露出后再掉线/升级重启（xpra 跳回 connect.html）: 远端窗口消失时重新盖上
-  // 等待动画，窗口回来再淡出。配合 hideXpraUI 保证"任何操作都不露出 xpra 界面"
-  // （首次安装打开、安装替换升级、会话被冲掉后自动重连等）。
-  setInterval(function(){
-    if(!revealed){
-      // 首载 18s 仍没等到可显示画面: 从"无限转的进度条"切到明确的加载/重连状态,
-      // 让用户知道系统还在尝试, 而不是盯着一个像卡死的启动进度。窗口/画面一旦
-      // 就绪, ready() 会 reveal 并自动收起此状态。
-      if(Date.now()-t0>=18000){
-        try{
-          var d0=f.contentDocument;
-          var c0=d0?getXpraClient(d0):null;
-          var wins0=d0?screenWindows(d0):[];
-          var loose0=d0?anyWindows(d0):[];
-          if(wins0.length){ lastWindowAt=Date.now(); setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候'); }
-          else if(loose0.length){
-            // 窗口确实存在, 只是小于画布一半(高分辨率/被误判成小窗): 直接露出,
-            // 不再让严格阈值把已经出画面的远端挡在启动进度后面。
-            try{ console.log('[LPTV-wrap] loose window reveal t='+(Date.now()-t0)+'ms'); }catch(e){}
-            reveal();
-            return;
-          } else {
-            setReconnectText('正在重连 LPTV...','连接较慢，系统正在自动重试，请稍候');
-            // 18s 只切换文案（给慢机器/官方页脚本留时间）；30s 仍无窗口才硬重载。
-            // 太早重载会 abort 正在建立的 WS/客户端脚本，慢机器上反而更慢、反复重连。
-            if(Date.now()-t0>=30000) hardReload('no window 30s');
-          }
-        }catch(e){}
-        // 始终保留 LPTV 加载动画, 不切"正在重连"文案: 用户要求"一直加载后
-        // 再显示主界面", 不要中途出现重连页。
-        showWait();
-        hideReconnect();
-        // 兜底：40s 仍未露出，无论"有没有窗口 DOM"都硬重载一次。客户端脚本
-        // 半初始化时（如 /catlink/ 静态资源 502 → MediaSourceUtil undefined）
-        // #screen 仍在、anyWindows 也可能命中，但画面永远出不来；只看"有没有
-        // 窗口"不会重载，会永久卡在等待页。hardReload 自带 20s 节流。
-        if(Date.now()-t0>=40000) hardReload('not revealed 40s');
-      }
-      return;
-    }
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      hideXpraUI();
-      var wins=screenWindows(d);
-      if(!wins.length) wins=anyWindows(d);   // 宽松兜底, 避免播放中窗口尺寸/替换瞬间误判
-      if(wins.length){
-        noWindowSince=0; lastWindowAt=Date.now();
-        // 窗口在但画布还没出帧(几何校正/重建窗口 DOM 的瞬间)不要急着撤等待层:
-        // 等待层已显示时等内容绘出再撤; 已露出时保持露出, 避免反复闪 loading/黑屏。
-        if(waitHidden || hasPaintedContent(d)){ hideWait(); hideReconnect(); }
-      }
-      // 已连上后窗口消失: 先等 ~2.5s 确认不是 DOM 抖动, 再盖回等待动画;
-      // 15s 仍不回来就转明确的"正在重连", 不再让等待动画无限转。
-      // 已连上后窗口消失: 先盖等待动画; 25s 仍不回来才硬重载（给 xpra 自动重连
-      // 留时间，避免重载打断正在恢复的会话）。
-      else {
-        var c=getXpraClient(d);
-        // 客户端连接仍在: 窗口 DOM 只是暂时检测不到(OffscreenCanvas/替换瞬间),
-        // 绝不盖回等待层、绝不硬重载 —— 这是"画面已出但外层反复显示正在重连"
-        // 的直接根因。
-        if(c && c.connected){ noWindowSince=0; hideReconnect(); }
-        else if(everHadWindow && Date.now()-lastWindowAt<25000){ coverWaitDebounced(); hideReconnect(); }
-        else {
-          // 不切"正在重连": 继续显示 LPTV 加载动画, 等客户端自动恢复/重连。
-          showWait();
-          hideReconnect();
-          hardReload('window lost 25s');
-        }
-      }
-    }catch(e){}
-  }, 800);
-  // 首次打开时容器 CDE/xpra 可能还在启动: 反向代理 /catlink/→cde:7890 在 xpra
-  // HTTP 服务未监听前会返回 502 (Bad Gateway)。此时客户端页面要么整个 502, 要么
-  // 部分子资源(menu-skin.css 等)502 导致客户端停在连接表单, ready() 永远 false,
-  // 15s 兜底一露出就是 xpra 界面 —— "智慧屏首次打开显示 xpra"的根源。
-  // 处理分两层:
-  //  1) 客户端已加载(xpra 页面有 #screen / 连接表单有 #main_action_button) =
-  //     JS 在跑、正在自己连 WebSocket → 绝不重载。盲目 f.src=f.src 会 abort 掉
-  //     正在建立的连接(菜单 CSS ERR_ABORTED), 让"马上就连上"的会话从头再来,
-  //     这就是"启动慢"的直接原因。此时交给 autoConnect()/ready() 轮询即可。
-  //  2) 客户端确实没加载出来(首载 502 / 错误页) = 才重载重试。用退避
-  //     2/4/8/14/22/32s: 冷启动 xpra 就绪后 2s 内就连上, 不必干等 8s。
-  // 40s 后才兜底露出, 期间一直显示等待动画 (连接表单已隐藏, 不会闪 xpra UI)。
-  // 硬重载 iframe: 只在"客户端页面还在(#screen 存在)但长时间没有远端窗口"时用,
-  // 解决 WS/客户端脚本半初始化卡住(autoConnect/ready 轮询都救不回来)的情况。
-  // 20s 节流, 避免重载风暴打断正在恢复的连接。
-  var hardReloadN=0, lastHardReload=0;
-  function hardReload(why){
-    var now=Date.now();
-    if(lastHardReload && now-lastHardReload<20000) return;
-    lastHardReload=now; hardReloadN++;
-    try{ console.log('[LPTV-wrap] hard reload #'+hardReloadN+' ('+why+') t='+(now-t0)+'ms'); }catch(e){}
-    try{ f.src=f.src; }catch(e){}
-  }
-  function retryConnect(){
-    try{
-      var d=f.contentDocument;
-      if(!d) return;
-      // 客户端活着(有 #screen 或连接按钮): JS 在跑、正在自己连 → 绝不重载打断。
-      if(d.getElementById && (d.getElementById('screen') || d.getElementById('main_action_button'))) return;
-      // 页面还没加载完(慢客户端/慢网络首载): 让它的 load 走完, 别 f.src=f.src 重载
-      // 把还没出来的 #screen 掐掉 —— 这是"重载风暴导致永远连不上"的根源之一。
-      if(d.readyState && d.readyState!=='complete') return;
-      retryN++;
-      if(retryN>30) return;   // 持续重试 ~5 分钟, 不再 32s 就停
-      try{ console.log("[LPTV-wrap] retry " + retryN + " t=" + (Date.now()-t0) + "ms"); }catch(e){}
-      try{ f.src = f.src; }catch(e){}
-    }catch(e){}
-  }
-  setTimeout(retryConnect, 2000);
-  setTimeout(retryConnect, 4000);
-  setTimeout(retryConnect, 8000);
-  setTimeout(retryConnect, 14000);
-  setTimeout(retryConnect, 22000);
-  setTimeout(retryConnect, 32000);
-  setInterval(retryConnect, 10000);   // 32s 后继续每 10s 重试, 覆盖"容器慢启动/偶发失败"
-  // 40s 兜底：只把状态切到"正在重连"，**不再无条件 reveal**。此前这里 reveal() 会
-  // 在远端窗口始终没出现时把等待遮罩撤掉 → 用户直接看到 xpra 自身连接界面，
-  // 正是"智慧屏首次打开显示 xpra"的漏点。revealed 只由 ready() 的"画布已出
-  // LPTV 内容"判定置真；40s 后由下方 800ms 轮询 showReconnect() 接管。
-  setTimeout(function(){ if(!revealed){ showWait(); hideReconnect(); } }, 40000);
-  // 供测试/诊断手动标记"已露出", 以便在无真实画布的环境验证露出后的全屏策略。
-  try{ document.__lptvWrapReveal = reveal; }catch(e){}
+  try { f.src = URL; } catch (e) {}
+  // 移动端：启动先尝试锁横屏；全屏在首次手势后由 pointerdown 兜底。
+  if (isMobileWrapUA()) lockLandscape();
 })();
 </script>
 </body>

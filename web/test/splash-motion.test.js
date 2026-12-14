@@ -50,10 +50,9 @@ test('inject bootmask: 减少动态效果时三色环仍旋转', () => {
   assert.match(src, /animation:lptvbmaskhue 3\.6s linear infinite/);
 });
 
-test('catlink-wrap: 减少动态效果时三色环仍旋转', () => {
+test('catlink-wrap: 极简包装页不再自绘加载环（加载页由 xpra 客户端自身提供）', () => {
   const src = read('catlink-wrap.html');
-  const block = reducedMotionBlock(src);
-  assert.match(block, /#lptv-wait \.halo\{animation:none\}/);
-  assert.doesNotMatch(block, /#lptv-wait \.spin\{animation:none\}/);
-  assert.match(src, /animation:lptvTipHue 3\.6s linear infinite/);
+  assert.doesNotMatch(src, /id="lptv-wait"/);
+  assert.doesNotMatch(src, /id="lptv-reconnect"/);
+  assert.match(src, /<iframe id="lptv-xpra"/);
 });
