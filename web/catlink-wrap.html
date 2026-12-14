@@ -1030,8 +1030,10 @@
             if(Date.now()-t0>=30000) hardReload('no window 30s');
           }
         }catch(e){}
-        hideWait();
-        showReconnect();
+        // 始终保留 LPTV 加载动画, 不切"正在重连"文案: 用户要求"一直加载后
+        // 再显示主界面", 不要中途出现重连页。
+        showWait();
+        hideReconnect();
         // 兜底：40s 仍未露出，无论"有没有窗口 DOM"都硬重载一次。客户端脚本
         // 半初始化时（如 /catlink/ 静态资源 502 → MediaSourceUtil undefined）
         // #screen 仍在、anyWindows 也可能命中，但画面永远出不来；只看"有没有
@@ -1064,8 +1066,9 @@
         if(c && c.connected){ noWindowSince=0; hideReconnect(); }
         else if(everHadWindow && Date.now()-lastWindowAt<25000){ coverWaitDebounced(); hideReconnect(); }
         else {
-          setReconnectText('正在重连 LPTV...','连接已中断，系统正在自动重试，请稍候');
-          hideWait(); showReconnect();
+          // 不切"正在重连": 继续显示 LPTV 加载动画, 等客户端自动恢复/重连。
+          showWait();
+          hideReconnect();
           hardReload('window lost 25s');
         }
       }
@@ -1120,7 +1123,7 @@
   // 在远端窗口始终没出现时把等待遮罩撤掉 → 用户直接看到 xpra 自身连接界面，
   // 正是"智慧屏首次打开显示 xpra"的漏点。revealed 只由 ready() 的"画布已出
   // LPTV 内容"判定置真；40s 后由下方 800ms 轮询 showReconnect() 接管。
-  setTimeout(function(){ if(!revealed) showReconnect(); }, 40000);
+  setTimeout(function(){ if(!revealed){ showWait(); hideReconnect(); } }, 40000);
   // 供测试/诊断手动标记"已露出", 以便在无真实画布的环境验证露出后的全屏策略。
   try{ document.__lptvWrapReveal = reveal; }catch(e){}
 })();
