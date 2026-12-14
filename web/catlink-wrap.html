@@ -947,11 +947,11 @@
       var wins=screenWindows(d);
       if(!wins.length) wins=anyWindows(d);
       if(!wins.length){
-        // 客户端已连接或 xpra 客户端文档(#screen)已存在: 15s 后兜底露出。
-        // 不要 3s/8s 就露: 远端 LPTV 还在启动/首帧未画时露出会看到黑屏。
-        // 15s 给远端 splash/首页留足绘制时间; 真正出帧由 _firstDrawAt 更快露出。
+        // 客户端已连接或 xpra 客户端文档(#screen)已存在: 25s 后兜底露出。
+        // 不要 3s/8s/15s 就露: 远端 LPTV 还在启动/首帧未画时露出会看到黑屏。
+        // 25s 给远端 splash/首页留足绘制时间; 真正出帧由 _firstDrawAt 更快露出。
         if((c && c.connected) || d.getElementById('screen')){
-          if(Date.now()-t0>=15000){ everHadWindow=true; lastWindowAt=Date.now(); return true; }
+          if(Date.now()-t0>=25000){ everHadWindow=true; lastWindowAt=Date.now(); return true; }
         }
         return false;
       }
@@ -961,9 +961,9 @@
       if(c && c.connected && _firstDrawAt){
         return Date.now()-_firstDrawAt>=120;
       }
-      // 客户端已连接 15s: 即使像素采样读不到/尚未命中, 也露出, 避免永久等待。
-      // 3s/8s 太早(远端可能还在启动, 露出黑屏); 15s 后首页通常已绘制。
-      if(c && c.connected && Date.now()-t0>=15000) return true;
+      // 客户端已连接 25s: 即使像素采样读不到/尚未命中, 也露出, 避免永久等待。
+      // 3s/8s/15s 太早(远端可能还在启动, 露出黑屏); 25s 后首页通常已绘制。
+      if(c && c.connected && Date.now()-t0>=25000) return true;
       // 回落路径: 读不到客户端实例 / 挂接晚了没收到 draw，沿用像素采样。
       var el=largestWindow(wins);
       var s=el?samplePainted(el):null;
@@ -1008,12 +1008,6 @@
         try{
           var d0=f.contentDocument;
           var c0=d0?getXpraClient(d0):null;
-          if(c0 && c0.connected){
-            // 客户端已连接: 18s 仍未露出说明窗口 DOM 检测失败, 直接露出,
-            // 不再显示"正在重连"。
-            reveal();
-            return;
-          }
           var wins0=d0?screenWindows(d0):[];
           var loose0=d0?anyWindows(d0):[];
           if(wins0.length){ lastWindowAt=Date.now(); setReconnectText('正在加载 LPTV...','启动较慢，画面正在准备，请稍候'); }
