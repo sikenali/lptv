@@ -7,33 +7,167 @@
 <style>
   html,body{margin:0;height:100%;background:#04070d;overflow:hidden}
   #lptv-xpra{position:fixed;inset:0;width:100%;height:100%;border:0;background:#04070d}
+
+  /* LPTV LOADING 遮罩：遮挡 xpra 客户端连接/空白界面，直到远端窗口首帧真正绘出。
+     视觉与远端 splash / 切台页一致（太空背景 + 三色旋转环 + 中心图标 + 文案），
+     淡出后直接交给远端画面；不引入旧版重连层/硬重载逻辑。 */
+  #lptv-wait{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;
+    background:#081426;transition:opacity .45s ease}
+  #lptv-wait.out{opacity:0;pointer-events:none}
+  #lptv-wait-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;
+    background-color:#081426;
+    background-image:url("home-sky.webp"),linear-gradient(180deg,#050b14 0%,#081527 45%,#0b2036 72%,#0d2b46 100%);
+    background-position:center bottom,center;
+    background-size:cover,cover;
+    background-repeat:no-repeat,no-repeat}
+  #lptv-wait-bg::after{content:"";position:absolute;inset:0;background:rgba(6,10,18,.28)}
+  #lptv-wait::before{content:"";position:absolute;inset:-24%;pointer-events:none;
+    background:radial-gradient(48% 36% at 50% 46%, rgba(28,86,196,.22), rgba(0,0,0,0) 72%)}
+  #lptv-wait .ring{width:180px;height:180px;position:relative;z-index:1}
+  #lptv-wait .halo{position:absolute;left:50%;top:50%;width:180px;height:180px;
+    transform:translate(-50%,-50%);border-radius:50%;background:rgba(56,189,248,.05);
+    border:1px solid rgba(255,255,255,.06);animation:lptvBreath 3.2s ease-in-out infinite}
+  #lptv-wait .spin{position:absolute;inset:0;width:180px;height:180px;
+    transform-origin:center;will-change:transform;animation:lptvRing 1.6s linear infinite}
+  #lptv-wait .ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+  #lptv-wait .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  #lptv-wait .num img{width:64px;height:64px;object-fit:contain;border-radius:16px;
+    filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
+  #lptv-wait .tip{position:relative;z-index:1;margin-top:4px;font-size:15px;font-family:sans-serif;
+    letter-spacing:.5px;color:#38bdf8;animation:lptvTipHue 3.6s linear infinite}
+  @media (max-width:900px){
+    #lptv-wait .ring{width:90px;height:90px}
+    #lptv-wait .halo{width:78px;height:78px}
+    #lptv-wait .spin{width:90px;height:90px}
+    #lptv-wait .num img{width:44px;height:44px}}
+  @keyframes lptvRing{to{transform:rotate(360deg)}}
+  @keyframes lptvBreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}
+    50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}
+  @keyframes lptvTipHue{0%{color:#38bdf8}33%{color:#a78bfa}66%{color:#22d3ee}
+    100%{color:#38bdf8}}
+  @media (prefers-reduced-motion:reduce){
+    #lptv-wait .halo{animation:none}}
 </style>
 </head>
 <body>
 <!--
-  LPTV 远程播放器包装页（极简重写）
+  LPTV 远程播放器包装页（最小职责）
 
-  设计原则：不再做任何"等待层/重连层/露出判定"。
-  - 直接把 xpra HTML5 客户端放进全屏 iframe；客户端自身的连接进度页就是
-    加载页，连上并出远端窗口后自然显示 LPTV 主界面。
-  - 不在父页做 window 检测、像素采样、showWait/showReconnect、硬重载。
-    之前"进不去主界面/反复正在重连"正是父页这些判定与重载导致的。
-  - 只做三件事：自动点 Connect、隐藏 xpra 自带 chrome、智慧屏尝试全屏。
+  - 用 LPTV LOADING 遮罩遮挡 xpra 连接/空白界面，等远端窗口首帧绘出后淡出。
+  - 不做旧版重连层/硬重载/窗口掉线重盖等复杂逻辑。
+  - 自动点 Connect、隐藏 xpra 自带 chrome、智慧屏尝试全屏。
+  - 统一光圈指针（智慧屏/CDE 同一实现）：圆心=点击热点；播放态空闲隐藏，
+    指针移动/点击/触摸/按键立即唤醒，首页/面板等状态保持显示。
 -->
 <iframe id="lptv-xpra" allow="autoplay; fullscreen"></iframe>
+<div id="lptv-wait">
+  <div id="lptv-wait-bg"></div>
+  <div class="ring">
+    <div class="halo"></div>
+    <div class="spin"><svg viewBox="0 0 560 560" fill="none">
+      <circle cx="280" cy="280" r="250" stroke="rgba(255,255,255,.12)" stroke-width="12"/>
+      <circle cx="280" cy="280" r="250" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" stroke-dasharray="240 1330"/>
+      <circle cx="280" cy="280" r="250" stroke="#a78bfa" stroke-width="12" stroke-linecap="round" stroke-dasharray="170 1330" stroke-dashoffset="-320"/>
+      <circle cx="280" cy="280" r="250" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="120 1330" stroke-dashoffset="-560"/>
+    </svg></div>
+    <div class="num"><img src="icon.png" alt="LPTV" draggable="false"></div>
+  </div>
+  <div class="tip">LPTV LOADING ...</div>
+</div>
 <script>
 (function () {
   'use strict';
   var f = document.getElementById('lptv-xpra');
+  var waitEl = document.getElementById('lptv-wait');
+  var waitT0 = Date.now();
   // 与之前一致的 xpra 客户端参数；vrefresh=25 与直播源帧率对齐。
   var URL = '/catlink/?floating_menu=false&keyboard=false&clipboard=false' +
     '&printing=false&file_transfer=false&remote_logging=false' +
     '&vrefresh=25&offscreen=true&sharing=true';
 
+  // 中心图标加载失败 → 回退 LPTV 字标，避免中心空白被当成"logo 不可见"。
+  try {
+    var limg = document.querySelector('#lptv-wait .num img');
+    if (limg) limg.addEventListener('error', function () {
+      try {
+        var lab = document.createElement('div');
+        lab.textContent = 'LPTV';
+        lab.style.cssText = 'font-family:sans-serif;font-weight:700;font-size:26px;' +
+          'line-height:1;letter-spacing:-0.04em;color:#eaf2ff';
+        if (limg.parentNode) limg.parentNode.replaceChild(lab, limg);
+      } catch (e) {}
+    });
+  } catch (e) {}
+
   // 统一光圈指针（智慧屏与 CDE 同一实现）：在 xpra HTML5 客户端文档内隐藏
   // 原生光标（透明 1x1 PNG 光标 + 隐藏 xpra shadow pointer，双保险），由本
-  // 覆盖层圆环作为唯一指针：圆心=点击热点，整页常显，不区分客户端类型/模式。
+  // 覆盖层圆环作为唯一指针。尺寸已缩小，视觉焦点略上移校正"偏下"反馈。
   var HIDE_CURSOR = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=") 0 0, none';
+  var RING_SIZE = 30;
+  var FOCUS_Y_OFFSET = -2;
+  var PLAY_MARK = '\u200b';        // 远端播放态标记：窗口标题尾随零宽空格
+  var RING_IDLE_MS = 1500;         // 播放态无操作后隐藏光圈
+  var ringDoc = null;
+  var ringPlaying = null;
+  var ringIdleTimer = null;
+
+  function ringEl(d) {
+    try { return (d || ringDoc || f.contentDocument).getElementById('lptv-ring-cursor'); }
+    catch (e) { return null; }
+  }
+  function setRingHidden(hide) {
+    var r = ringEl();
+    if (!r || !r.classList) return;
+    if (hide) r.classList.add('lptv-ring-hidden');
+    else r.classList.remove('lptv-ring-hidden');
+  }
+  // 唤醒光圈并重新计时：播放态空闲 1.5s 后隐藏；首页/切换/面板等状态常显。
+  function wakeRing() {
+    if (ringIdleTimer) { clearTimeout(ringIdleTimer); ringIdleTimer = null; }
+    if (!ringPlaying) { setRingHidden(false); return; }
+    setRingHidden(false);
+    ringIdleTimer = setTimeout(function () {
+      ringIdleTimer = null;
+      if (ringPlaying) setRingHidden(true);
+    }, RING_IDLE_MS);
+  }
+  // 远端 inject.js 进入播放态时通知主进程把窗口标题写成 "LPTV\u200b"（零宽字符，
+  // 肉眼不可见），包装页从 xpra 客户端窗口元数据读取该标记，从而可靠同步远端
+  // 是首页/面板还是播放界面（不依赖远端 cursor 的 CSS，避免 xpra 光标同步延迟）。
+  function remotePlaying(d) {
+    try {
+      var cw = d.defaultView || f.contentWindow;
+      var c = cw && cw.eval ? cw.eval('typeof client!=="undefined"?client:null') : null;
+      if (c && c.id_to_window) {
+        for (var wid in c.id_to_window) {
+          var w = c.id_to_window[wid];
+          if (w && typeof w.title === 'string' && w.title.indexOf(PLAY_MARK) >= 0) return true;
+        }
+      }
+    } catch (e) {}
+    try {
+      var ts = d.querySelectorAll('.windowtitle');
+      for (var i = 0; i < ts.length; i++) {
+        if (String(ts[i].textContent || '').indexOf(PLAY_MARK) >= 0) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function syncRingState(d) {
+    if (!d || !d.documentElement) return;
+    ringDoc = d;
+    var playing = remotePlaying(d);
+    if (ringPlaying === playing) return;
+    ringPlaying = playing;
+    if (playing) {
+      wakeRing();
+    } else {
+      if (ringIdleTimer) { clearTimeout(ringIdleTimer); ringIdleTimer = null; }
+      setRingHidden(false);
+    }
+  }
+
   function applyRingCursor() {
     try {
       var d = f.contentDocument;
@@ -44,16 +178,17 @@
         s.textContent =
           'html,html *{cursor:' + HIDE_CURSOR + '!important}' +
           '#shadow_pointer,.shadow_pointer{display:none!important}' +
-          '#lptv-ring-cursor{position:fixed;left:0;top:0;width:44px;height:44px;' +
+          '#lptv-ring-cursor{position:fixed;left:0;top:0;width:' + RING_SIZE + 'px;height:' + RING_SIZE + 'px;' +
           'border-radius:50%;pointer-events:none;z-index:2147483647;box-sizing:border-box;' +
           'border:1.5px solid rgba(200,228,255,.82);' +
-          'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),' +
-          'inset 0 0 10px rgba(79,168,255,.55);' +
+          'box-shadow:0 0 8px rgba(79,168,255,.9),0 0 18px rgba(79,168,255,.4),' +
+          'inset 0 0 7px rgba(79,168,255,.5);' +
           'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);' +
-          'opacity:1;will-change:transform}' +
+          'opacity:1;transition:opacity .16s ease;will-change:transform}' +
+          '#lptv-ring-cursor.lptv-ring-hidden{opacity:0}' +
           '#lptv-ring-cursor::after{content:"";position:absolute;left:50%;top:50%;' +
-          'width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;' +
-          'background:rgba(255,255,255,.95);box-shadow:0 0 6px rgba(79,168,255,.9)}';
+          'width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;' +
+          'background:rgba(255,255,255,.95);box-shadow:0 0 5px rgba(79,168,255,.9)}';
         (d.head || d.documentElement).appendChild(s);
       }
       var ring = d.getElementById('lptv-ring-cursor');
@@ -64,14 +199,16 @@
         var w = d.defaultView || window;
         var cx = Math.round((w.innerWidth || 1280) / 2);
         var cy = Math.round((w.innerHeight || 720) / 2);
-        ring.style.transform = 'translate3d(' + cx + 'px,' + cy + 'px,0) translate(-50%,-50%)';
+        ring.style.transform = 'translate3d(' + cx + 'px,' + (cy + FOCUS_Y_OFFSET) + 'px,0) translate(-50%,-50%)';
       }
+      ringDoc = d;
+      syncRingState(d);
       if (d.__lptvRingBound) return;
       d.__lptvRingBound = true;
       var raf = 0, pending = null;
       function place(x, y) {
         var r = d.getElementById('lptv-ring-cursor');
-        if (r) r.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%)';
+        if (r) r.style.transform = 'translate3d(' + x + 'px,' + (y + FOCUS_Y_OFFSET) + 'px,0) translate(-50%,-50%)';
       }
       function coords(e) {
         var t = (e.touches && e.touches.length) ? e.touches[0] : e;
@@ -81,6 +218,7 @@
         return null;
       }
       function onMove(e) {
+        wakeRing();
         var p = coords(e);
         if (!p) return;
         pending = p;
@@ -96,11 +234,22 @@
           var q2 = pending; pending = null; place(q2[0], q2[1]);
         }
       }
+      function onWake() { wakeRing(); }
       d.addEventListener('pointermove', onMove, true);
       d.addEventListener('mousemove', onMove, true);
       d.addEventListener('touchmove', onMove, true);
       d.addEventListener('pointerdown', onMove, true);
       d.addEventListener('mousedown', onMove, true);
+      d.addEventListener('touchstart', onWake, true);
+      d.addEventListener('keydown', onWake, true);
+      d.addEventListener('keyup', onWake, true);
+      d.addEventListener('wheel', onWake, { capture: true, passive: true });
+      // 外层文档兜底：加载遮罩/焦点暂不在 iframe 时按键也能唤醒。
+      try {
+        document.addEventListener('keydown', onWake, true);
+        document.addEventListener('keyup', onWake, true);
+        document.addEventListener('pointermove', onWake, true);
+      } catch (e) {}
       try { console.log('[LPTV-wrap] 统一光圈指针已注入（智慧屏/CDE 同一实现）'); } catch (e) {}
     } catch (e) {}
   }
@@ -115,8 +264,7 @@
     } catch (e) {}
   }
 
-  // 只隐藏 xpra 自带 chrome；连接进度页(#connect/#progress)保留可见，
-  // 它就是加载页，连上后 xpra 自己会切到远端窗口。
+  // 只隐藏 xpra 自带 chrome；连接进度页由 LPTV LOADING 遮罩覆盖，首帧后淡出。
   function hideChrome() {
     try {
       var d = f.contentDocument;
@@ -156,6 +304,150 @@
     } catch (e) {}
   }
 
+  /* ---------------- LPTV LOADING 遮罩就绪判定 ---------------- */
+  var waitHidden = false;
+  var contentHits = 0;
+  var _xpraClient = null, _clientDoc = null, _firstDrawAt = 0;
+  function hideWait(reason) {
+    if (waitHidden) return;
+    waitHidden = true;
+    try { if (waitEl) waitEl.classList.add('out'); } catch (e) {}
+    setTimeout(function () {
+      try { if (waitEl) waitEl.style.display = 'none'; } catch (e) {}
+    }, 520);
+    try { console.log('[LPTV-wrap] 等待层淡出 t=' + (Date.now() - waitT0) + 'ms (' + (reason || '') + ')'); } catch (e) {}
+  }
+  // 远端窗口候选: xpra 为每个远端窗口在 #screen 里建一个带 canvas 的 div。
+  // #screen 自带静态 #shadow_pointer，不能按 children.length 判断。
+  function remoteWindows(d, strict) {
+    var scr = d.getElementById('screen');
+    if (!scr) return [];
+    var ww = d.documentElement.clientWidth || 0, hh = d.documentElement.clientHeight || 0;
+    var out = [];
+    for (var i = 0; i < scr.children.length; i++) {
+      var el = scr.children[i];
+      if (el.tagName !== 'DIV') continue;
+      if (el.style.display === 'none') continue;
+      if (!el.querySelector('canvas')) continue;
+      if (strict) {
+        if (el.offsetWidth < 80 || el.offsetHeight < 80) continue;
+        if (!(ww > 0 && hh > 0 && el.offsetWidth >= ww * 0.5 && el.offsetHeight >= hh * 0.5)) continue;
+      } else {
+        if (el.offsetWidth < 40 || el.offsetHeight < 40) continue;
+      }
+      out.push(el);
+    }
+    return out;
+  }
+  function largestRemoteWindow(wins) {
+    var el = null, best = 0;
+    for (var i = 0; i < wins.length; i++) {
+      var a = (wins[i].offsetWidth || 0) * (wins[i].offsetHeight || 0);
+      if (a >= best) { best = a; el = wins[i]; }
+    }
+    return el;
+  }
+  var _scv = null, _sctx = null;
+  function samplePainted(d, el) {
+    var cv = null, best = 0;
+    var cs = el.querySelectorAll('canvas');
+    for (var i = 0; i < cs.length; i++) {
+      var a = (cs[i].width || 0) * (cs[i].height || 0);
+      if (a > best) { best = a; cv = cs[i]; }
+    }
+    if (!cv || !cv.width || !cv.height) return null;
+    if (!_scv) {
+      _scv = d.createElement('canvas');
+      _scv.width = 24; _scv.height = 24;
+      try { _sctx = _scv.getContext('2d', { willReadFrequently: true }); } catch (e) { _sctx = null; }
+    }
+    if (!_sctx) return null;
+    var data;
+    try {
+      _sctx.clearRect(0, 0, 24, 24);
+      _sctx.drawImage(cv, 0, 0, cv.width, cv.height, 0, 0, 24, 24);
+      data = _sctx.getImageData(0, 0, 24, 24).data;
+    } catch (e) { return null; }
+    var alpha = 0, n = 0, sum = 0, mn = 255, mx = 0, bright = 0;
+    for (var k = 0; k < data.length; k += 4) {
+      var al = data[k + 3]; alpha += al;
+      if (al < 24) continue;
+      var l = data[k] * 0.299 + data[k + 1] * 0.587 + data[k + 2] * 0.114;
+      sum += l; n++;
+      if (l < mn) mn = l;
+      if (l > mx) mx = l;
+      if (l > 60) bright++;
+    }
+    if (!alpha) return { painted: false };
+    return { painted: true, mean: n ? sum / n : 0, spread: mx - mn, bright: n ? bright / n : 0 };
+  }
+  function getXpraClient(d) {
+    if (!d) return null;
+    if (_xpraClient && _clientDoc === d) return _xpraClient;
+    try {
+      var cw = d.defaultView || f.contentWindow;
+      var c = cw ? cw.eval('typeof client!=="undefined"?client:null') : null;
+      if (c && typeof c === 'object') {
+        _xpraClient = c; _clientDoc = d; _firstDrawAt = 0;
+        try {
+          if (!c.__lptvDrawHooked && typeof c.do_process_draw === 'function') {
+            var orig = c.do_process_draw;
+            c.__lptvDrawHooked = true;
+            c.do_process_draw = function (packet) {
+              var r = orig.apply(this, arguments);
+              try {
+                if (packet && packet[0] !== 'eos') {
+                  var wid = packet[1];
+                  var area = (packet[4] || 0) * (packet[5] || 0);
+                  if (wid && area >= 4096 && this.id_to_window && this.id_to_window[wid] && !_firstDrawAt) {
+                    _firstDrawAt = Date.now();
+                  }
+                }
+              } catch (e) {}
+              return r;
+            };
+          }
+        } catch (e) {}
+        return c;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function checkWaitReady() {
+    if (waitHidden) return;
+    var d = f.contentDocument;
+    if (!d) return;
+    var elapsed = Date.now() - waitT0;
+    // 最短展示 500ms，避免极快连接时闪一下加载层。
+    if (elapsed < 500) return;
+    var c = getXpraClient(d);
+    var wins = remoteWindows(d, true);
+    if (!wins.length) wins = remoteWindows(d, false);
+    if (!wins.length) {
+      if (elapsed >= 25000) hideWait('no-window-timeout');
+      return;
+    }
+    // 握手路径：客户端已连接 + 收到第一帧有效 draw。
+    if (c && c.connected && _firstDrawAt) {
+      if (Date.now() - _firstDrawAt >= 120) hideWait('first-draw');
+      return;
+    }
+    // 兜底路径：像素采样窗口画布，连续两次有内容才露出。
+    var el = largestRemoteWindow(wins);
+    var s = el ? samplePainted(d, el) : null;
+    if (s === null) {
+      if (c && c.connected && elapsed >= 1500) hideWait('connected-nocanvas');
+      return;
+    }
+    if (s.painted && s.spread >= 22 && s.bright >= 0.05) {
+      contentHits++;
+      if (contentHits >= 2) hideWait('painted');
+    } else {
+      contentHits = 0;
+    }
+    if (elapsed >= 25000) hideWait('timeout');
+  }
+
   // 智慧屏/移动端自动全屏；CDE/桌面保持普通客户端窗口。
   function isSmartScreen() {
     return /LazyCatTvOsClient|Lazycat_ContentView/i.test(navigator.userAgent);
@@ -186,15 +478,26 @@
     autoConnect();
     hideChrome();
     applyRingCursor();
+    // 文档导航后重置首帧检测；若等待层已淡出，不再盖回（不恢复旧重连逻辑）。
+    _xpraClient = null; _clientDoc = null; _firstDrawAt = 0; contentHits = 0;
     try { if (isSmartScreen()) setTimeout(tryFullscreen, 0); } catch (e) {}
   });
   // 低频幂等：连接按钮/客户端 chrome/统一光圈覆盖层可能在客户端重渲染后丢失。
   setInterval(autoConnect, 700);
   setInterval(hideChrome, 1000);
   setInterval(applyRingCursor, 1000);
-  // 首次触摸/点击作为智慧屏全屏手势兜底。
+  setInterval(checkWaitReady, 150);
+  // 播放态/首页态切换轮询（窗口标题零宽标记），比 applyRingCursor 1s 更快感知。
+  setInterval(function () {
+    try {
+      var d = f.contentDocument;
+      if (d && d.documentElement) syncRingState(d);
+    } catch (e) {}
+  }, 400);
+  // 首次触摸/点击作为智慧屏全屏手势兜底；同时唤醒光圈。
   document.addEventListener('pointerdown', function () {
     tryFullscreen();
+    wakeRing();
   }, true);
 
   try { f.src = URL; } catch (e) {}

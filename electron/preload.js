@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('lptv', {
   // UI 状态
   get_ui_state: invoke('get_ui_state'),
   set_ui_state: invoke('set_ui_state'),
+  // 播放态同步：main 据此在窗口标题附加零宽标记，供包装页隐藏/唤醒光圈
+  set_play_state: invoke('set_play_state'),
   // 录制 / 截图
   rec_open: invoke('rec_open'),
   rec_append: invoke('rec_append'),

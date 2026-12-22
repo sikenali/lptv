@@ -1,9 +1,10 @@
 'use strict';
 
-// catlink-wrap.html 极简重写后的回归：
+// catlink-wrap.html 回归：
 // - 智慧屏/移动端全屏策略；
 // - CDE/桌面保持普通窗口；
-// - 不再有等待层/重连层，xpra 客户端自身的连接页就是加载页；
+// - 恢复 LPTV LOADING 遮罩遮挡 xpra 连接/空白界面，首帧后淡出；不恢复重连层；
+// - 统一光圈指针（播放态空闲隐藏，事件唤醒）；
 // - xpra 客户端参数裁剪。
 // 用 vm + 最小 DOM stub 执行页面内联脚本，避免依赖 xpra 服务端。
 
@@ -117,13 +118,27 @@ test('xpra 客户端参数裁剪: 关掉剪贴板/打印/文件传输/远端日�
   assert.match(HTML, /offscreen=true/);
 });
 
-test('极简包装页: 只有全屏 iframe，没有等待层/重连层', () => {
+test('LPTV LOADING 遮罩遮挡 xpra，首帧淡出；不恢复重连层', () => {
   assert.match(HTML, /<iframe id="lptv-xpra"/);
-  assert.doesNotMatch(HTML, /id="lptv-wait"/);
+  assert.match(HTML, /id="lptv-wait"/);
+  assert.match(HTML, /id="lptv-wait-bg"/);
+  assert.match(HTML, /LPTV LOADING \.\.\./);
+  assert.match(HTML, /function hideWait\(/);
   assert.doesNotMatch(HTML, /id="lptv-reconnect"/);
   assert.doesNotMatch(HTML, /screenWindows/);
   assert.doesNotMatch(HTML, /function showReconnect/);
   assert.doesNotMatch(HTML, /function showWait/);
+});
+
+test('统一光圈指针: 缩小尺寸并校正焦点, 播放态空闲隐藏/事件唤醒', () => {
+  assert.match(HTML, /var RING_SIZE = 30/);
+  assert.match(HTML, /var FOCUS_Y_OFFSET = -2/);
+  assert.match(HTML, /lptv-ring-hidden/);
+  assert.match(HTML, /RING_IDLE_MS = 1500/);
+  assert.match(HTML, /function wakeRing\(/);
+  assert.match(HTML, /pointermove/);
+  assert.match(HTML, /touchstart/);
+  assert.match(HTML, /keydown/);
 });
 
 test('自动连接 + 隐藏 xpra chrome + pasteboard 可聚焦', () => {

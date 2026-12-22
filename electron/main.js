@@ -416,6 +416,14 @@ function readText(file) {
 
 // ---- 窗口状态跟踪（无 WM 下 pywebview 的 win.maximized 不可靠，自维护）----
 let win = null;
+// 播放态（inject.js setView 经 IPC 同步）：真时窗口标题附加零宽空格，
+// 包装页从 xpra 窗口元数据读取该不可见标记，实现播放态空闲隐藏光圈。
+let playState = false;
+function applyLptvTitle() {
+  try {
+    if (win && !win.isDestroyed()) win.setTitle(playState ? 'LPTV\u200b' : 'LPTV');
+  } catch (e) {}
+}
 // fsUserExit: 只有用户显式退出全屏（F11/控制栏全屏按钮）才置真。fsDefault 表示
 // 该环境默认保持全屏：容器内由客户端模式在启动时决定（智慧屏=true；CDE 也=true，
 // 但 CDE 的"全屏"是铺满客户端画布，外层客户端窗口本身保持普通窗口）。启动/尺寸
@@ -1062,7 +1070,8 @@ function createWindow() {
 
   // 窗口伪装（对应 --class=LPTV / WM_NAME / _NET_WM_ICON，xpra SPA 才能显示任务栏图标）
   app.setName('LPTV');
-  win.setTitle('LPTV');
+  playState = false;
+  applyLptvTitle();
   win.setMenuBarVisibility(false);
   // xpra seamless 模式：Electron setIcon 不写 _NET_WM_ICON（无真实 WM）。
   // 图标由 xpra windowicon.py 兜底从 hicolor lptv.png 加载（需 CATLINK_FORCE_WINDOW_ICON 或 wmclass 匹配）。
@@ -1197,7 +1206,7 @@ function createWindow() {
   win.webContents.on('page-title-updated', (e) => {
     try {
       e.preventDefault();
-      if (!win.isDestroyed()) win.setTitle('LPTV');
+      applyLptvTitle();
     } catch (err) {}
   });
 
@@ -2245,6 +2254,13 @@ function registerIpc() {
     if (!p || typeof p !== 'object') return { ok: false, error: 'bad patch' };
     stateSave(p);
     return { ok: true };
+  });
+
+  // ---- 播放态（包装页据此控制光圈空闲隐藏）----------------------------------
+  h('set_play_state', (playing) => {
+    playState = !!playing;
+    applyLptvTitle();
+    return { ok: true, playing: playState };
   });
 
   // ---- 录制（分块 base64 → webm 落盘，与 bridge.py 同协议）------------------

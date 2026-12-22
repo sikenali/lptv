@@ -3142,6 +3142,16 @@
     if (state !== "playing") showControls(false);
     // 版权提示只在播放视图显示: 首页/切台/频道面板/节目单期间立即收起, 不挡操作。
     if (state !== "playing") setSignalNotice(false);
+    // 播放态同步给主进程（窗口标题附加零宽标记），包装页据此在播放时空闲隐藏光圈。
+    try {
+      var playing = state === "playing";
+      if (window.lptv && typeof window.lptv.set_play_state === "function" &&
+          lptv._playState !== playing) {
+        lptv._playState = playing;
+        var psp = window.lptv.set_play_state(playing);
+        if (psp && psp.catch) psp.catch(function () {});
+      }
+    } catch (e) {}
   }
   /* 视图柔和转场: 只对新视图做淡入 (+ 轻微缩放), 不延迟 data-state 切换 ——
      延迟切状态会让状态机与按键路由在过渡期读到旧状态。 */
