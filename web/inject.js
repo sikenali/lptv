@@ -410,7 +410,7 @@
       bindVideoEvents();
       styleOfficial();
       // 官方换台/重建播放器后可能重新写回 cursor:none → 补一次桌面指针兜底。
-      enforceDesktopCursor();
+      enforceRingCursor();
     }
   }
 
@@ -448,10 +448,9 @@
     v.style.setProperty("transform", "none", "important");
     v.style.setProperty("z-index", "2147483001", "important");
     v.style.setProperty("object-fit", cfg.fit === "cover" ? "cover" : (cfg.fit === "fill" ? "fill" : "contain"), "important");
-    // 官方播放器给 video/容器设 cursor:none。CDE/桌面（非智慧屏）显式恢复默认
-    // 指针，避免播放区域看不到鼠标；智慧屏保持官方值（圆环/空闲隐藏用 !important）。
-    if (!isTv()) v.style.setProperty("cursor", "default", "important");
-    else v.style.removeProperty("cursor");
+    // 统一光圈指针：不再区分智慧屏/CDE/视频区，所有元素（含官方 video）
+    // 统一使用同一颗中心热点光圈，避免官方 cursor:none 把整片区域变成无光标。
+    v.style.setProperty("cursor", TV_CURSOR, "important");
     v.style.setProperty("background", "#000", "important");
     v.style.setProperty("max-width", "none", "important");
     v.style.setProperty("max-height", "none", "important");
@@ -738,8 +737,8 @@
     acquireOfficial();
     styleOfficial();
     // 官方播放器可能在任何时候把 cursor:none 写回 inline（换台/重建播放器/悬停），
-    // 低频补一次桌面指针兜底，保证 CDE 播放区鼠标始终可见。
-    enforceDesktopCursor();
+    // 低频补一次统一光圈兜底，保证智慧屏/CDE 播放区始终可见。
+    enforceRingCursor();
     var v = lptv.video;
     if (!v) return;
     // 首页抑制/断开期间兜底暂停: 官方播放器可能在 playing 事件丢失/延迟后才起播,
@@ -1370,10 +1369,9 @@
 
   /* ================= UI ================= */
 
-  // 智慧屏圆圈光标: 中心热点。智慧屏浏览器原生 cursor:default 的白圈热点在圆圈
-  // 顶部(非圆心), 导致"必须把圆圈往下移才点得中"(点击偏下) —— 自绘中心热点圆圈
-  // 让点击点=圆圈视觉中心, 任意位置点中组件。CDE/桌面不设此类, 保持系统鼠标。
-  // (1478b30 曾改回 cursor:default 以贴合窗口外圆圈, 但默认光标热点偏移不可调。)
+  /* 统一光圈指针（智慧屏与 CDE 同一实现）: 中心热点。浏览器原生
+     cursor:default 的白圈热点在圆圈顶部(非圆心), 会导致"点击偏下";
+     统一使用自绘中心热点光圈, 点击点=圆圈视觉中心, 任意位置点中组件。 */
   var TV_CURSOR = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAwUlEQVR42u2XQRKDMAhFA+Oh8QTh1rhx0VpBIFHTmfytAg/E+C1l6mVBIoaMaxxNtkQLi0hVuwEIg0CPwicgqxcEosU/kv9IuY+zAGQUZms3TuJUCPQs2qEbNhaQlSlReNNlVya4NccxMA3ggUBHIk4CcI+xUeNBdzkFvKl7dzyWlzUBhgfo8RY8d4JlcuFdXbTCP/YtWCxTISJVRGrQ6Xx5CMs/WI+AFaNhHc9kuCf+S0c0hCeMuuI1sCtj/BdMTW1poasj/L1HEwAAAABJRU5ErkJggg==") 16 16, default';
 
   /* 统一太空背景 (首页 + LPTV LOADING 共用): Electron 注入层跑在远程央视频页,
@@ -1421,10 +1419,8 @@
     font-family:Inter,"Noto Sans CJK SC","Noto Sans SC","Source Han Sans SC","WenQuanYi Micro Hei",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;
     color:var(--tx);font-size:calc(13.0px * var(--fs-scale));line-height:1.6;
-    /* CDE/桌面显式 default: 官方播放器给 video/容器设 cursor:none, 若被继承或
-       远程 X 光标同步成 none, 客户端在播放区域会看不到指针。显式 default 让
-       整层始终解析为系统默认箭头；智慧屏圆环/空闲隐藏用 !important 覆盖, 不受影响。 */
-    cursor:default;
+    /* 统一光圈指针：智慧屏与 CDE 使用同一套自绘白圈（中心热点），
+       整页所有元素（含官方 DOM/视频层/按钮）统一解析为同一光圈。 */
     overflow:hidden;user-select:none}
   /* 深色主题: 液态玻璃 = 渐变透色底 + 发丝描边 + 顶边高光 + 投影。硬件合成
      保留静态 backdrop blur(设计稿质感); 软件合成(.perf, xpra/盒子)关掉 blur,
@@ -1432,30 +1428,9 @@
   #lptv-root.perf *{
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   #lptv-root.dev-hidden{display:none}
-  /* 智慧屏光标统一为"浏览器默认光标" (远端兜底, 权威处理在 web/catlink-wrap.html 的
-     installTvCursor —— xpra 客户端文档内 cursor:default 直接复用浏览器默认圆圈):
-     智慧屏浏览器的默认光标就是白色圆圈(遥控指针); xpra 客户端只对每个窗口 div
-     设 CSS 光标, 本应用窗口一出现 DOM 光标(默认箭头/cursor:pointer 手型), 远端
-     X11 光标就变成鼠标指针并同步给客户端 → 界面内变指针。这里对整页显式用
-     TV_CURSOR(中心热点白圈), 让窗口内点击点=圆圈视觉中心 —— 浏览器原生
-     cursor:default 的白圈热点在圆圈顶部, 会"点击偏下"; 中心热点使任意位置点中组件。
-     CDE/桌面模式不加此类, 保持原鼠标指针。仅作不经过 catlink-wrap 时的兜底。
-     必须放在下面空闲隐藏规则之前, 让 lptv-cursor-hidden 的 cursor:none 仍能生效。 */
-  html.lptv-tv-cursor, html.lptv-tv-cursor *{
-    cursor:${TV_CURSOR}!important}
-  /* 智慧屏 Electron：xpra 客户端层已注入圆环覆盖层（唯一指针），远端文档必须
-     cursor:none，否则远端 PNG 光标会与客户端圆环叠加成两颗指针。CDE/桌面不加。 */
-  html.lptv-tv-ring, html.lptv-tv-ring *{cursor:none!important}
-  /* CDE/桌面：官方播放器给 video/容器/遮罩层设 cursor:none。只把 #lptv-root 自身
-     设成 default 不够 —— 官方 DOM 在 #lptv-root 之外，播放区仍解析为 none，xpra
-     把远程 X 光标同步成"无"，客户端整个播放画面看不到鼠标（用户反馈"CDE 播放区
-     看不到鼠标"）。桌面模式给官方 DOM 强制 default，并用 :not 排除本应用 UI 层，
-     保留 #lptv-root 内的 pointer/grab 光标。智慧屏模式不加此类（走 tv-ring none）。 */
-  html.lptv-desk-cursor{cursor:default!important}
-  html.lptv-desk-cursor *:not(#lptv-root):not(#lptv-root *){cursor:default!important}
-  /* 鼠标/遥控指针空闲隐藏: 1.5s 不操作后整页 cursor:none (包括官方视频层/按钮),
-     移动/按下立即恢复。xpra 会把远程 X 光标同步给客户端, 因此 CDE/智慧屏都生效。 */
-  html.lptv-cursor-hidden, html.lptv-cursor-hidden *{cursor:none!important}
+  /* 统一光圈指针：智慧屏、CDE 桌面、网页播放器统一使用同一颗自绘白圈
+     （中心热点，点击点=圆圈视觉中心），不再按模式区分 cursor 类型或空闲隐藏。 */
+  html, html *{cursor:${TV_CURSOR}!important}
   /* 覆盖官方页对子元素的字体直写规则 (官方 CSS 常给 div 设 font-family, 会盖掉
      #lptv-root 的继承) → 统一回落到本机 Noto CJK, 避免落到不存在的苹方/雅黑
      再被系统随意替换, 文字发虚。 */
@@ -4417,11 +4392,9 @@
   };
 
   /* 网页播放器(iframe 模型, __lptvBridge): 官方页在 #lptv-iframe 内, 顶层
-     cursor 规则到不了 iframe 文档, 指针其实由 iframe 文档的光标决定 → 同源时把
-     同款默认光标规则 + 空闲隐藏一并注入 iframe 文档。智慧屏(若跑 /web/)生效;
-     APK/桌面无鼠标指针, 注入无副作用。跨域读不到时静默跳过。 */
-  var TV_CURSOR_RULE = 'html.lptv-tv-cursor,html.lptv-tv-cursor *{cursor:' + TV_CURSOR + '!important}' +
-    'html.lptv-cursor-hidden,html.lptv-cursor-hidden *{cursor:none!important}';
+     cursor 规则到不了 iframe 文档, 指针其实由 iframe 文档的光标决定 → 同源时
+     把同一颗统一光圈规则注入 iframe 文档（不分智慧屏/CDE）。 */
+  var TV_CURSOR_RULE = 'html,html *{cursor:' + TV_CURSOR + '!important}';
   function tvCursorApplyToFrame(f) {
     try {
       var d = f.contentDocument;
@@ -4432,41 +4405,21 @@
         s.textContent = TV_CURSOR_RULE;
         (d.head || d.documentElement).appendChild(s);
       }
-      try { d.documentElement.classList.add("lptv-tv-cursor"); } catch (e) {}
-    } catch (e) {}
-  }
-  function tvCursorFrameIdle(hidden) {
-    try {
-      var f = document.getElementById("lptv-iframe");
-      if (!f) return;
-      var d = f.contentDocument;
-      if (!d || !d.documentElement) return;
-      if (hidden) d.documentElement.classList.add("lptv-cursor-hidden");
-      else d.documentElement.classList.remove("lptv-cursor-hidden");
+      try { d.documentElement.classList.add("lptv-ring-cursor"); } catch ( e ) {}
     } catch (e) {}
   }
 
   function buildUI() {
-    // 智慧屏: 客户端层已注入圆环发光覆盖层（catlink-wrap / xpra 页面补丁），
-    // 远端文档用 cursor:none，避免远端光标与客户端圆环叠加成两颗指针。
-    // 网页播放器(iframe 模型)/Android 没有客户端圆环，保留 PNG 白圈兜底。
-    // CDE/桌面不加，保持系统鼠标指针。
-    var _smartElectron = !!(window.__LPTV_ENV && window.__LPTV_ENV.smart === true) && !window.__lptvBridge;
-    if (isTv()) {
-      try {
-        document.documentElement.classList.add(_smartElectron ? "lptv-tv-ring" : "lptv-tv-cursor");
-      } catch (e) {}
-      try { console.log('[LPTV-inject] isTv()=true → ' + (_smartElectron ? '远端 cursor:none (客户端圆环覆盖层)' : '注入白色圆圈光标 (lptv-tv-cursor)')); } catch (e) {}
-      // 网页播放器: 官方页在 iframe 内, 顶层规则到不了 iframe → 同源时注入 iframe。
-      var _tfi = document.getElementById("lptv-iframe");
-      if (_tfi) {
-        _tfi.addEventListener("load", function () { tvCursorApplyToFrame(_tfi); });
-        tvCursorApplyToFrame(_tfi);
-      }
-    } else {
-      try { console.log('[LPTV-inject] isTv()=false → 保持系统鼠标指针 (CDE/桌面)'); } catch (e) {}
-      enforceDesktopCursor();
+    // 统一光圈指针：智慧屏与 CDE 走同一实现，不再按模式切换 cursor 类型/隐藏。
+    try { document.documentElement.classList.add("lptv-ring-cursor"); } catch (e) {}
+    try { console.log('[LPTV-inject] 统一光圈指针（智慧屏/CDE 同一实现）'); } catch (e) {}
+    // 网页播放器：官方页在 iframe 内，顶层规则到不了 → 同源时注入同一光圈规则。
+    var _tfi = document.getElementById("lptv-iframe");
+    if (_tfi) {
+      _tfi.addEventListener("load", function () { tvCursorApplyToFrame(_tfi); });
+      tvCursorApplyToFrame(_tfi);
     }
+    enforceRingCursor();
     var style = el("style", { id: "lptv-style" });
     style.textContent = CSS;
     // 提前注入时 head 可能还没建; 挂到 documentElement 末尾, 文档序上仍在官方
@@ -4848,21 +4801,19 @@
            !!(window.__LPTV_ENV && (window.__LPTV_ENV.smart === true || window.__LPTV_ENV.isTv === true));
   }
 
-  /* CDE/桌面鼠标指针兜底：官方播放器会给 video/容器/遮罩写 cursor:none（部分版本
-     是 inline !important，CSS 规则压不过）。桌面模式在官方 DOM 上补 inline default
-     !important —— 只扫带 inline cursor 的元素，代价很小；#lptv-root 子树跳过，避免
-     覆盖本应用自己的 pointer/grab 光标。智慧屏不执行（走圆环/空闲隐藏）。 */
-  function enforceDesktopCursor() {
-    if (isTv()) return;
-    try { document.documentElement.classList.add("lptv-desk-cursor"); } catch (e) {}
+  /* 统一光圈指针兜底：官方播放器会给 video/容器/遮罩写 cursor:none
+     （部分版本是 inline !important，CSS 规则压不过）。对所有带 inline cursor
+     的元素补 inline 光圈 !important（不区分智慧屏/CDE/官方 DOM/本应用 UI），
+     确保整页始终是同一颗中心热点光圈，不会出现播放区无光标。 */
+  function enforceRingCursor() {
     try {
-      var root = lptv.ui && lptv.ui.root;
       var els = document.querySelectorAll('[style*="cursor"]');
       for (var i = 0; i < els.length; i++) {
         var el = els[i];
-        if (root && (el === root || root.contains(el))) continue;
-        if (el.style && el.style.getPropertyValue("cursor") === "none") {
-          el.style.setProperty("cursor", "default", "important");
+        if (!el.style) continue;
+        var cur = el.style.getPropertyValue("cursor");
+        if (cur && cur.indexOf("data:image/png;base64") < 0) {
+          el.style.setProperty("cursor", TV_CURSOR, "important");
         }
       }
     } catch (e) {}
@@ -5083,20 +5034,10 @@
     }, cfg.autoHide);
   }
 
-  /* 光标空闲隐藏：仅智慧屏(TV) 1.5s 不操作后隐藏白色圆圈指针，移动/按下恢复。
-     CDE/桌面保持"鼠标模式"——系统鼠标指针常显，不随空闲消失（桌面窗口里光标
-     突然消失不符合鼠标操作习惯）。xpra 会把远程 X 光标同步给客户端。 */
-  var _cursorIdleT = null;
+  /* 统一光圈指针常显：不再按智慧屏/CDE 区分空闲隐藏，移动/按键都只唤醒
+     （保留 wakeCursor 供事件调用；统一光圈始终可见）。 */
   function wakeCursor() {
     try { document.documentElement.classList.remove("lptv-cursor-hidden"); } catch (e) {}
-    clearTimeout(_cursorIdleT);
-    if (!isTv()) return;   // CDE/桌面: 鼠标模式，光标常显
-    _cursorIdleT = setTimeout(function () {
-      try { document.documentElement.classList.add("lptv-cursor-hidden"); } catch (e) {}
-      // 网页播放器: 顶层隐藏还要同步到 iframe 文档 (iframe 光标独立)。
-      if (window.__lptvBridge) tvCursorFrameIdle(true);
-    }, 1500);
-    if (window.__lptvBridge) tvCursorFrameIdle(false);
   }
 
 
@@ -7045,18 +6986,11 @@
       var root = lptv.ui && lptv.ui.root;
       var smartElectron = smart && !window.__lptvBridge;
       if (de) {
-        if (smartElectron) {
-          de.classList.add('lptv-tv-ring');
-          de.classList.remove('lptv-tv-cursor');
-          de.classList.remove('lptv-desk-cursor');
-        } else {
-          de.classList.remove('lptv-tv-ring');
-          de.classList.remove('lptv-desk-cursor');
-          if (window.__lptvBridge) de.classList.add('lptv-tv-cursor');
-        }
+        // 统一光圈指针：模式切换不再切换 cursor 类，智慧屏/CDE 同一实现。
+        de.classList.add('lptv-ring-cursor');
       }
-      // 切回 CDE/桌面时重新补官方 DOM 的 cursor:default（切到智慧屏时上面已移除）。
-      enforceDesktopCursor();
+      // 模式切换后重新补一次统一光圈兜底。
+      enforceRingCursor();
       // 智慧屏默认 cover；从桌面切到智慧屏时补一次（桌面默认 contain）。
       if (smartElectron && cfg.fit === 'contain') {
         cfg.fit = 'cover';

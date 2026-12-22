@@ -482,7 +482,7 @@
       var el = q(sel);
       if (!el) return '';
       var v = getComputedStyle(el).cursor;
-      return v.indexOf('url(') >= 0 ? 'hand-url' : v;
+      return v.indexOf('url(') >= 0 ? 'ring-url' : v;
     }
     trace.homeGrabCursor = _cur('.lv-home-titlebar');
     trace.homeTopGrabCursor = _cur('.lv-home-top');
@@ -494,9 +494,13 @@
     trace.stripGrabCursor = _cur('.lv-drag-strip');
     // CDE 播放区鼠标可见: 桌面模式给官方 DOM（含 inline/class cursor:none）压成
     // default；同时 UI 层自身仍保留 pointer/grab（上面已断言）。
+    trace.ringClass = document.documentElement.classList.contains('lptv-ring-cursor');
+    trace.tvRingClass = document.documentElement.classList.contains('lptv-tv-ring');
     trace.deskCursorClass = document.documentElement.classList.contains('lptv-desk-cursor');
     trace.officialCursorInline = getComputedStyle(q('#official-cursor-inline')).cursor;
     trace.officialCursorClass = getComputedStyle(q('#official-cursor-class')).cursor;
+    trace.officialInlineRing = trace.officialCursorInline.indexOf('url(') >= 0;
+    trace.officialClassRing = trace.officialCursorClass.indexOf('url(') >= 0;
     if (!trace.settingsOpen || trace.setOpts !== 3 || !trace.setClose || !trace.discRow ||
         !trace.discIconUnique ||
         trace.setTabInd === 'none' || !trace.panePlay ||
@@ -507,12 +511,12 @@
         trace.nativePlayDrag !== 'drag' || trace.nativeHomeContent === 'drag' ||
         trace.nativeHomeTop !== 'drag' ||
         trace.nativeCardNoDrag === 'drag' || trace.nativeCtrlNoDrag !== 'no-drag' ||
-        trace.homeGrabCursor !== 'default' || trace.homeTopGrabCursor !== 'default' ||
-        trace.homeTabGrabCursor !== 'default' || trace.homeSetGrabCursor !== 'default' ||
-        trace.playGrabCursor !== 'default' ||
-        trace.stripGrabCursor !== 'default' ||
-        !trace.deskCursorClass || trace.officialCursorInline !== 'default' ||
-        trace.officialCursorClass !== 'default' ||
+        trace.homeGrabCursor !== 'ring-url' || trace.homeTopGrabCursor !== 'ring-url' ||
+        trace.homeTabGrabCursor !== 'ring-url' || trace.homeSetGrabCursor !== 'ring-url' ||
+        trace.playGrabCursor !== 'ring-url' ||
+        trace.stripGrabCursor !== 'ring-url' ||
+        !trace.ringClass || trace.tvRingClass || trace.deskCursorClass ||
+        !trace.officialInlineRing || !trace.officialClassRing ||
         trace.setMaskBg !== 'rgba(6, 10, 18, 0.5)' ||
         trace.setCardBorder !== 'rgba(148, 163, 184, 0.25)' ||
         Math.abs(parseFloat(trace.setRowBorderW) - 1) > .5 || trace.setRowBorder !== 'rgba(148, 163, 184, 0.18)' ||

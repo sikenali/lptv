@@ -30,6 +30,81 @@
     '&printing=false&file_transfer=false&remote_logging=false' +
     '&vrefresh=25&offscreen=true&sharing=true';
 
+  // 统一光圈指针（智慧屏与 CDE 同一实现）：在 xpra HTML5 客户端文档内隐藏
+  // 原生光标（透明 1x1 PNG 光标 + 隐藏 xpra shadow pointer，双保险），由本
+  // 覆盖层圆环作为唯一指针：圆心=点击热点，整页常显，不区分客户端类型/模式。
+  var HIDE_CURSOR = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=") 0 0, none';
+  function applyRingCursor() {
+    try {
+      var d = f.contentDocument;
+      if (!d || !d.documentElement) return;
+      if (!d.getElementById('lptv-ring-cursor-style')) {
+        var s = d.createElement('style');
+        s.id = 'lptv-ring-cursor-style';
+        s.textContent =
+          'html,html *{cursor:' + HIDE_CURSOR + '!important}' +
+          '#shadow_pointer,.shadow_pointer{display:none!important}' +
+          '#lptv-ring-cursor{position:fixed;left:0;top:0;width:44px;height:44px;' +
+          'border-radius:50%;pointer-events:none;z-index:2147483647;box-sizing:border-box;' +
+          'border:1.5px solid rgba(200,228,255,.82);' +
+          'box-shadow:0 0 10px rgba(79,168,255,.95),0 0 26px rgba(79,168,255,.45),' +
+          'inset 0 0 10px rgba(79,168,255,.55);' +
+          'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);' +
+          'opacity:1;will-change:transform}' +
+          '#lptv-ring-cursor::after{content:"";position:absolute;left:50%;top:50%;' +
+          'width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;' +
+          'background:rgba(255,255,255,.95);box-shadow:0 0 6px rgba(79,168,255,.9)}';
+        (d.head || d.documentElement).appendChild(s);
+      }
+      var ring = d.getElementById('lptv-ring-cursor');
+      if (!ring) {
+        ring = d.createElement('div');
+        ring.id = 'lptv-ring-cursor';
+        (d.body || d.documentElement).appendChild(ring);
+        var w = d.defaultView || window;
+        var cx = Math.round((w.innerWidth || 1280) / 2);
+        var cy = Math.round((w.innerHeight || 720) / 2);
+        ring.style.transform = 'translate3d(' + cx + 'px,' + cy + 'px,0) translate(-50%,-50%)';
+      }
+      if (d.__lptvRingBound) return;
+      d.__lptvRingBound = true;
+      var raf = 0, pending = null;
+      function place(x, y) {
+        var r = d.getElementById('lptv-ring-cursor');
+        if (r) r.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%)';
+      }
+      function coords(e) {
+        var t = (e.touches && e.touches.length) ? e.touches[0] : e;
+        if (t && typeof t.clientX === 'number' && typeof t.clientY === 'number') {
+          return [t.clientX, t.clientY];
+        }
+        return null;
+      }
+      function onMove(e) {
+        var p = coords(e);
+        if (!p) return;
+        pending = p;
+        if (raf) return;
+        var w2 = d.defaultView || window;
+        if (w2.requestAnimationFrame) {
+          raf = w2.requestAnimationFrame(function () {
+            raf = 0;
+            var q = pending; pending = null;
+            if (q) place(q[0], q[1]);
+          });
+        } else {
+          var q2 = pending; pending = null; place(q2[0], q2[1]);
+        }
+      }
+      d.addEventListener('pointermove', onMove, true);
+      d.addEventListener('mousemove', onMove, true);
+      d.addEventListener('touchmove', onMove, true);
+      d.addEventListener('pointerdown', onMove, true);
+      d.addEventListener('mousedown', onMove, true);
+      try { console.log('[LPTV-wrap] 统一光圈指针已注入（智慧屏/CDE 同一实现）'); } catch (e) {}
+    } catch (e) {}
+  }
+
   // 自动连接：xpra 客户端连接页有 Connect 按钮时点一次；幂等。
   function autoConnect() {
     try {
@@ -110,11 +185,13 @@
   f.addEventListener('load', function () {
     autoConnect();
     hideChrome();
+    applyRingCursor();
     try { if (isSmartScreen()) setTimeout(tryFullscreen, 0); } catch (e) {}
   });
-  // 低频幂等：连接按钮/客户端 chrome 可能在客户端重渲染后重新出现。
+  // 低频幂等：连接按钮/客户端 chrome/统一光圈覆盖层可能在客户端重渲染后丢失。
   setInterval(autoConnect, 700);
   setInterval(hideChrome, 1000);
+  setInterval(applyRingCursor, 1000);
   // 首次触摸/点击作为智慧屏全屏手势兜底。
   document.addEventListener('pointerdown', function () {
     tryFullscreen();
