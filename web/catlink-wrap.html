@@ -102,10 +102,15 @@
 
   // 统一光圈指针（智慧屏与 CDE 同一实现）：在 xpra HTML5 客户端文档内隐藏
   // 原生光标（透明 1x1 PNG 光标 + 隐藏 xpra shadow pointer，双保险），由本
-  // 覆盖层圆环作为唯一指针。尺寸已缩小，视觉焦点略上移校正"偏下"反馈。
+  // 覆盖层圆环作为唯一指针。尺寸再次缩小（44→30→22px）。
+  // 焦点偏差根因：hideChrome 隐藏标题栏并把 xpra Window 的 decorations/offset
+  // 归零，却未重算窗口 div 的 left/top（仍是旧 outerX/outerY），使远端画布被渲染
+  // 在 (x-1, y-32) —— 比坐标映射/光圈偏上 ~32px、偏左 ~1px；用户看到光圈相对
+  // 真正焦点「偏下/右下」。现归零后同步把 div 定位回 (x,y,w,h)，画布像素与
+  // 光圈/点击坐标 1:1 对齐，故不再需要视觉偏移补偿（FOCUS_Y_OFFSET=0）。
   var HIDE_CURSOR = 'url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=") 0 0, none';
-  var RING_SIZE = 30;
-  var FOCUS_Y_OFFSET = -2;
+  var RING_SIZE = 22;
+  var FOCUS_Y_OFFSET = 0;
   var PLAY_MARK = '\u200b';        // 远端播放态标记：窗口标题尾随零宽空格
   var RING_IDLE_MS = 1500;         // 播放态无操作后隐藏光圈
   var ringDoc = null;
@@ -181,14 +186,14 @@
           '#lptv-ring-cursor{position:fixed;left:0;top:0;width:' + RING_SIZE + 'px;height:' + RING_SIZE + 'px;' +
           'border-radius:50%;pointer-events:none;z-index:2147483647;box-sizing:border-box;' +
           'border:1.5px solid rgba(200,228,255,.82);' +
-          'box-shadow:0 0 8px rgba(79,168,255,.9),0 0 18px rgba(79,168,255,.4),' +
-          'inset 0 0 7px rgba(79,168,255,.5);' +
+          'box-shadow:0 0 5px rgba(79,168,255,.9),0 0 11px rgba(79,168,255,.35),' +
+          'inset 0 0 4px rgba(79,168,255,.45);' +
           'background:radial-gradient(circle,rgba(120,190,255,.12) 0%,rgba(120,190,255,0) 62%);' +
           'opacity:1;transition:opacity .16s ease;will-change:transform}' +
           '#lptv-ring-cursor.lptv-ring-hidden{opacity:0}' +
           '#lptv-ring-cursor::after{content:"";position:absolute;left:50%;top:50%;' +
-          'width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;' +
-          'background:rgba(255,255,255,.95);box-shadow:0 0 5px rgba(79,168,255,.9)}';
+          'width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%;' +
+          'background:rgba(255,255,255,.95);box-shadow:0 0 4px rgba(79,168,255,.9)}';
         (d.head || d.documentElement).appendChild(s);
       }
       var ring = d.getElementById('lptv-ring-cursor');
@@ -287,8 +292,11 @@
           'html,body,#screen{background:#04070d!important}';
         d.head.appendChild(s);
       }
-      // 标题栏隐藏后，若 xpra 仍按 decorations=1 计算 topoffset，点击会偏 30px；
-      // 直接把窗口对象的 decorations/offset 归零。
+      // 标题栏/边框已被 CSS 隐藏 → 窗口 div 应精确等于远端画布 (x,y,w,h)。
+      // 先把 xpra Window 的 decorations/四个 offset 全部归零（保证后续 xpra 自己
+      // 重算 geometry 时也用零偏移），再一次性把 div 的 left/top/width/height
+      // 拉回 (x,y,w,h)：修正「隐藏标题栏后 div 仍停在旧 outerY = y-32」导致的
+      // 画布整体偏上 ~32px / 偏左 ~1px（= 光圈相对真正焦点偏下/右下）。
       try {
         var c = d.defaultView.eval('typeof client!=="undefined"?client:null');
         if (c && c.id_to_window) {
@@ -298,6 +306,19 @@
             w.decorations = false;
             w.topoffset = 0;
             w.leftoffset = 0;
+            w.rightoffset = 0;
+            w.bottomoffset = 0;
+            if (!w.__lptvGeomAligned) {
+              w.__lptvGeomAligned = true;
+              try {
+                if (w.div && w.div.style) {
+                  w.div.style.left = w.x + 'px';
+                  w.div.style.top = w.y + 'px';
+                  w.div.style.width = w.w + 'px';
+                  w.div.style.height = w.h + 'px';
+                }
+              } catch (e2) {}
+            }
           }
         }
       } catch (e) {}

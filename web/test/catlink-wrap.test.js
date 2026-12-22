@@ -130,9 +130,12 @@ test('LPTV LOADING 遮罩遮挡 xpra，首帧淡出；不恢复重连层', () =>
   assert.doesNotMatch(HTML, /function showWait/);
 });
 
-test('统一光圈指针: 缩小尺寸并校正焦点, 播放态空闲隐藏/事件唤醒', () => {
-  assert.match(HTML, /var RING_SIZE = 30/);
-  assert.match(HTML, /var FOCUS_Y_OFFSET = -2/);
+test('统一光圈指针: 再次缩小并修正焦点, 播放态空闲隐藏/事件唤醒', () => {
+  assert.match(HTML, /var RING_SIZE = 22/);
+  assert.match(HTML, /var FOCUS_Y_OFFSET = 0/);
+  assert.match(HTML, /width:3px;height:3px;margin:-1\.5px 0 0 -1\.5px/);
+  assert.match(HTML, /__lptvGeomAligned/);
+  assert.match(HTML, /w\.div\.style\.left = w\.x/);
   assert.match(HTML, /lptv-ring-hidden/);
   assert.match(HTML, /RING_IDLE_MS = 1500/);
   assert.match(HTML, /function wakeRing\(/);
