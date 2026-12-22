@@ -125,6 +125,11 @@ export XPRA_MIN_VIDEO_FPS=0
 export XPRA_ENCODING_STRICT_MODE=true
 export XPRA_DEFAULT_CONTENT_TYPE=video
 export XPRA_CLIPBOARD_REMOTE_TIMEOUT=5000
+# xpra info 默认 FULL_INFO=1 会省略 client.*.session-type-full / platform，
+# 导致 Electron 无法按 UA 区分智慧屏与 CDE 桌面客户端，只能退回按画布尺寸
+# 判定；多客户端共享会话（sharing=yes）时 ui-driver 随输入在两端切换，
+# 窗口会在 1280x720 ↔ 1707x825 反复跳动。设为 2 让 xpra info 带上完整 UA。
+export XPRA_FULL_INFO=2
 
 RIM_CONFIG=/lzcapp/var/.config/rim.json
 read_rim_bool() {

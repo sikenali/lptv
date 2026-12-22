@@ -180,6 +180,26 @@ test('multi-client info selects the ui-driver client, not the first one', () => 
   assert.deepEqual(classifyClient(c), { mobile: false, smart: true });
 });
 
+test('multi-client info prefers smart screen even when desktop is ui-driver', () => {
+  // sharing=yes 时 ui-driver 随 PC 端输入切换；若按 ui-driver 选几何，
+  // 智慧屏 1280x720 会被 PC 1707x825 覆盖 → 窗口随输入反复跳动。
+  // 带智慧屏 UA 标记的客户端应始终优先。
+  const c = info([
+    'client.0.screen.0.display=Chromium 140',
+    'client.0.screen.0.size=(1280, 720)',
+    'client.0.session-type-full=Mozilla/5.0 (X11; Linux) LazyCatTvOsClient/1.0',
+    'client.0.ui-driver=False',
+    'client.1.screen.0.display=Chromium 159',
+    'client.1.screen.0.size=(1707, 825)',
+    'client.1.session-type-full=Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/159',
+    'client.1.ui-driver=True',
+  ].join('\n'));
+  assert.equal(c.w, 1280);
+  assert.equal(c.h, 720);
+  assert.equal(c.slot, '0');
+  assert.deepEqual(classifyClient(c), { mobile: false, smart: true });
+});
+
 test('multi-client info without ui-driver still parses client.0 screen', () => {
   const c = info([
     'client.0.screen.0.display=Chromium',

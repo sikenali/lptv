@@ -121,12 +121,19 @@ function parseXpraClientInfo(stdout) {
   const list = Array.from(clients.values());
   const hasSize = (c) => c.w > 0 && c.h > 0;
   const browser = (c) => BROWSER_UA_MARKERS.test(String(c.ua || ''));
-  // 选择顺序：当前 UI 驱动 → 有浏览器 UA 且带尺寸的客户端 → 带尺寸的客户端 →
-  // 只有 UA/platform 的客户端。多客户端时 ui-driver 是最可靠的“当前用户”。
-  const best = list.find((c) => c.uiDriver && hasSize(c))
+  // 多客户端共享会话（sharing=yes）时，ui-driver 会随任一端的鼠标/键盘输入
+  // 在客户端之间切换；若直接以 ui-driver 作为几何来源，智慧屏（1280x720）
+  // 与 CDE 桌面（如 1707x825）同时在线时窗口会随输入反复 resize/跳动。
+  // 因此优先选择带智慧屏 UA 标记的客户端（其画布即智慧屏真实可见区域），
+  // 没有智慧屏客户端时再按 ui-driver / 浏览器 / 尺寸顺序兜底。
+  const sized = list.filter(hasSize);
+  const smartSized = sized.filter((c) => classifyClient(c).smart);
+  const best = smartSized.find((c) => c.uiDriver)
+    || smartSized[0]
+    || list.find((c) => c.uiDriver && hasSize(c))
     || list.find((c) => c.uiDriver)
     || list.find((c) => browser(c) && hasSize(c))
-    || list.find((c) => hasSize(c))
+    || list.find(hasSize)
     || list.find((c) => browser(c))
     || list[0];
 
