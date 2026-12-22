@@ -317,6 +317,10 @@
     }, 520);
     try { console.log('[LPTV-wrap] 等待层淡出 t=' + (Date.now() - waitT0) + 'ms (' + (reason || '') + ')'); } catch (e) {}
   }
+  // 硬兜底：无论检测结果如何（if rame 未加载/客户端未连/画布采样失败/背景太暗），
+  // 最迟 6s 一定露出远端画面 —— 远端 LPTV 窗口通常 1~2s 内就已绘出(见 lptv.console.log
+  // boot/splash fade)，6s 足以覆盖容器冷启动，且保证「一直 loading」永远不会发生。
+  setTimeout(function () { hideWait('hard-cap'); }, 6000);
   // 远端窗口候选: xpra 为每个远端窗口在 #screen 里建一个带 canvas 的 div。
   // #screen 自带静态 #shadow_pointer，不能按 children.length 判断。
   function remoteWindows(d, strict) {
@@ -439,13 +443,15 @@
       if (c && c.connected && elapsed >= 1500) hideWait('connected-nocanvas');
       return;
     }
-    if (s.painted && s.spread >= 22 && s.bright >= 0.05) {
+    // 阈值放低：首页/深色太空背景在 24x24 采样里亮像素与明暗跨度可能偏小，
+    // 原 22/0.05 会让深色首页永远判"无内容"而卡在加载层。有内容(非均匀)即算命中。
+    if (s.painted && s.spread >= 6 && s.bright >= 0.01) {
       contentHits++;
       if (contentHits >= 2) hideWait('painted');
     } else {
       contentHits = 0;
     }
-    if (elapsed >= 25000) hideWait('timeout');
+    if (elapsed >= 12000) hideWait('timeout');
   }
 
   // 智慧屏/移动端自动全屏；CDE/桌面保持普通客户端窗口。
