@@ -249,6 +249,27 @@ test('screen size wins over desktop_size (CDE canvas vs X virtual screen)', () =
   assert.deepEqual(classifyClient(c), { mobile: false, smart: false });
 });
 
+test('multi-client info prefers mobile client when phone and smart screen coexist', () => {
+  // sharing=yes 下智慧屏/手机可能同时在线；手机端需要 mobile 模式（直达播放），
+  // 不能因为会话里还有智慧屏就把手机端一直判成 smart。
+  const c = info([
+    'client.0.screen.0.display=Chromium 140',
+    'client.0.screen.0.size=(1280, 720)',
+    'client.0.session-type-full=Mozilla/5.0 (X11; Linux) LazyCatTvOsClient/1.0',
+    'client.0.platform=Linux',
+    'client.0.ui-driver=False',
+    'client.1.screen.0.display=Chromium 120',
+    'client.1.screen.0.size=(800, 360)',
+    'client.1.session-type-full=Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36',
+    'client.1.platform=Android',
+    'client.1.ui-driver=True',
+  ].join('\n'));
+  assert.equal(c.slot, '1');
+  assert.equal(c.w, 800);
+  assert.equal(c.h, 360);
+  assert.deepEqual(classifyClient(c), { mobile: true, smart: false });
+});
+
 test('desktop_size is still used when screen size is absent', () => {
   const c = info([
     'client.desktop_size=(1707, 825)',

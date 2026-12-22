@@ -64,6 +64,122 @@ function runWrapper(ua) {
   return { calls, locks };
 }
 
+function makeFrameDocument(kind) {
+  const handlers = {};
+  const makeEl = () => ({
+    style: {},
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    appendChild() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    getBoundingClientRect() { return { x: 0, y: 0, width: 0, height: 0 }; },
+  });
+  const doc = {
+    __kind: kind,
+    documentElement: { clientWidth: 800, clientHeight: 360 },
+    head: { appendChild() {} },
+    body: { appendChild() {}, focus() {}, innerText: kind === 'error' ? '502 Bad Gateway' : '' },
+    defaultView: {
+      innerWidth: 800,
+      innerHeight: 360,
+      eval() { return null; },
+      requestAnimationFrame(fn) { fn(); return 1; },
+    },
+    getElementById(id) {
+      if (id === 'screen' && kind !== 'error') return { children: [], appendChild() {} };
+      if (id === 'main_action_button' && kind === 'connect') return { offsetParent: {}, click() {} };
+      return null;
+    },
+    querySelectorAll() { return []; },
+    createElement() { return makeEl(); },
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    removeEventListener(type, fn) { handlers[type] = (handlers[type] || []).filter((x) => x !== fn); },
+  };
+  doc.fire = (type, ev) => (handlers[type] || []).forEach((fn) => fn(ev || { type }));
+  return doc;
+}
+
+function runHarness(ua, opts) {
+  opts = opts || {};
+  const calls = [];
+  const locks = [];
+  const outerHandlers = {};
+  const windowHandlers = {};
+  const srcHistory = [];
+  const clock = { now: 1000000 };
+  const timers = [];
+  let nextId = 1;
+  let frameDoc = opts.frameDoc || null;
+  const frameWindow = {
+    innerWidth: 800,
+    innerHeight: 360,
+    eval() { return null; },
+    requestAnimationFrame(fn) { fn(); return 1; },
+    addEventListener() {},
+  };
+  const f = {
+    addEventListener(type, fn) {
+      (f._handlers[type] = f._handlers[type] || []).push(fn);
+    },
+    contentWindow: frameWindow,
+    _handlers: {},
+    _src: '',
+    get src() { return this._src; },
+    set src(v) { this._src = v; srcHistory.push(v); },
+  };
+  f.fire = (type, ev) => (f._handlers[type] || []).forEach((fn) => fn(ev || { type }));
+  Object.defineProperty(f, 'contentDocument', {
+    get() { return frameDoc; },
+    set(v) { frameDoc = v; },
+  });
+  const doc = {
+    getElementById(id) { if (id === 'lptv-xpra') return f; return null; },
+    addEventListener(type, fn) { (outerHandlers[type] = outerHandlers[type] || []).push(fn); },
+    removeEventListener(type, fn) { outerHandlers[type] = (outerHandlers[type] || []).filter((x) => x !== fn); },
+    documentElement: {
+      requestFullscreen() { calls.push('requestFullscreen'); return Promise.resolve(); },
+      webkitRequestFullscreen() { calls.push('webkitRequestFullscreen'); return Promise.resolve(); },
+    },
+    fullscreenElement: null,
+  };
+  const ctx = {
+    document: doc,
+    navigator: { userAgent: ua },
+    screen: { orientation: { lock(o) { locks.push(o); return Promise.resolve(); } } },
+    window: {
+      addEventListener(type, fn) { (windowHandlers[type] = windowHandlers[type] || []).push(fn); },
+      removeEventListener(type, fn) { windowHandlers[type] = (windowHandlers[type] || []).filter((x) => x !== fn); },
+    },
+    setInterval(fn, ms) { const rec = { id: nextId++, fn, ms, next: clock.now + ms, interval: true }; timers.push(rec); return rec.id; },
+    clearInterval(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
+    setTimeout(fn, ms) { const rec = { id: nextId++, fn, at: clock.now + ms, interval: false }; timers.push(rec); return rec.id; },
+    clearTimeout(id) { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
+    console: { log() {} },
+    Date: { now: () => clock.now },
+    Promise,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx, { filename: 'catlink-wrap.html' });
+  function advance(ms) {
+    clock.now += ms;
+    for (const t of [...timers]) {
+      if (t.interval) {
+        if (clock.now >= t.next) { t.next = clock.now + t.ms; t.fn(); }
+      } else if (clock.now >= t.at && timers.includes(t)) {
+        timers.splice(timers.indexOf(t), 1);
+        t.fn();
+      }
+    }
+  }
+  return {
+    calls, locks, f, doc, outerHandlers, windowHandlers,
+    advance, clock, srcHistory,
+    setFrameDoc(v) { frameDoc = v; },
+  };
+}
+
 test('CDE/桌面 UA 不自动全屏（保持普通客户端窗口）', () => {
   const { calls, locks } = runWrapper(
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36'
@@ -154,4 +270,50 @@ test('自动连接 + 隐藏 xpra chrome + pasteboard 可聚焦', () => {
 
 test('iframe 全屏铺满视口', () => {
   assert.match(HTML, /#lptv-xpra\{position:fixed;inset:0;width:100%;height:100%/);
+});
+
+test('iframe 停在 502/错误页时自动重试，xpra 恢复后停止重试', () => {
+  const h = runHarness('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36');
+  assert.equal(h.srcHistory.length, 1, '首次只设置一次 iframe src');
+  h.setFrameDoc(makeFrameDocument('error'));
+  h.f.fire('load');
+  h.advance(3000);
+  assert.ok(h.srcHistory.length >= 2, '错误页应在超时后重试 iframe');
+  const attempts = h.srcHistory.length;
+  h.setFrameDoc(makeFrameDocument('main'));
+  h.advance(20000);
+  assert.equal(h.srcHistory.length, attempts, 'xpra 正常加载后不再重试');
+});
+
+test('xpra connect 页（有 Connect 按钮）不会被误判成错误页重试', () => {
+  const h = runHarness('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36');
+  h.setFrameDoc(makeFrameDocument('connect'));
+  h.f.fire('load');
+  h.advance(20000);
+  assert.equal(h.srcHistory.length, 1);
+});
+
+test('移动端触摸发生在 xpra iframe 内时也会全屏并锁横屏', async () => {
+  const h = runHarness('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36', {
+    frameDoc: makeFrameDocument('main'),
+  });
+  h.f.fire('load');
+  // 触摸落在 iframe 文档里，不会冒泡到外层包装页 document。
+  h.f.contentDocument.fire('pointerdown', { type: 'pointerdown' });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(h.calls.includes('requestFullscreen'), 'iframe 内首次触摸应请求全屏');
+  assert.ok(h.locks.includes('landscape'), '全屏后应锁横屏');
+});
+
+test('CDE/桌面 UA 在 iframe 内点击仍不自动全屏、不锁横屏', async () => {
+  const h = runHarness(
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36',
+    { frameDoc: makeFrameDocument('main') }
+  );
+  h.f.fire('load');
+  h.f.contentDocument.fire('pointerdown', { type: 'pointerdown' });
+  await Promise.resolve();
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.locks, []);
 });

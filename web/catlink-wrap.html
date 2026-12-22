@@ -177,6 +177,7 @@
     try {
       var d = f.contentDocument;
       if (!d || !d.documentElement) return;
+      bindFrameGestures(d);
       if (!d.getElementById('lptv-ring-cursor-style')) {
         var s = d.createElement('style');
         s.id = 'lptv-ring-cursor-style';
@@ -322,6 +323,42 @@
           }
         }
       } catch (e) {}
+    } catch (e) {}
+  }
+
+  /* ---------------- iframe 异常自愈（502 / 错误页 / 无按钮空页） ---------------- */
+  // 极简重写后 iframe 只设一次 src；若容器/xpra 冷启动返回 502、或断线后停在
+  // 无 Connect 按钮的错误页，xpra 客户端 JS 不会自己回来，页面会永远空白/错误。
+  // 低频检测：文档里既没有 xpra 主界面 #screen、也没有可点的 Connect/登录
+  // 按钮时才视为异常页，按退避重设 src；健康后停止，不影响正常连接页。
+  var _iframeLoadedAt = Date.now();
+  var _iframeLoadFired = false;
+  var _iframeRetryAt = 0;
+  var _iframeRetryN = 0;
+  function iframeDocHealthy(d) {
+    if (!d || !d.documentElement) return false;
+    try {
+      if (d.getElementById('screen')) return true;
+      if (d.getElementById('main_action_button')) return true;
+      if (d.getElementById('login_connect')) return true;
+      return false;
+    } catch (e) { return false; }
+  }
+  function ensureIframeAlive() {
+    try {
+      var d = f.contentDocument;
+      if (iframeDocHealthy(d)) { _iframeRetryN = 0; _iframeRetryAt = 0; return; }
+      var now = Date.now();
+      // 正常首次加载尚未触发 load 时先不打扰；load 后停在异常页才重试。
+      if (!_iframeLoadFired && now - _iframeLoadedAt < 8000) return;
+      // 给正常页面加载/过渡留时间；连续失败按 2^n 退避（封顶约 7.2s）。
+      if (_iframeLoadFired && now - _iframeLoadedAt < 2500) return;
+      var wait = 900 * Math.pow(2, Math.min(_iframeRetryN, 3));
+      if (_iframeRetryAt && now - _iframeRetryAt < wait) return;
+      _iframeRetryN++;
+      _iframeRetryAt = now;
+      // 与旧版一致：对同一 src 重新赋值会重新导航 iframe，不引入额外 query 参数。
+      try { f.src = URL; } catch (e2) {}
     } catch (e) {}
   }
 
@@ -491,17 +528,45 @@
       if (p && p.catch) p.catch(function () {});
     } catch (e) {}
   }
+  // xpra 客户端在 iframe 独立文档里，触摸不会冒泡到外层包装页；必须把
+  // 全屏/锁横屏手势也绑到当前 iframe 文档（每次文档导航后重新绑）。
+  // 仅智慧屏/移动端生效，CDE/桌面仍保持普通窗口。
+  function bindFrameGestures(d) {
+    if (!d || !d.documentElement) return;
+    if (!(isSmartScreen() || isMobileWrapUA())) return;
+    if (d.__lptvWrapGestureBound) return;
+    d.__lptvWrapGestureBound = true;
+    var onGesture = function () { tryFullscreen(); };
+    try {
+      d.addEventListener('pointerdown', onGesture, true);
+      d.addEventListener('touchstart', onGesture, true);
+      d.addEventListener('keydown', onGesture, true);
+    } catch (e) {}
+  }
   function tryFullscreen() {
     if (!(isSmartScreen() || isMobileWrapUA()) || document.fullscreenElement) return;
     try {
       var de = document.documentElement;
       var p = de.requestFullscreen ? de.requestFullscreen({ navigationUI: 'hide' })
         : (de.webkitRequestFullscreen ? de.webkitRequestFullscreen() : null);
-      if (p && p.catch) p.catch(function () {});
-    } catch (e) {}
+      if (p && p.then) {
+        p.then(function () {
+          if (isMobileWrapUA()) lockLandscape();
+        }, function () {
+          if (isMobileWrapUA()) lockLandscape();
+        });
+      } else if (isMobileWrapUA()) {
+        lockLandscape();
+      }
+      if (p && p.catch && !p.then) p.catch(function () {});
+    } catch (e) {
+      if (isMobileWrapUA()) lockLandscape();
+    }
   }
 
   f.addEventListener('load', function () {
+    _iframeLoadFired = true;
+    _iframeLoadedAt = Date.now();
     autoConnect();
     hideChrome();
     applyRingCursor();
@@ -513,6 +578,7 @@
   setInterval(autoConnect, 700);
   setInterval(hideChrome, 1000);
   setInterval(applyRingCursor, 1000);
+  setInterval(ensureIframeAlive, 1000);
   setInterval(checkWaitReady, 150);
   // 播放态/首页态切换轮询（窗口标题零宽标记），比 applyRingCursor 1s 更快感知。
   setInterval(function () {

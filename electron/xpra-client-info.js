@@ -121,14 +121,21 @@ function parseXpraClientInfo(stdout) {
   const list = Array.from(clients.values());
   const hasSize = (c) => c.w > 0 && c.h > 0;
   const browser = (c) => BROWSER_UA_MARKERS.test(String(c.ua || ''));
-  // 多客户端共享会话（sharing=yes）时，ui-driver 会随任一端的鼠标/键盘输入
+  // 多客户端共享会话（sharing=yes）时，ui-driver会随任一端的鼠标/键盘输入
   // 在客户端之间切换；若直接以 ui-driver 作为几何来源，智慧屏（1280x720）
   // 与 CDE 桌面（如 1707x825）同时在线时窗口会随输入反复 resize/跳动。
-  // 因此优先选择带智慧屏 UA 标记的客户端（其画布即智慧屏真实可见区域），
-  // 没有智慧屏客户端时再按 ui-driver / 浏览器 / 尺寸顺序兜底。
+  // 因此存在手机客户端时优先选手机（触发 mobile 布局）；否则沿用带智慧屏
+  // UA 标记的客户端优先策略，最后再按 ui-driver / 浏览器 / 尺寸兜底。
   const sized = list.filter(hasSize);
+  // 手机端（mobile）优先级高于智慧屏：同一 xpra 会话里手机与智慧屏/桌面
+  // 同时在线时，必须把手机端识别为 mobile 才能触发手机播放器布局；仅当
+  // 不存在手机客户端时才沿用原「智慧屏优先于 CDE 桌面」的几何策略，
+  // 因此智慧屏 + CDE 的既有行为不变。
+  const mobileSized = sized.filter((c) => classifyClient(c).mobile);
   const smartSized = sized.filter((c) => classifyClient(c).smart);
-  const best = smartSized.find((c) => c.uiDriver)
+  const best = mobileSized.find((c) => c.uiDriver)
+    || mobileSized[0]
+    || smartSized.find((c) => c.uiDriver)
     || smartSized[0]
     || list.find((c) => c.uiDriver && hasSize(c))
     || list.find((c) => c.uiDriver)
