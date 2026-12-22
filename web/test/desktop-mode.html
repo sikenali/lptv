@@ -171,6 +171,9 @@
     click(_ftab);
     await waitFor(function () { return q('#lv-home-empty'); }, 1000);
     trace.homeFavEmpty = !!q('#lv-home-empty');
+    var _fe = q('#lv-home-empty');
+    trace.homeFavEmptyCenter = _fe ? Math.round(Math.abs((_fe.getBoundingClientRect().left +
+      _fe.getBoundingClientRect().right) / 2 - window.innerWidth / 2)) : -1;
     var _ctab = q('#lv-home-tabs .lv-home-tab[data-group="央视"]');
     click(_ctab);
     await waitFor(function () { return q('#lv-home-cards .lv-card[data-pid]'); }, 1000);
@@ -337,7 +340,7 @@
     if (trace.homeTabs !== 3 || trace.homePageCards !== 10 || trace.homeDots < 1 ||
         !trace.homePrevNext || !trace.homePagerVertical || !trace.homePageSlider ||
         trace.homeTabInd === 'none' || !trace.homeNoOverflow || !trace.homeFocusCard || !trace.homeRowMove ||
-        !trace.homeTabFocus || !trace.homeFavEmpty ||
+        !trace.homeTabFocus || !trace.homeFavEmpty || trace.homeFavEmptyCenter > 5 ||
         !trace.tabByKey || !trace.topOk || !trace.skylineOk ||
         trace.cardBg !== 'rgba(17, 24, 39, 0.92)' ||
         Math.abs(parseFloat(trace.cardBorderW) - 1) > .5 ||

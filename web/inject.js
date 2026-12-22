@@ -1643,6 +1643,8 @@
   /* 卡片两排 × 5 = 10 张/页; 固定行宽让每排 5 张, 不足一排时居中 */
   #lptv-view-home .lv-home-cards{display:flex;flex-wrap:wrap;align-items:stretch;
     justify-content:center;align-content:center;gap:22px;width:1590px;max-width:100%}
+  /* 收藏/无频道空态: 空卡片容器不再作为同排 flex 子项占宽, 否则空态文字被挤到右侧 */
+  #lptv-view-home .lv-home-cards:empty{display:none}
   /* 频道卡片 (设计稿 cd01-8): 平涂深色 rgba(17,24,39,.92) + 1px 内描边
      rgba(148,163,184,.25) (卡片背景效果) */
   #lptv-view-home .lv-card{width:300px;height:190px;box-sizing:border-box;padding:22.67px;border-radius:20px;
