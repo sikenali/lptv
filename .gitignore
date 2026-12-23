@@ -42,6 +42,11 @@ core.*
 # Calicat 设计数据临时目录（get_design_data 落盘用，不入库）
 scratch/
 
+# 本地规划文档与 web QA/测试页（非仓库核心，不入库）
+# 注意：android/android/ 下的 Android 模板 test 目录供 CI 构建，不在忽略范围
+docs/
+web/test/
+
 # 本地 QA/测试脚本（smoke_appimage/stress_switch/test_all/xpra_compare），非仓库核心，不入库。
 # scripts/set_version.js 是构建必需（build.yml 全平台 + release.sh 同步版本），须入库，
 # 不能被 scripts/ 目录忽略规则吞掉（否则 CI checkout 缺它 → MODULE_NOT_FOUND）。
