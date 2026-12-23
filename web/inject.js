@@ -448,9 +448,9 @@
     v.style.setProperty("transform", "none", "important");
     v.style.setProperty("z-index", "2147483001", "important");
     v.style.setProperty("object-fit", cfg.fit === "cover" ? "cover" : (cfg.fit === "fill" ? "fill" : "contain"), "important");
-    // 统一光圈指针：不再区分智慧屏/CDE/视频区，所有元素（含官方 video）
-    // 统一使用同一颗中心热点光圈，避免官方 cursor:none 把整片区域变成无光标。
-    v.style.setProperty("cursor", TV_CURSOR, "important");
+    // 统一光圈指针：仅 CDE/智慧屏（盒子/远程桌面）使用同一颗中心热点光圈，
+    // 独立桌面客户端保持系统鼠标指针（auto），避免官方 cursor:none 时桌面无指针。
+    v.style.setProperty("cursor", USE_RING_CURSOR ? TV_CURSOR : "auto", "important");
     v.style.setProperty("background", "#000", "important");
     v.style.setProperty("max-width", "none", "important");
     v.style.setProperty("max-height", "none", "important");
@@ -1379,6 +1379,16 @@
      __LPTV_SPACE_SRC; web/LPK/Android 在本地 index.html 运行, 直接用相对路径。 */
   var SPACE_BG = (window.__LPTV_SPACE_SRC || "home-sky.webp").replace(/"/g, "%22");
 
+  /* 统一光圈指针只在 CDE/智慧屏（盒子/远程桌面链路）使用；独立桌面客户端
+     (AppImage/exe/dmg 直启) 保持系统鼠标指针，不用自绘光圈。
+     container=盒子容器（CDE+智慧屏）；desktop=catlink/lightos 盒子直启的远程桌面。
+     两者任一即"远程/盒子环境"→ 用光圈；独立桌面两者均 false → 正常鼠标指针。 */
+  var _ringContainer = (window.__LPTV_IS_CONTAINER !== undefined)
+    ? window.__LPTV_IS_CONTAINER
+    : !!(window.__LPTV_ENV && window.__LPTV_ENV.container === true);
+  var _ringDesktop = !!(window.__LPTV_ENV && window.__LPTV_ENV.desktop === true);
+  var USE_RING_CURSOR = !!(_ringContainer || _ringDesktop);
+
   var CSS = `
   /* 全局: 页面不出现滚动条。固定 1920x1080 设计画布经 transform 缩放, 布局盒仍 1920 宽,
      会撑出视口滚动条 → html/body 兜底(!important 压过官方页 CSS); 再隐藏根内所有
@@ -1429,8 +1439,9 @@
     backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   #lptv-root.dev-hidden{display:none}
   /* 统一光圈指针：智慧屏、CDE 桌面、网页播放器统一使用同一颗自绘白圈
-     （中心热点，点击点=圆圈视觉中心），不再按模式区分 cursor 类型或空闲隐藏。 */
-  html, html *{cursor:${TV_CURSOR}!important}
+     （中心热点，点击点=圆圈视觉中心），不再按模式区分 cursor 类型或空闲隐藏。
+     仅 CDE/智慧屏（盒子/远程桌面）生效；独立桌面客户端(AppImage/exe)不用。 */
+  ${USE_RING_CURSOR ? 'html, html *{cursor:' + TV_CURSOR + '!important}' : ''}
   /* 覆盖官方页对子元素的字体直写规则 (官方 CSS 常给 div 设 font-family, 会盖掉
      #lptv-root 的继承) → 统一回落到本机 Noto CJK, 避免落到不存在的苹方/雅黑
      再被系统随意替换, 文字发虚。 */
@@ -4406,6 +4417,7 @@
      把同一颗统一光圈规则注入 iframe 文档（不分智慧屏/CDE）。 */
   var TV_CURSOR_RULE = 'html,html *{cursor:' + TV_CURSOR + '!important}';
   function tvCursorApplyToFrame(f) {
+    if (!USE_RING_CURSOR) return;
     try {
       var d = f.contentDocument;
       if (!d || !d.documentElement) return;
@@ -4816,6 +4828,7 @@
      的元素补 inline 光圈 !important（不区分智慧屏/CDE/官方 DOM/本应用 UI），
      确保整页始终是同一颗中心热点光圈，不会出现播放区无光标。 */
   function enforceRingCursor() {
+    if (!USE_RING_CURSOR) return;
     try {
       var els = document.querySelectorAll('[style*="cursor"]');
       for (var i = 0; i < els.length; i++) {
