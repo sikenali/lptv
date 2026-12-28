@@ -119,7 +119,7 @@
       '  justify-content:center}',
       /* 中心 logo: 图标本体是浅色猫, 深色太空底上直接显示对比最高; 不再垫白底
          (白底会把浅色猫身融成一块白方块, 智慧屏远看像"logo 不可见")。 */
-      '.lptv-wave-ring .num img{width:64px;height:64px;object-fit:contain;border-radius:16px;',
+      '.lptv-wave-ring .num img{width:80px;height:80px;object-fit:contain;border-radius:20px;',
       '  filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}',
       '.lptv-ring-label{font-family:sans-serif;font-weight:700;font-size:26px;line-height:1;',
       '  letter-spacing:-0.04em;color:#eaf2ff;user-select:none}',
@@ -136,7 +136,7 @@
       '  .lptv-wave-ring{width:90px;height:90px}',
       '  .lptv-wave-halo{width:78px;height:78px}',
       '  .lptv-wave-spin{width:90px;height:90px}',
-      '  .lptv-wave-ring .num img{width:44px;height:44px}}',
+      '  .lptv-wave-ring .num img{width:56px;height:56px}}',
       /* 系统开启"减少动态效果"时只停装饰性的呼吸光晕; 三色加载环必须继续旋转,
          否则等待页看起来像卡死 (智慧屏浏览器默认可能开启该设置)。 */
       '@media (prefers-reduced-motion:reduce){',

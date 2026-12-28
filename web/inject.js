@@ -142,7 +142,7 @@
       "#lptv-bootmask .lptv-bmask-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}\n" +
       "#lptv-bootmask .lptv-bmask-ring .num{position:absolute;inset:0;display:flex;" +
       "align-items:center;justify-content:center}\n" +
-      "#lptv-bootmask .lptv-bmask-ring .num img{width:64px;height:64px;object-fit:contain;" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:80px;height:80px;object-fit:contain;" +
       "border-radius:16px;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}\n" +
       "#lptv-bootmask .lptv-bmask-tip{position:relative;z-index:1;font-size:15px;font-family:sans-serif;" +
       "letter-spacing:.5px;color:#38bdf8;animation:lptvbmaskhue 3.6s linear infinite}\n" +
@@ -151,7 +151,7 @@
       "@media (max-width:900px){#lptv-bootmask .lptv-bmask-ring{width:90px;height:90px}" +
       "#lptv-bootmask .lptv-bmask-halo{width:78px;height:78px}" +
       "#lptv-bootmask .lptv-bmask-spin{width:90px;height:90px}" +
-      "#lptv-bootmask .lptv-bmask-ring .num img{width:44px;height:44px}}\n" +
+      "#lptv-bootmask .lptv-bmask-ring .num img{width:56px;height:56px}}\n" +
       "@keyframes lptvbmaskring{to{transform:rotate(360deg)}}\n" +
       "@keyframes lptvbmaskbreath{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.7}" +
       "50%{transform:translate(-50%,-50%) scale(1.05);opacity:1}}\n" +
@@ -2194,7 +2194,7 @@
   #lptv-view-switching .lv-sw-ring .num{position:absolute;inset:0;display:flex;align-items:center;
     justify-content:center}
   /* 切台页始终是深色背景: 猫图标垫白底, 否则深红猫脚不可见 */
-  #lptv-view-switching .lv-sw-ring .num img{width:72px;height:72px;object-fit:contain;border-radius:22px;
+  #lptv-view-switching .lv-sw-ring .num img{width:86px;height:86px;object-fit:contain;border-radius:26px;
     background:#fff;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
   /* 右上角频道信息块 (设计稿 be42-8: 频道数字行 + 名称行+台标) */
   #lptv-view-switching .lv-sw-info{position:absolute;top:56px;right:80px;display:flex;
@@ -2314,7 +2314,7 @@
   #lptv-root.mobile #lptv-view-switching .lv-sw-spin{inset:0;width:120px;height:120px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-ring svg{width:100%;height:100%}
   #lptv-root.mobile #lptv-view-switching .lv-sw-halo3{width:104px;height:104px}
-  #lptv-root.mobile #lptv-view-switching .lv-sw-ring .num img{width:52px;height:52px}
+  #lptv-root.mobile #lptv-view-switching .lv-sw-ring .num img{width:62px;height:62px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-stack{gap:16px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-card{width:300px;padding:12px 14px;border-radius:16px}
   #lptv-root.mobile #lptv-view-switching .lv-sw-card-main{gap:10px}
