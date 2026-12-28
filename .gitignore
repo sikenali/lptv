@@ -52,3 +52,5 @@ web/test/
 # 不能被 scripts/ 目录忽略规则吞掉（否则 CI checkout 缺它 → MODULE_NOT_FOUND）。
 scripts/*
 !scripts/set_version.js
+# 智慧屏 --disable-http2 重打补丁脚本(tvos 容器重建后一键恢复)，须入库
+!scripts/reapply-tvos-disable-http2.sh
