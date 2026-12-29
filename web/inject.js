@@ -6058,13 +6058,30 @@
     }
     try { console.log('[LPTV-home] render ' + Math.round(performance.now() - _rht) + 'ms cards=' +
       view.querySelectorAll('.lv-card').length + ' logos=' + Object.keys(lptv.logoCache).length); } catch (e) {}
-    // 首页首帧就绪 → 通知 splash 立即淡出（跨隔离世界用 DOM 事件）。splash 的
-    // 260ms 轮询会被官方页阻塞脚本饿死几秒；这里在首帧渲染完成后同步派发，
-    // 让合成层的 opacity 过渡先开始，启动不必等轮询恢复。
-    if (firstPaint && !lptv._homeReadyFired && view.querySelectorAll('.lv-card').length &&
+    // 首页卡片首次出现即视为就绪。不能依赖 firstPaint: buildUI 的第一次空渲染
+    // (cards=0) 已把它消耗掉, 等卡片真正渲染时 firstPaint=false → 此分支永不满足 →
+    // home-ready 从不派发 → splash 只能走不可靠的 260ms 'auto' 轮询, 淡出时机与首页
+    // 实际绘制脱节(黑屏闪现的根因之一)。
+    if (!lptv._homeReadyFired && view.querySelectorAll('.lv-card').length &&
         lptv.ui && lptv.ui.root && lptv.ui.root.getAttribute('data-state') === 'home') {
       lptv._homeReadyFired = true;
-      try { window.dispatchEvent(new CustomEvent('lptv:home-ready')); } catch (e) {}
+      // 首页已插入 DOM, 但软渲染(xpra/swiftshader)下 DOM 就绪 ≠ 已绘制: 淡出过早会露出
+      // YSP 视频黑帧/深色底 → loading↔黑屏交替。等首页真正画过一帧(双 rAF)再置共享 DOM
+      // 信号并派发事件, splash 收到后淡出即直接露「已画好的首页」。
+      var notifyHomeReady = function () {
+        // 共享 DOM 信号: 跨隔离世界读属性可靠(window CustomEvent 不一定能跨)。
+        try { document.documentElement.setAttribute('data-lptv-home-painted', '1'); } catch (e) {}
+        // splash 盖在最上层且首页已绘制: 黑幕(如仍在)被完全盖住, 直接撤(不留 0.6s 淡出
+        // 尾巴盖住首页), 避免 splash 淡出时黑幕同步露出造成二次 loading 断层。
+        try { if (document.getElementById('lptv-splash')) removeBootmask(true); } catch (e) {}
+        try { document.dispatchEvent(new CustomEvent('lptv:home-ready')); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('lptv:home-ready')); } catch (e) {}
+      };
+      try {
+        requestAnimationFrame(function () { requestAnimationFrame(notifyHomeReady); });
+      } catch (e) {
+        notifyHomeReady();
+      }
     }
     // 顶栏主题/设置胶囊与中间标签同尺寸 (每次重建后重算)。
     syncTopButtonSize();

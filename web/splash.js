@@ -297,9 +297,17 @@
       window.dispatchEvent(new CustomEvent('lptv:player-ready'));
     }, settle + 950);
   }
-  // inject 首页首帧就绪(卡片已渲染) → 立即淡出 (quick 模式直达首页)。
+  // inject 首页首帧就绪(卡片已渲染且真正绘制) → 立即淡出 (quick 模式直达首页)。
+  // window 与 document 双注册: 隔离世界与主世界的 window CustomEvent 不一定互通,
+  // 但共享 DOM 的 document 事件更可能到达; 真正可靠的信号是下文的 data-lptv-home-painted
+  // 属性轮询(inject 在首页绘制后置位)。事件只是即时加速路径, 二者都幂等。
   try {
     window.addEventListener('lptv:home-ready', function () {
+      if (CFG.quick) fadeSplash('home-ready', true);
+    });
+  } catch (e) {}
+  try {
+    document.addEventListener('lptv:home-ready', function () {
       if (CFG.quick) fadeSplash('home-ready', true);
     });
   } catch (e) {}
@@ -326,16 +334,21 @@
     // quick 模式(启动直达首页): 页面 DOM 就绪(inject.js 已注入并建好首页)后
     // 短暂延迟即淡出, 不再等视频 readyState —— 直接露首页, 不播加载动画。
     var fadeNow;
+    var fadeReason = 'auto';
+    var fadeImmediate = false;
     if (CFG.quick) {
-      // quick 模式(启动直达首页): 必须等 inject.js 把首页频道卡片渲染出来再淡出。
-      // 只看 document.readyState 会在 inject 尚未建好首页时露出央视频原页 (用户看到
-      // "打开先显示央视频")。这里用共享 DOM 判定: #lptv-root 处于 home 且有卡片。
+      // 可靠信号: inject.js 在首页卡片真正绘制(双 rAF)后于共享 DOM 置
+      // data-lptv-home-painted=1。跨隔离世界读共享属性可靠(window CustomEvent 不一定)。
+      // 该信号 = 首页已画到屏幕 → 立即淡出, 直接露已画好的首页, 不再露 YSP 视频黑帧。
+      var painted = document.documentElement.getAttribute('data-lptv-home-painted') === '1';
       var root = document.getElementById('lptv-root');
       var homeReady = !!(root && root.getAttribute('data-state') === 'home' &&
         document.querySelector('#lptv-view-home .lv-card'));
-      // 兜底 12s: 首页/频道接口慢时保持品牌 splash, 不要 6s 就淡出露 inject 的
-      // 启动黑幕(纯黑+转圈)或官方页, 让启动视觉从 splash 直接接到首页。
-      fadeNow = homeReady || el >= 12000;
+      // 降级兜底: inject 的绘制信号未置位(异常路径), 但首页 DOM 就绪已持续 4s → 淡出,
+      // 避免永卡; 12s 为最终兜底。painted 优先走即时淡出。
+      if (painted) { fadeNow = true; fadeReason = 'home-ready'; fadeImmediate = true; }
+      else if (homeReady && el >= 4000) { fadeNow = true; fadeReason = 'home-ready'; fadeImmediate = true; }
+      else fadeNow = el >= 12000;
     } else if (window.__lptvBridge) {
       // 网页播放器 (__lptvBridge, iframe 模型): 视频在 #lptv-iframe 内, videoReady()
       // 查不到父页 <video>, 恒 false。启动首页 = 动画(logo 上下跳动)里加载央视频网站,
@@ -348,7 +361,7 @@
     }
     if (mask && fadeNow) {
       clearInterval(timer);
-      fadeSplash('auto');
+      fadeSplash(fadeReason, fadeImmediate);
       return;
     }
     /* 兜底：inject.js 的 15s 黑幕也会自己消失，这里不重复管理 */
