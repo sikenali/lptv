@@ -54,3 +54,5 @@ scripts/*
 !scripts/set_version.js
 # 智慧屏 --disable-http2 重打补丁脚本(tvos 容器重建后一键恢复)，须入库
 !scripts/reapply-tvos-disable-http2.sh
+# 图标一键重生成脚本（LPK/Electron/Android 三端满版图标），须入库
+!scripts/gen-icons.sh
